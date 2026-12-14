@@ -60,7 +60,10 @@ public static partial class GrafanaExploreLinkParser
             WindowMinutes: RelativeWindowMinutes(from),
             From: AbsoluteTime(from),
             To: AbsoluteTime(to),
-            Fields: FieldMatches(pairs, "var-levels").Concat(FieldMatches(pairs, "var-fields")).ToList(),
+            Fields: FieldMatches(pairs, "var-levels")
+                .Concat(FieldMatches(pairs, "var-fields"))
+                .Concat(OtherLabelMatches(filters))
+                .ToList(),
             LineFilters: LineFilters(pairs));
     }
 
@@ -93,6 +96,28 @@ public static partial class GrafanaExploreLinkParser
     /// </summary>
     private static bool IsPositiveOperator(string op) =>
         op.Replace("__gfp__", "") is "=" or "=~";
+
+    /// <summary>
+    /// Equality label filters other than team, service_name and environment, e.g. <c>hostname|=|aly252-srv</c>.
+    /// Grafana keeps them in <c>var-filters</c>, and the Loki page shows them in its QUERY box. They
+    /// go to the field filters so the query applies them. Without this the hostname was dropped, and
+    /// every host of the environment was loaded. A "not equal" or regex filter is skipped, as above.
+    /// </summary>
+    private static List<LokiFieldMatch> OtherLabelMatches(IEnumerable<string> filters)
+    {
+        var matches = new List<LokiFieldMatch>();
+        foreach (var filter in filters)
+        {
+            var parts = filter.Split('|', 3);
+            if (parts.Length != 3 || parts[0] is "team" or "service_name" or "environment") continue;
+            if (parts[1].Replace("__gfp__", "") != "=" || !GrafanaLokiClient.IsLabelName(parts[0])) continue;
+
+            var value = FieldValue(parts[2]);
+            if (value.Length > 0) matches.Add(new LokiFieldMatch(parts[0], value));
+        }
+
+        return matches;
+    }
 
     /// <summary>
     /// Single-value filters (<c>name|=|value</c>) from the level and field pickers, e.g.

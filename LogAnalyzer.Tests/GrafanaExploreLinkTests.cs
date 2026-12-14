@@ -100,6 +100,30 @@ public class GrafanaExploreLinkTests
     }
 
     [Fact]
+    public void Keeps_a_hostname_label_filter_so_the_query_applies_it()
+    {
+        var link = GrafanaExploreLinkParser.TryParse(
+            "https://teamsystem.grafana.net/a/grafana-lokiexplore-app/explore/team/tse/logs?var-ds=bf9o2vkid4w00c" +
+            "&from=now-12h&to=now&var-filters=team%7C%3D%7C__CV%CE%A9__tse,tse" +
+            "&var-filters=environment%7C%3D~%7C__CV%CE%A9__prod,prod" +
+            "&var-filters=service_name%7C%3D%7C__CV%CE%A9__tse-webapi,tse-webapi" +
+            "&var-filters=hostname%7C%3D%7Caly252-srv");
+
+        Assert.Equal("tse-webapi", link!.ServiceName);
+        Assert.Equal(new[] { new LokiFieldMatch("hostname", "aly252-srv") }, link.Fields);
+    }
+
+    [Fact]
+    public void A_hostname_that_is_not_equal_or_regex_is_not_read()
+    {
+        var link = GrafanaExploreLinkParser.TryParse(
+            "https://grafana.example/explore?var-ds=uid&var-filters=hostname%7C%21%3D%7Caly252-srv" +
+            "&var-filters=hostname%7C%3D~%7Caly25.*");
+
+        Assert.Empty(link!.Fields!);
+    }
+
+    [Fact]
     public void Reads_the_team_service_environment_datasource_and_window()
     {
         var link = GrafanaExploreLinkParser.TryParse(TeamLink);
