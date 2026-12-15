@@ -4,6 +4,7 @@
 @inject LogStore Store
 @inject LogWatcher Watcher
 @inject NetworkLogListener Listener
+@inject IEnumerable<Microsoft.Extensions.Logging.ILoggerProvider> LoggerProviders
 
 <PageTitle>@L["feedback.title"] · AlyCE Log Analyzer</PageTitle>
 
@@ -53,8 +54,10 @@
                             Placeholder="@(L["feedback.detailsPlaceholder"])" />
         }
 
-        <RadzenCheckBox @bind-Value="_includeEnvironment" Name="env" Immediate="true" />
-        <RadzenLabel Text="@_environmentLabel" Component="env" />
+        <label class="feedback-check">
+            <RadzenCheckBox @bind-Value="_includeEnvironment" Immediate="true" />
+            <span>@_environmentLabel</span>
+        </label>
         @if (_kind == IssueKind.Bug && _includeEnvironment)
         {
             <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-m-0">
@@ -62,8 +65,10 @@
             </RadzenText>
         }
 
-        <RadzenCheckBox Value="_includeResources" TValue="bool" Name="resources" Change="OnResourcesToggled" />
-        <RadzenLabel Text="@(L["feedback.resourcesLabel"])" Component="resources" />
+        <label class="feedback-check">
+            <RadzenCheckBox Value="_includeResources" TValue="bool" Change="OnResourcesToggled" />
+            <span>@L["feedback.resourcesLabel"]</span>
+        </label>
         @if (_includeResources)
         {
             <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-m-0">
@@ -71,6 +76,20 @@
                     ? L["feedback.measuring"]
                     : L["feedback.captured", _capturedAt.ToString("HH:mm:ss")])
             </RadzenText>
+        }
+
+        @if (_kind == IssueKind.Bug)
+        {
+            <label class="feedback-check">
+                <RadzenCheckBox Value="_includeAppLog" TValue="bool" Change="OnAppLogToggled" />
+                <span>@L["feedback.appLogLabel"]</span>
+            </label>
+            @if (_includeAppLog)
+            {
+                <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-m-0">
+                    @AppLogCaption
+                </RadzenText>
+            }
         }
 
         <div class="feedback-actions">
@@ -173,6 +192,9 @@
     private bool _includeResources;
     private string? _resourcesText;
     private DateTime _capturedAt;
+    private bool _includeAppLog;
+    private string? _appLogText;
+    private DateTime _appLogCapturedAt;
 
     private bool _canSubmit => !string.IsNullOrWhiteSpace(_title);
 
@@ -187,6 +209,26 @@
         _capturedAt = DateTime.Now;
         StateHasChanged();
     }
+
+    /// <summary>Ticking the box reads the newest entries once; the issue carries that reading, like the resources.</summary>
+    private void OnAppLogToggled(bool value)
+    {
+        _includeAppLog = value;
+        _appLogText = null;
+        if (!value) return;
+
+        _appLogText = AppLogTail.Read(AppLogPath);
+        _appLogCapturedAt = DateTime.Now;
+    }
+
+    private string? AppLogPath =>
+        LoggerProviders.OfType<FileLoggerProvider>().FirstOrDefault()?.CurrentFilePath;
+
+    private string AppLogCaption =>
+        AppLogPath is null ? L["feedback.appLogOff"]
+        : _appLogText is null ? L["feedback.appLogNoFile"]
+        : _appLogText.Length == 0 ? L["feedback.appLogEmpty"]
+        : L["feedback.appLogCaptured", _appLogCapturedAt.ToString("HH:mm:ss")];
 
     private async Task<string> CaptureResourcesAsync()
     {
@@ -224,6 +266,10 @@
 
             if (_includeResources && _resourcesText is not null)
                 footer += IssueLink.Footer(_resourcesText);
+
+            // Bugs only: the request asked for the log with a bug report. Empty text (no entries yet) adds nothing.
+            if (_kind == IssueKind.Bug && _includeAppLog && !string.IsNullOrEmpty(_appLogText))
+                footer += IssueLink.Footer("### Application log (newest entries)\n```text\n" + _appLogText + "\n```");
             return footer;
         }
     }
