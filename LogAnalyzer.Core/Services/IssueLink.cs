@@ -60,7 +60,7 @@ public static class IssueLink
             throw new ArgumentException("A repository is required.", nameof(repository));
 
         var cleanTitle = Clip((title ?? string.Empty).Trim(), MaxTitleLength);
-        var label = kind == IssueKind.Bug ? "bug" : "enhancement";
+        var label = LabelFor(kind);
         var tail = footer?.TrimEnd() ?? string.Empty;
 
         var words = (text ?? string.Empty).Trim();
@@ -71,12 +71,42 @@ public static class IssueLink
         while (url.Length > MaxUrlLength && words.Length > 0)
         {
             words = words[..Math.Max(0, words.Length - 100)].TrimEnd();
-            body = (words.Length == 0 ? string.Empty : words + Truncated) + tail;
+            body = (words.Length == 0 ? string.Empty : CloseOpenFence(words) + Truncated) + tail;
             url = Compose(repository, cleanTitle, body, label);
         }
 
         return url;
     }
+
+    /// <summary>
+    /// A cut can fall inside a fenced code block (for example an imported log). The block is closed here, so the note and
+    /// the footer after it are not shown as part of the code.
+    /// </summary>
+    private static string CloseOpenFence(string text)
+    {
+        var open = false;
+        foreach (var line in text.Split('\n'))
+        {
+            if (line.TrimStart().StartsWith("```", StringComparison.Ordinal)) open = !open;
+        }
+        return open ? text + "\n```" : text;
+    }
+
+    /// <summary>
+    /// True when <see cref="Build"/> would cut the user's words to fit the link. The form shows this, so the user copies
+    /// the whole text into the issue on GitHub instead of trusting the shortened link.
+    /// </summary>
+    public static bool IsShortened(string repository, IssueKind kind, string? title, string? text, string? footer)
+    {
+        if (string.IsNullOrWhiteSpace(repository))
+            throw new ArgumentException("A repository is required.", nameof(repository));
+
+        var cleanTitle = Clip((title ?? string.Empty).Trim(), MaxTitleLength);
+        var body = (text ?? string.Empty).Trim() + (footer?.TrimEnd() ?? string.Empty);
+        return Compose(repository, cleanTitle, body, LabelFor(kind)).Length > MaxUrlLength;
+    }
+
+    private static string LabelFor(IssueKind kind) => kind == IssueKind.Bug ? "bug" : "enhancement";
 
     /// <summary>
     /// A separator and a block of closing text (version, environment) to put after the user's words.
