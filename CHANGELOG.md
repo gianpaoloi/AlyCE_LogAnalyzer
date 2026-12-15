@@ -49,6 +49,12 @@ tag is collected under *Unreleased* until it is moved under a version heading.
   text rendered as Markdown, as GitHub will show it. Raw HTML in the text is shown as text.
 - **The app opens maximized** (desktop app).
 
+### Changed
+
+- **Top bar regrouped.** Feedback and GitHub are one menu with icons, in the place the GitHub icon had. Quick Info, Changelog,
+  Resources and AI stay single buttons, now in the same bordered style as the menus, with the current page highlighted in
+  the brand colour. The gaps between the top-bar items are smaller and the same everywhere.
+
 ### Fixed
 
 - **Feedback checklist shows its reminders.** The "Before you submit" items showed their raw keys instead of text, and the
