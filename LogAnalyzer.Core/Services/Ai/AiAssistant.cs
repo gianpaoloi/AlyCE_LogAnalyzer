@@ -65,18 +65,21 @@ public static class AiAssistant
 
         try
         {
+            var stopwatch = Stopwatch.StartNew();
             var chat = (factory ?? AiChatClientFactory.Default).Create(settings, http ?? AiChatClientFactory.SharedHttp);
 
             // A new agent per request: each explanation stands alone, so no conversation is kept between clusters.
             var agent = chat.AsAIAgent(instructions: preview.System, name: "LogExplainer");
             var reply = await agent.RunAsync(preview.User, cancellationToken: ct);
+            stopwatch.Stop();
 
             var text = reply.Text.Trim();
             if (text.Length == 0) throw new AiException("The provider answered without any text.");
 
             // Null when the provider or gateway does not report its token counts.
             var usage = reply.AsChatResponse().Usage;
-            return new AiResponse(text, usage?.InputTokenCount, usage?.OutputTokenCount);
+            return new AiResponse(text, usage?.InputTokenCount, usage?.OutputTokenCount,
+                                  Model: settings.Model, DurationMs: stopwatch.ElapsedMilliseconds);
         }
         // Logs the provider's own exception before it is turned into a message for the user, since the
         // mapping below discards the status and the cause. The filter never catches: it only records.

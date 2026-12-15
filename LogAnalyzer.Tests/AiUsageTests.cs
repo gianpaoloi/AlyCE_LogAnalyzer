@@ -62,6 +62,22 @@ public class AiUsageTests
     }
 
     [Fact]
+    public async Task The_answer_names_its_model_and_how_long_it_took()
+    {
+        const string body = "{\"id\":\"x\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"m\"," +
+                            "\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"OK\"}," +
+                            "\"finish_reason\":\"stop\"}]}";
+        using var http = new HttpClient(new CannedHandler(body));
+        var settings = new AiSettings(AiProviderKind.Gateway, "http://localhost:4000", "my-model");
+
+        var reply = await AiAssistant.TestAsync(settings, http: http);
+
+        Assert.Equal("my-model", reply.Model);
+        Assert.NotNull(reply.DurationMs);
+        Assert.True(reply.DurationMs >= 0);
+    }
+
+    [Fact]
     public async Task An_answer_without_usage_has_no_token_counts()
     {
         const string body = "{\"id\":\"x\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"m\"," +

@@ -55,6 +55,8 @@
                               Disabled="@_busy" Click="@(() => TestSavedAsync(config))" />
                 <RadzenButton Text="@L["ai.edit"]" Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
                               Disabled="@_busy" Click="@(() => StartEdit(config))" />
+                <RadzenButton Text="@L["ai.stats.details"]" Icon="insights" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                              Disabled="@_busy" Click="@(() => ShowDetails(config.Id))" />
                 <RadzenButton Text="@L["ai.usage.reset"]" Icon="restart_alt" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
                               Disabled="@_busy" Click="@(() => ResetUsageAsync(config.Id))" />
                 <RadzenButton Text="@L["ai.remove"]" Icon="delete" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
@@ -127,8 +129,138 @@
     </RadzenCard>
 }
 
+<RadzenCard Variant="Variant.Outlined" class="rz-mb-3" id="ai-usage">
+    <RadzenText TextStyle="TextStyle.H6">@L["ai.stats.title"]</RadzenText>
+    <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mb-2">@L["ai.stats.hint"]</RadzenText>
+
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.End" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-3">
+        <RadzenStack Gap="0.25rem">
+            <RadzenLabel Text="@L["ai.stats.provider"]" Component="ai-stats-provider" />
+            <RadzenDropDown TValue="string" Data="@_statsProviders" TextProperty="Label" ValueProperty="Id"
+                            @bind-Value="_statsProviderId" @bind-Value:after="RefreshStats" Name="ai-stats-provider" Style="min-width: 220px;" />
+        </RadzenStack>
+        <RadzenStack Gap="0.25rem">
+            <RadzenLabel Text="@L["ai.stats.period"]" Component="ai-stats-period" />
+            <RadzenDropDown TValue="int" Data="@Periods" TextProperty="Label" ValueProperty="Days"
+                            @bind-Value="_statsDays" @bind-Value:after="RefreshStats" Name="ai-stats-period" Style="min-width: 180px;" />
+        </RadzenStack>
+    </RadzenStack>
+
+    @if (_stats.Totals.Requests == 0)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">@L["ai.stats.empty"]</RadzenText>
+    }
+    else
+    {
+        var totals = _stats.Totals;
+        <div class="ai-tiles">
+            <div class="ai-tile">
+                <span class="ai-tile-label">@L["ai.stats.requests"]</span>
+                <span class="ai-tile-value">@totals.Requests.ToString("N0")</span>
+                @if (totals.Requests > totals.ReportedRequests)
+                {
+                    <span class="ai-tile-note">@L["ai.usage.unreported", (totals.Requests - totals.ReportedRequests).ToString("N0")]</span>
+                }
+            </div>
+            <div class="ai-tile">
+                <span class="ai-tile-label">@L["ai.stats.inputTokens"]</span>
+                <span class="ai-tile-value">@totals.InputTokens.ToString("N0")</span>
+            </div>
+            <div class="ai-tile">
+                <span class="ai-tile-label">@L["ai.stats.outputTokens"]</span>
+                <span class="ai-tile-value">@totals.OutputTokens.ToString("N0")</span>
+            </div>
+            <div class="ai-tile">
+                <span class="ai-tile-label">@L["ai.stats.time"]</span>
+                <span class="ai-tile-value">@FormatMs(totals.TimedRequests == 0 ? null : totals.DurationMs)</span>
+                @if (totals.AverageMs is { } average)
+                {
+                    <span class="ai-tile-note">@L["ai.stats.average", FormatMs(average)]</span>
+                }
+            </div>
+        </div>
+
+        <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-mb-1">@L["ai.stats.byModel"]</RadzenText>
+        <div class="ai-table-wrap rz-mb-3">
+            <table class="ai-table">
+                <thead>
+                    <tr>
+                        <th>@L["ai.stats.colModel"]</th>
+                        <th>@L["ai.stats.colProvider"]</th>
+                        <th class="num">@L["ai.stats.colRequests"]</th>
+                        <th class="num">@L["ai.stats.colInput"]</th>
+                        <th class="num">@L["ai.stats.colOutput"]</th>
+                        <th class="num">@L["ai.stats.colTime"]</th>
+                        <th class="num">@L["ai.stats.colAverage"]</th>
+                        <th>@L["ai.stats.colLast"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var model in _stats.ByModel)
+                    {
+                        <tr>
+                            <td>@ModelLabel(model.Model)</td>
+                            <td>@ProviderName(model.ProviderId)</td>
+                            <td class="num">@model.Totals.Requests.ToString("N0")</td>
+                            <td class="num">@model.Totals.InputTokens.ToString("N0")</td>
+                            <td class="num">@model.Totals.OutputTokens.ToString("N0")</td>
+                            <td class="num">@FormatMs(model.Totals.TimedRequests == 0 ? null : model.Totals.DurationMs)</td>
+                            <td class="num">@FormatMs(model.Totals.AverageMs)</td>
+                            <td>@model.LastUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-mb-1">@L["ai.stats.byDay"]</RadzenText>
+        <div class="ai-table-wrap">
+            <table class="ai-table">
+                <thead>
+                    <tr>
+                        <th>@L["ai.stats.colDay"]</th>
+                        <th class="num">@L["ai.stats.colRequests"]</th>
+                        <th>@L["ai.stats.colModels"]</th>
+                        <th class="num">@L["ai.stats.colInput"]</th>
+                        <th class="num">@L["ai.stats.colOutput"]</th>
+                        <th class="num">@L["ai.stats.colTime"]</th>
+                        <th class="num">@L["ai.stats.colAverage"]</th>
+                        <th>@L["ai.stats.colLast"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var day in _stats.ByDay)
+                    {
+                        <tr>
+                            <td>@day.Day.ToString("yyyy-MM-dd ddd")</td>
+                            <td class="num">
+                                @day.Totals.Requests.ToString("N0")
+                                <div class="ai-bar" style="width: @BarPercent(day.Totals.Requests)%"></div>
+                            </td>
+                            <td>@string.Join(", ", day.Models.Select(ModelLabel))</td>
+                            <td class="num">@day.Totals.InputTokens.ToString("N0")</td>
+                            <td class="num">@day.Totals.OutputTokens.ToString("N0")</td>
+                            <td class="num">@FormatMs(day.Totals.TimedRequests == 0 ? null : day.Totals.DurationMs)</td>
+                            <td class="num">@FormatMs(day.Totals.AverageMs)</td>
+                            <td>@day.LastUtc.ToLocalTime().ToString("HH:mm")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <AiUsageCharts Summary="_stats" Days="_statsDays" />
+    }
+</RadzenCard>
+
 @code {
     public sealed record KindOption(AiProviderKind Kind, string Label);
+
+    /// <summary>One entry of the usage provider filter. An empty id means every saved provider.</summary>
+    public sealed record StatsOption(string Id, string Label);
+
+    /// <summary>One entry of the usage period filter. Zero days means all time.</summary>
+    public sealed record PeriodOption(int Days, string Label);
 
     private List<AiProviderConfig> _configs = new();
     private string? _activeId;
@@ -168,10 +300,63 @@
         _configs = await Store.GetAllAsync();
         _activeId = (await Store.GetActiveAsync())?.Id;
         _usage = await Usage.GetAllAsync();
+        _events = await Usage.GetEventsAsync();
+
+        _statsProviders = [new StatsOption("", L["ai.stats.allProviders"]), .. _configs.Select(c => new StatsOption(c.Id, c.Name))];
+        if (_statsProviderId.Length > 0 && !_configs.Any(c => c.Id == _statsProviderId)) _statsProviderId = "";
+        RefreshStats();
         StateHasChanged();
     }
 
     private IReadOnlyDictionary<string, AiUsage> _usage = new Dictionary<string, AiUsage>();
+
+    // ------------------------------------------------------------ usage dashboard
+
+    private IReadOnlyList<AiUsageEvent> _events = [];
+    private AiUsageSummary _stats = new(AiUsageTotals.Empty, [], [], new int[24]);
+    private List<StatsOption> _statsProviders = [];
+    private string _statsProviderId = "";
+    private int _statsDays = 30;
+
+    private IEnumerable<PeriodOption> Periods =>
+    [
+        new(7, L["ai.stats.days7"]),
+        new(30, L["ai.stats.days30"]),
+        new(90, L["ai.stats.days90"]),
+        new(0, L["ai.stats.allTime"]),
+    ];
+
+    /// <summary>Recomputes the dashboard for the chosen provider and period.</summary>
+    private void RefreshStats() =>
+        _stats = AiUsageReport.Build(_events, _statsProviderId, _statsDays == 0 ? null : _statsDays, DateTime.UtcNow);
+
+    /// <summary>The "Details" button of a provider: the dashboard is narrowed to that provider.</summary>
+    private void ShowDetails(string id)
+    {
+        _statsProviderId = id;
+        RefreshStats();
+    }
+
+    private string ProviderName(string id) => _configs.FirstOrDefault(c => c.Id == id)?.Name ?? L["ai.stats.removed"];
+
+    /// <summary>A model is recorded as empty when the answer did not name one; a dash shows that.</summary>
+    private static string ModelLabel(string model) => string.IsNullOrEmpty(model) ? "-" : model;
+
+    /// <summary>Milliseconds as "420 ms", "3.2 s", or "h:mm:ss" from a minute on. Null (nothing was timed) shows a dash.</summary>
+    private static string FormatMs(long? ms)
+    {
+        if (ms is not { } value) return "-";
+        if (value < 1000) return $"{value:N0} ms";
+        if (value < 60_000) return $"{value / 1000.0:0.0} s";
+        return TimeSpan.FromMilliseconds(value).ToString(@"h\:mm\:ss");
+    }
+
+    /// <summary>The bar width of a day's request count, relative to the busiest day shown.</summary>
+    private int BarPercent(int requests)
+    {
+        var max = _stats.ByDay.Max(d => d.Totals.Requests);
+        return max == 0 ? 0 : Math.Max(4, requests * 100 / max);
+    }
 
     /// <summary>The token totals of one saved provider, in words the user can read.</summary>
     private string UsageText(string id)

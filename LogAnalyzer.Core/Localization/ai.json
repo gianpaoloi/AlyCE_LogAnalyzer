@@ -468,5 +468,205 @@
     "en": "Token counts were not reported by this provider",
     "it": "Il conteggio dei token non è stato riportato da questo provider",
     "sq": "Numërimi i token-ëve nuk u raportua nga ky ofrues"
+  },
+  "ai.stats.details": {
+    "en": "Details",
+    "it": "Dettagli",
+    "sq": "Detajet"
+  },
+  "ai.stats.title": {
+    "en": "Usage",
+    "it": "Utilizzo",
+    "sq": "Përdorimi"
+  },
+  "ai.stats.hint": {
+    "en": "Each answer is recorded with its model, the time it took and its token counts. It is kept on this computer only and is never sent anywhere.",
+    "it": "Ogni risposta viene registrata con il suo modello, il tempo impiegato e i conteggi dei token. È conservata solo su questo computer e non viene mai inviata.",
+    "sq": "Çdo përgjigje regjistrohet me modelin e saj, kohën që i duhej dhe numërimet e token-ëve. Ruhet vetëm në këtë kompjuter dhe nuk dërgohet kurrë askund."
+  },
+  "ai.stats.provider": {
+    "en": "Provider",
+    "it": "Provider",
+    "sq": "Ofruesi"
+  },
+  "ai.stats.allProviders": {
+    "en": "All providers",
+    "it": "Tutti i provider",
+    "sq": "Të gjithë ofruesit"
+  },
+  "ai.stats.period": {
+    "en": "Period",
+    "it": "Periodo",
+    "sq": "Periudha"
+  },
+  "ai.stats.days7": {
+    "en": "Last 7 days",
+    "it": "Ultimi 7 giorni",
+    "sq": "7 ditët e fundit"
+  },
+  "ai.stats.days30": {
+    "en": "Last 30 days",
+    "it": "Ultimi 30 giorni",
+    "sq": "30 ditët e fundit"
+  },
+  "ai.stats.days90": {
+    "en": "Last 90 days",
+    "it": "Ultimi 90 giorni",
+    "sq": "90 ditët e fundit"
+  },
+  "ai.stats.allTime": {
+    "en": "All time",
+    "it": "Tutto il periodo",
+    "sq": "Gjithë periudha"
+  },
+  "ai.stats.requests": {
+    "en": "Requests",
+    "it": "Richieste",
+    "sq": "Kërkesa"
+  },
+  "ai.stats.inputTokens": {
+    "en": "Input tokens",
+    "it": "Token di input",
+    "sq": "Token hyrës"
+  },
+  "ai.stats.outputTokens": {
+    "en": "Output tokens",
+    "it": "Token di output",
+    "sq": "Token dalës"
+  },
+  "ai.stats.time": {
+    "en": "Answer time",
+    "it": "Tempo di risposta",
+    "sq": "Koha e përgjigjes"
+  },
+  "ai.stats.average": {
+    "en": "average {0}",
+    "it": "media {0}",
+    "sq": "mesatarja {0}"
+  },
+  "ai.stats.byModel": {
+    "en": "By model",
+    "it": "Per modello",
+    "sq": "Sipas modelit"
+  },
+  "ai.stats.byDay": {
+    "en": "By day",
+    "it": "Per giorno",
+    "sq": "Sipas ditës"
+  },
+  "ai.stats.colModel": {
+    "en": "Model",
+    "it": "Modello",
+    "sq": "Modeli"
+  },
+  "ai.stats.colProvider": {
+    "en": "Provider",
+    "it": "Provider",
+    "sq": "Ofruesi"
+  },
+  "ai.stats.colRequests": {
+    "en": "Requests",
+    "it": "Richieste",
+    "sq": "Kërkesa"
+  },
+  "ai.stats.colInput": {
+    "en": "Input",
+    "it": "Input",
+    "sq": "Hyrës"
+  },
+  "ai.stats.colOutput": {
+    "en": "Output",
+    "it": "Output",
+    "sq": "Dalës"
+  },
+  "ai.stats.colTime": {
+    "en": "Time",
+    "it": "Tempo",
+    "sq": "Koha"
+  },
+  "ai.stats.colAverage": {
+    "en": "Average",
+    "it": "Media",
+    "sq": "Mesatarja"
+  },
+  "ai.stats.colLast": {
+    "en": "Last used",
+    "it": "Ultimo uso",
+    "sq": "Përdorur së fundi"
+  },
+  "ai.stats.colDay": {
+    "en": "Day",
+    "it": "Giorno",
+    "sq": "Dita"
+  },
+  "ai.stats.colModels": {
+    "en": "Models used",
+    "it": "Modelli usati",
+    "sq": "Modelet e përdorura"
+  },
+  "ai.stats.empty": {
+    "en": "No answers in this period yet.",
+    "it": "Nessuna risposta in questo periodo.",
+    "sq": "Asnjë përgjigje në këtë periudhë ende."
+  },
+  "ai.stats.removed": {
+    "en": "(removed provider)",
+    "it": "(provider rimosso)",
+    "sq": "(ofrues i hequr)"
+  },
+  "ai.charts.calendar": {
+    "en": "Calendar",
+    "it": "Calendario",
+    "sq": "Kalendari"
+  },
+  "ai.charts.calendarHint": {
+    "en": "One square per day. The darker the square, the more answers that day.",
+    "it": "Un quadratino per giorno. Più è scuro, più risposte ci sono state quel giorno.",
+    "sq": "Një katror për ditë. Sa më i errët katrori, aq më shumë përgjigje atë ditë."
+  },
+  "ai.charts.less": {
+    "en": "Less",
+    "it": "Meno",
+    "sq": "Më pak"
+  },
+  "ai.charts.more": {
+    "en": "More",
+    "it": "Più",
+    "sq": "Më shumë"
+  },
+  "ai.charts.dayTip": {
+    "en": "{0}: {1} answers",
+    "it": "{0}: {1} risposte",
+    "sq": "{0}: {1} përgjigje"
+  },
+  "ai.charts.dailyTokens": {
+    "en": "Tokens per day",
+    "it": "Token per giorno",
+    "sq": "Token për ditë"
+  },
+  "ai.charts.tokenTip": {
+    "en": "{0}: {1} input, {2} output tokens",
+    "it": "{0}: {1} token di input, {2} di output",
+    "sq": "{0}: {1} token hyrës, {2} dalës"
+  },
+  "ai.charts.hours": {
+    "en": "Time of day",
+    "it": "Orario",
+    "sq": "Koha e ditës"
+  },
+  "ai.charts.hoursHint": {
+    "en": "Answers by hour, in this computer's time zone.",
+    "it": "Risposte per ora, nel fuso orario di questo computer.",
+    "sq": "Përgjigje sipas orës, në zonën kohore të këtij kompjuteri."
+  },
+  "ai.charts.hourTip": {
+    "en": "{0}:00: {1} answers",
+    "it": "{0}:00: {1} risposte",
+    "sq": "{0}:00: {1} përgjigje"
+  },
+  "ai.charts.share": {
+    "en": "Share of answers by model",
+    "it": "Quota delle risposte per modello",
+    "sq": "Pjesa e përgjigjeve sipas modelit"
   }
 }
