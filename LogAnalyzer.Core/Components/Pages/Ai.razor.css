@@ -38,3 +38,67 @@
     background: var(--rz-primary, #3b82f6);
     color: var(--rz-on-primary, #ffffff);
 }
+
+/* Usage dashboard: a row of totals, then two tables (by model, by day). */
+.ai-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.ai-tile {
+    display: flex;
+    flex-direction: column;
+    min-width: 150px;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    border-radius: 6px;
+}
+
+.ai-tile-label {
+    font-size: 0.75rem;
+    opacity: 0.7;
+}
+
+.ai-tile-value {
+    font-size: 1.35rem;
+    font-weight: 600;
+}
+
+.ai-tile-note {
+    font-size: 0.75rem;
+    opacity: 0.7;
+}
+
+.ai-table-wrap {
+    overflow-x: auto;
+}
+
+.ai-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+}
+
+.ai-table th,
+.ai-table td {
+    padding: 0.35rem 0.5rem;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.ai-table .num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* The request count's share of the busiest day, drawn under the number. */
+.ai-bar {
+    height: 4px;
+    margin-top: 2px;
+    margin-left: auto;
+    border-radius: 2px;
+    background: var(--rz-primary, #3b82f6);
+}

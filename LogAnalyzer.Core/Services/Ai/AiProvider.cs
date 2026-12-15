@@ -61,8 +61,12 @@ public sealed record AiSettings(AiProviderKind Kind, string BaseUrl, string Mode
 /// <summary>One saved provider: the user's name for it, and its settings. <see cref="Id"/> identifies it across edits.</summary>
 public sealed record AiProviderConfig(string Id, string Name, AiSettings Settings);
 
-/// <summary>The answer text of one request.</summary>
-public sealed record AiResponse(string Text, long? InputTokens = null, long? OutputTokens = null);
+/// <summary>
+/// The answer text of one request, with what the usage dashboard needs: the model that answered (as configured)
+/// and how long the round trip took. Both are null for an answer that was not produced by <see cref="AiAssistant"/>.
+/// </summary>
+public sealed record AiResponse(string Text, long? InputTokens = null, long? OutputTokens = null,
+                                string? Model = null, long? DurationMs = null);
 
 /// <summary>A failure whose message is fit to show the user. Every problem a provider can cause ends up as this.</summary>
 public sealed class AiException(string message) : Exception(message);

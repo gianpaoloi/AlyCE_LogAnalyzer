@@ -1,0 +1,199 @@
+@using LogAnalyzer.Services.Ai
+@inject Localizer L
+
+@* Charts of the AI usage dashboard, drawn with HTML and CSS like the log volume chart. Each mark has a hover
+   tooltip. The tables above the charts are the table view, so no value is only in a picture. *@
+
+<div class="auc-grid">
+    <section class="auc-card auc-wide" aria-labelledby="auc-calendar-title">
+        <h3 id="auc-calendar-title" class="auc-title">@L["ai.charts.calendar"]</h3>
+        <p class="auc-hint">@L["ai.charts.calendarHint"]</p>
+        <div class="auc-calendar" role="img" aria-label="@L["ai.charts.calendar"]">
+            <div class="auc-weekdays">
+                @for (var i = 0; i < 7; i++)
+                {
+                    <span>@(i % 2 == 0 ? _firstMonday.AddDays(i).ToString("ddd") : "")</span>
+                }
+            </div>
+            @foreach (var column in _columns)
+            {
+                <div class="auc-col">
+                    @foreach (var cell in column)
+                    {
+                        @if (cell is null)
+                        {
+                            <span class="auc-cell auc-outside"></span>
+                        }
+                        else
+                        {
+                            <span class="auc-cell auc-l@(cell.Level)"
+                                  title="@L["ai.charts.dayTip", cell.Day.ToString("yyyy-MM-dd ddd"), cell.Requests.ToString("N0")]"></span>
+                        }
+                    }
+                </div>
+            }
+        </div>
+        <div class="auc-scale" aria-hidden="true">
+            <span>@L["ai.charts.less"]</span>
+            <span class="auc-cell auc-l0"></span>
+            <span class="auc-cell auc-l1"></span>
+            <span class="auc-cell auc-l2"></span>
+            <span class="auc-cell auc-l3"></span>
+            <span class="auc-cell auc-l4"></span>
+            <span>@L["ai.charts.more"]</span>
+        </div>
+    </section>
+
+    <section class="auc-card auc-wide" aria-labelledby="auc-tokens-title">
+        <h3 id="auc-tokens-title" class="auc-title">@L["ai.charts.dailyTokens"]</h3>
+        <div class="auc-legend">
+            <span><i class="auc-swatch auc-in"></i>@L["ai.stats.colInput"]</span>
+            <span><i class="auc-swatch auc-out"></i>@L["ai.stats.colOutput"]</span>
+        </div>
+        <div class="auc-bars" role="img" aria-label="@L["ai.charts.dailyTokens"]">
+            @foreach (var bar in _bars)
+            {
+                <div class="auc-bar-slot" title="@L["ai.charts.tokenTip", bar.Day.ToString("yyyy-MM-dd ddd"), bar.Input.ToString("N0"), bar.Output.ToString("N0")]">
+                    @if (bar.Input + bar.Output > 0)
+                    {
+                        <div class="auc-stack" style="height: @Pct(bar.Input + bar.Output, _maxTokens)%">
+                            <div class="auc-out" style="flex-grow: @bar.Output"></div>
+                            <div class="auc-in" style="flex-grow: @bar.Input"></div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+        <div class="auc-axis">
+            <span>@_bars.FirstOrDefault()?.Day.ToString("yyyy-MM-dd")</span>
+            <span>@_bars.LastOrDefault()?.Day.ToString("yyyy-MM-dd")</span>
+        </div>
+    </section>
+
+    <section class="auc-card" aria-labelledby="auc-hours-title">
+        <h3 id="auc-hours-title" class="auc-title">@L["ai.charts.hours"]</h3>
+        <p class="auc-hint">@L["ai.charts.hoursHint"]</p>
+        <div class="auc-bars auc-bars-short" role="img" aria-label="@L["ai.charts.hours"]">
+            @for (var hour = 0; hour < 24; hour++)
+            {
+                var count = Summary.ByHour[hour];
+                <div class="auc-bar-slot" title="@L["ai.charts.hourTip", hour.ToString("00"), count.ToString("N0")]">
+                    @if (count > 0)
+                    {
+                        <div class="auc-single" style="height: @Pct(count, _maxHour)%"></div>
+                    }
+                </div>
+            }
+        </div>
+        <div class="auc-axis auc-axis-hours">
+            @for (var hour = 0; hour < 24; hour += 3)
+            {
+                <span>@hour.ToString("00")</span>
+            }
+        </div>
+    </section>
+
+    <section class="auc-card" aria-labelledby="auc-share-title">
+        <h3 id="auc-share-title" class="auc-title">@L["ai.charts.share"]</h3>
+        @foreach (var model in _shares)
+        {
+            <div class="auc-share-row">
+                <span class="auc-share-label" title="@model.Model">@model.Model</span>
+                <div class="auc-share-track">
+                    <div class="auc-share-fill" style="width: @Pct(model.Requests, Summary.Totals.Requests)%"></div>
+                </div>
+                <span class="auc-share-value">@model.Requests.ToString("N0") · @Share(model.Requests)</span>
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    /// <summary>The summary to draw. The page computes it, so the charts and the tables always agree.</summary>
+    [Parameter, EditorRequired] public AiUsageSummary Summary { get; set; } = null!;
+
+    /// <summary>The period in days the summary covers. Zero means all time.</summary>
+    [Parameter] public int Days { get; set; }
+
+    /// <summary>All time shows the last half year: a calendar of every day since the first answer would not fit a screen.</summary>
+    private const int AllTimeSpanDays = 182;
+
+    private sealed record CalendarCell(DateOnly Day, int Requests, int Level);
+    private sealed record DayBar(DateOnly Day, long Input, long Output);
+    private sealed record ModelShare(string Model, int Requests);
+
+    private List<List<CalendarCell?>> _columns = [];
+    private DateOnly _firstMonday;
+    private List<DayBar> _bars = [];
+    private List<ModelShare> _shares = [];
+    private int _maxDayRequests;
+    private long _maxTokens;
+    private int _maxHour;
+
+    protected override void OnParametersSet()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var span = Days > 0 ? Days : AllTimeSpanDays;
+        var start = today.AddDays(-(span - 1));
+        var byDay = Summary.ByDay.ToDictionary(d => d.Day);
+
+        _maxDayRequests = byDay.Values.Select(d => d.Totals.Requests).DefaultIfEmpty(0).Max();
+        _maxTokens = byDay.Values.Select(d => d.Totals.InputTokens + d.Totals.OutputTokens).DefaultIfEmpty(0L).Max();
+        _maxHour = Summary.ByHour.DefaultIfEmpty(0).Max();
+
+        // Weeks run Monday to Sunday. The first column starts on the Monday on or before the first day shown.
+        _firstMonday = start.AddDays(-(((int)start.DayOfWeek + 6) % 7));
+        _columns = [];
+        for (var week = _firstMonday; week <= today; week = week.AddDays(7))
+        {
+            var column = new List<CalendarCell?>(7);
+            for (var i = 0; i < 7; i++)
+            {
+                var day = week.AddDays(i);
+                if (day < start || day > today)
+                {
+                    column.Add(null);
+                    continue;
+                }
+                var requests = byDay.TryGetValue(day, out var usage) ? usage.Totals.Requests : 0;
+                column.Add(new CalendarCell(day, requests, LevelOf(requests)));
+            }
+            _columns.Add(column);
+        }
+
+        _bars = Enumerable.Range(0, span)
+            .Select(i => start.AddDays(i))
+            .Select(day => byDay.TryGetValue(day, out var u)
+                ? new DayBar(day, u.Totals.InputTokens, u.Totals.OutputTokens)
+                : new DayBar(day, 0, 0))
+            .ToList();
+
+        // Requests per model, across the saved providers that used that model name.
+        _shares = Summary.ByModel
+            .GroupBy(m => string.IsNullOrEmpty(m.Model) ? "-" : m.Model)
+            .Select(g => new ModelShare(g.Key, g.Sum(m => m.Totals.Requests)))
+            .OrderByDescending(s => s.Requests)
+            .ToList();
+    }
+
+    /// <summary>Five steps of one hue: none, then four by share of the busiest day.</summary>
+    private int LevelOf(int requests)
+    {
+        if (requests == 0 || _maxDayRequests == 0) return 0;
+        return Math.Clamp((int)Math.Ceiling(requests * 4.0 / _maxDayRequests), 1, 4);
+    }
+
+    /// <summary>The exact share of all answers, as written text. Unlike the bar width it has no minimum.</summary>
+    private string Share(int requests)
+    {
+        var total = Summary.Totals.Requests;
+        return total == 0 ? "0%" : (requests * 100.0 / total).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+    }
+
+    /// <summary>A value as a percentage of the largest one, with a minimum so a small value stays visible.</summary>
+    private static string Pct(double value, double max)
+    {
+        if (max <= 0 || value <= 0) return "0";
+        return Math.Max(3, value * 100 / max).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    }
+}

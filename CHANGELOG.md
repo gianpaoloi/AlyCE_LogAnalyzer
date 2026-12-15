@@ -13,7 +13,14 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 - **AI token usage is recorded per saved provider and per answer.** The AI windows show the token totals, with a reset
   button. The totals are kept in this browser only and are never sent anywhere. Token counts are not converted to a cost,
-  and they are not split by model or by task, so the figures do not show what each task costs.
+  and they are not split by task, so the figures do not show what each task costs.
+- **AI usage dashboard, by model and by day.** The AI page has a Usage card: each answer is recorded with its model,
+  the time it took and its token counts. Filter by provider (or each provider's *Details* button) and by period (7, 30
+  or 90 days, or all time). It shows the totals, a table by model (provider, requests, tokens, answer time, average,
+  last used) and a table by day (requests, models used, tokens, time, last answer). It also draws four charts: a calendar
+  of answers per day, tokens per day, answers by hour of the day, and each model's share of the answers. Failed requests are not recorded.
+  The log keeps at most 5,000 answers for a year, in this browser only. Token counts a provider did not report are
+  left out of the sums, not estimated.
 - **Feedback: import a log file into Details.** For a "Problem or bug" report, an "Import a log file…" button under Details
   opens the file picker. In the desktop app it is the Windows Open dialog, which starts in the app's log folder; the browser
   build uses the browser's picker. The file's newest text (up to 60,000 characters) is added to Details inside a code block,

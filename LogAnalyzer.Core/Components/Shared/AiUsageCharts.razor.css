@@ -1,0 +1,193 @@
+/* Charts of the AI usage dashboard. One hue for magnitude (light to dark); two hues, with a legend, for the two token series. */
+.auc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.auc-card {
+    padding: 0.75rem 1rem;
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    border-radius: 6px;
+    min-width: 0;
+}
+
+.auc-wide {
+    grid-column: 1 / -1;
+}
+
+.auc-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0 0 0.25rem;
+}
+
+.auc-hint {
+    font-size: 0.8rem;
+    opacity: 0.7;
+    margin: 0 0 0.5rem;
+}
+
+.auc-cell {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+/* Sequential scale: one hue, from a faint tint to full strength. */
+.auc-l1 { background: color-mix(in srgb, var(--rz-primary, #3b82f6) 25%, transparent); }
+.auc-l2 { background: color-mix(in srgb, var(--rz-primary, #3b82f6) 45%, transparent); }
+.auc-l3 { background: color-mix(in srgb, var(--rz-primary, #3b82f6) 70%, transparent); }
+.auc-l4 { background: var(--rz-primary, #3b82f6); }
+.auc-outside { background: transparent; }
+
+.auc-calendar {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+}
+
+.auc-weekdays {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.65rem;
+    opacity: 0.7;
+    padding-right: 4px;
+}
+
+.auc-weekdays span {
+    height: 12px;
+    line-height: 12px;
+}
+
+.auc-col {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.auc-scale {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin-top: 0.5rem;
+    font-size: 0.7rem;
+    opacity: 0.8;
+}
+
+.auc-scale span:first-child {
+    margin-right: 4px;
+}
+
+.auc-scale span:last-child {
+    margin-left: 4px;
+}
+
+.auc-legend {
+    display: flex;
+    gap: 1rem;
+    font-size: 0.8rem;
+    margin-bottom: 0.5rem;
+}
+
+.auc-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 4px;
+    border-radius: 2px;
+    vertical-align: middle;
+}
+
+.auc-in { background: var(--rz-primary, #3b82f6); }
+.auc-out { background: #e0a458; }
+.auc-single { background: var(--rz-primary, #3b82f6); border-radius: 2px 2px 0 0; }
+
+.auc-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 140px;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.auc-bars-short {
+    height: 110px;
+}
+
+.auc-bar-slot {
+    flex: 1 1 0;
+    min-width: 3px;
+    max-width: 28px;
+    height: 100%;
+    display: flex;
+    align-items: flex-end;
+}
+
+.auc-stack {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    border-radius: 2px 2px 0 0;
+    overflow: hidden;
+}
+
+.auc-stack > div {
+    min-height: 1px;
+}
+
+.auc-single,
+.auc-stack > div {
+    width: 100%;
+}
+
+.auc-axis {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    opacity: 0.7;
+    margin-top: 0.25rem;
+}
+
+.auc-axis-hours span {
+    width: 0;
+    flex: 1 1 0;
+}
+
+.auc-share-row {
+    display: grid;
+    grid-template-columns: minmax(90px, 1.2fr) 2fr minmax(90px, auto);
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.4rem;
+    font-size: 0.85rem;
+}
+
+.auc-share-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.auc-share-track {
+    height: 10px;
+    border-radius: 5px;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    overflow: hidden;
+}
+
+.auc-share-fill {
+    height: 100%;
+    background: var(--rz-primary, #3b82f6);
+}
+
+.auc-share-value {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
