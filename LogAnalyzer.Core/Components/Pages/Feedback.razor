@@ -4,6 +4,7 @@
 @inject LogStore Store
 @inject LogWatcher Watcher
 @inject NetworkLogListener Listener
+@inject ILogFileDialog LogFileDialog
 @inject IEnumerable<Microsoft.Extensions.Logging.ILoggerProvider> LoggerProviders
 
 <PageTitle>@L["feedback.title"] · AlyCE Log Analyzer</PageTitle>
@@ -47,11 +48,30 @@
             <RadzenDropDown @bind-Value="_frequency" Data="@Frequencies" AllowClear="true" Name="frequency"
                             Placeholder="@(L["feedback.chooseOne"])" Style="max-width:320px" />
         }
-        else
+        <RadzenLabel Text="@(L["feedback.detailsLabel"])" Component="details" />
+        <RadzenTextArea @bind-Value="_details" Name="details" Immediate="true" Rows="8" MaxLength="@DetailsMaxChars"
+                        Placeholder="@_detailsPlaceholder" />
+        @if (_kind == IssueKind.Bug)
         {
-            <RadzenLabel Text="@(L["feedback.detailsLabel"])" Component="details" />
-            <RadzenTextArea @bind-Value="_details" Name="details" Immediate="true" Rows="8" MaxLength="4000"
-                            Placeholder="@(L["feedback.detailsPlaceholder"])" />
+            <div class="feedback-import-row">
+                @if (LogFileDialog.CanOpen)
+                {
+                    <RadzenButton Text="@(L["feedback.importLog"])" Icon="upload_file" ButtonStyle="ButtonStyle.Secondary"
+                                  Click="OnImportFromDialog" />
+                }
+                else
+                {
+                    <label class="rz-button rz-button-md rz-secondary rz-shade-default rz-button-icon-left feedback-import"
+                           title="@(L["feedback.importTip"])">
+                        <span class="rz-button-box"><RadzenIcon Icon="upload_file" /><span>@(L["feedback.importLog"])</span></span>
+                        <InputFile OnChange="OnLogFileSelected" accept=".log,.txt,text/plain" class="feedback-import-input" />
+                    </label>
+                }
+                @if (_importMessage is not null)
+                {
+                    <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-m-0">@_importMessage</RadzenText>
+                }
+            </div>
         }
 
         <label class="feedback-check">
@@ -78,18 +98,9 @@
             </RadzenText>
         }
 
-        @if (_kind == IssueKind.Bug)
+        @if (_linkShortened)
         {
-            <label class="feedback-check">
-                <RadzenCheckBox Value="_includeAppLog" TValue="bool" Change="OnAppLogToggled" />
-                <span>@L["feedback.appLogLabel"]</span>
-            </label>
-            @if (_includeAppLog)
-            {
-                <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-m-0">
-                    @AppLogCaption
-                </RadzenText>
-            }
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">@L["feedback.linkShortened"]</RadzenText>
         }
 
         <div class="feedback-actions">
@@ -192,9 +203,16 @@
     private bool _includeResources;
     private string? _resourcesText;
     private DateTime _capturedAt;
-    private bool _includeAppLog;
-    private string? _appLogText;
-    private DateTime _appLogCapturedAt;
+    private string? _importMessage;
+
+    /// <summary>Most text taken from a picked file: its newest entries. GitHub's issue text box takes about 65,000 characters.</summary>
+    private const int ImportMaxChars = 60_000;
+
+    /// <summary>Largest file the picker reads; a larger one is refused with a message.</summary>
+    private const long ImportMaxBytes = 20L * 1024 * 1024;
+
+    /// <summary>Details holds the imported text plus anything typed, so it allows more than typing alone would.</summary>
+    private const int DetailsMaxChars = 70_000;
 
     private bool _canSubmit => !string.IsNullOrWhiteSpace(_title);
 
@@ -210,25 +228,98 @@
         StateHasChanged();
     }
 
-    /// <summary>Ticking the box reads the newest entries once; the issue carries that reading, like the resources.</summary>
-    private void OnAppLogToggled(bool value)
+    /// <summary>
+    /// Lets the user pick a log file and adds its newest text to Details, inside a code block so the lines keep their
+    /// layout on GitHub. The file is read only when chosen; nothing leaves the app until the user submits on GitHub.
+    /// </summary>
+    private async Task OnLogFileSelected(InputFileChangeEventArgs e)
     {
-        _includeAppLog = value;
-        _appLogText = null;
-        if (!value) return;
+        _importMessage = null;
+        if (e.File.Size > ImportMaxBytes)
+        {
+            _importMessage = L["feedback.importTooLarge", ImportMaxBytes / (1024 * 1024)];
+            return;
+        }
 
-        _appLogText = AppLogTail.Read(AppLogPath);
-        _appLogCapturedAt = DateTime.Now;
+        string text;
+        try
+        {
+            using var reader = new StreamReader(e.File.OpenReadStream(ImportMaxBytes), System.Text.Encoding.UTF8);
+            text = await reader.ReadToEndAsync();
+        }
+        catch (Exception)
+        {
+            _importMessage = L["feedback.importFailed"];
+            return;
+        }
+
+        ApplyImport(e.File.Name, text);
     }
 
-    private string? AppLogPath =>
-        LoggerProviders.OfType<FileLoggerProvider>().FirstOrDefault()?.CurrentFilePath;
+    /// <summary>
+    /// The desktop dialog, which starts in the app's log folder. The file is opened for reading with the sharing the
+    /// logger uses, so a log the app is still writing does not block the import.
+    /// </summary>
+    private async Task OnImportFromDialog()
+    {
+        _importMessage = null;
+        string? path;
+        try
+        {
+            path = await LogFileDialog.PickAsync(LogFolder);
+        }
+        catch (Exception)
+        {
+            // Shown on the page: an exception here would otherwise end the click without any message.
+            _importMessage = L["feedback.importFailed"];
+            return;
+        }
+        if (path is null) return; // cancelled: nothing changes
 
-    private string AppLogCaption =>
-        AppLogPath is null ? L["feedback.appLogOff"]
-        : _appLogText is null ? L["feedback.appLogNoFile"]
-        : _appLogText.Length == 0 ? L["feedback.appLogEmpty"]
-        : L["feedback.appLogCaptured", _appLogCapturedAt.ToString("HH:mm:ss")];
+        string text;
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length > ImportMaxBytes)
+            {
+                _importMessage = L["feedback.importTooLarge", ImportMaxBytes / (1024 * 1024)];
+                return;
+            }
+
+            using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
+            text = await reader.ReadToEndAsync();
+        }
+        catch (Exception)
+        {
+            _importMessage = L["feedback.importFailed"];
+            return;
+        }
+
+        ApplyImport(Path.GetFileName(path), text);
+    }
+
+    /// <summary>Adds the newest text of an imported file to Details, in a code block, and says what was added.</summary>
+    private void ApplyImport(string fileName, string text)
+    {
+        var newest = LogText.Newest(text, ImportMaxChars);
+        if (newest.Length == 0)
+        {
+            _importMessage = L["feedback.importEmpty"];
+            return;
+        }
+
+        var block = "```text\n" + newest.Replace("```", "'''") + "\n```";
+        _details = string.IsNullOrWhiteSpace(_details) ? block : _details.TrimEnd() + "\n\n" + block;
+
+        _importMessage = newest.Length < text.TrimEnd().Length
+            ? L["feedback.importCut", ImportMaxChars.ToString("N0")]
+            : L["feedback.importAdded", fileName, newest.Length.ToString("N0")];
+    }
+
+    /// <summary>The folder the app writes its own log to, which the dialog starts in. Null when file logging is off.</summary>
+    private string? LogFolder => LoggerProviders.OfType<FileLoggerProvider>().FirstOrDefault()?.LogFolder;
+
+    private string _detailsPlaceholder => _kind == IssueKind.Bug ? string.Empty : L["feedback.detailsPlaceholder"];
 
     private async Task<string> CaptureResourcesAsync()
     {
@@ -246,9 +337,24 @@
         ? L["feedback.envBug", AppVersion.Display]
         : L["feedback.envFeature", AppVersion.Display];
 
-    private string _issueText => _kind == IssueKind.Bug
-        ? IssueLink.BugBody(new BugSteps(_page, _steps, _expected, _actual, _frequency, _input))
-        : _details ?? string.Empty;
+    // A bug report carries its structured answers, then whatever is in Details under its own heading.
+    private string _issueText
+    {
+        get
+        {
+            if (_kind != IssueKind.Bug) return _details ?? string.Empty;
+
+            var steps = IssueLink.BugBody(new BugSteps(_page, _steps, _expected, _actual, _frequency, _input));
+            if (string.IsNullOrWhiteSpace(_details)) return steps;
+
+            var details = "### Details\n" + _details.Trim();
+            return string.IsNullOrEmpty(steps) ? details : steps + "\n\n" + details;
+        }
+    }
+
+    /// <summary>True when the GitHub link would cut the text, so the form tells the user to copy the rest.</summary>
+    private bool _linkShortened => IssueLink.IsShortened(
+        Updates.Options.Repository, _kind, _title, _issueText, _issueFooter);
 
     private string _titlePlaceholder => _kind == IssueKind.Bug
         ? L["feedback.bugTitlePlaceholder"]
@@ -267,9 +373,6 @@
             if (_includeResources && _resourcesText is not null)
                 footer += IssueLink.Footer(_resourcesText);
 
-            // Bugs only: the request asked for the log with a bug report. Empty text (no entries yet) adds nothing.
-            if (_kind == IssueKind.Bug && _includeAppLog && !string.IsNullOrEmpty(_appLogText))
-                footer += IssueLink.Footer("### Application log (newest entries)\n```text\n" + _appLogText + "\n```");
             return footer;
         }
     }
@@ -302,6 +405,33 @@
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
+    }
+
+    /* The import control is a Radzen button; the hidden file input covers it so a click opens the file dialog. */
+    .feedback-import-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .feedback-import {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        position: relative;
+        overflow: hidden;
+        cursor: pointer;
+    }
+
+    .feedback-import .feedback-import-input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
     }
 
     .feedback-check {

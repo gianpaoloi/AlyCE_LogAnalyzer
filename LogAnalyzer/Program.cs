@@ -60,6 +60,9 @@ builder.Services.AddSingleton<IUpdateInstaller>(_ => new UnsupportedUpdateInstal
     "This is the self-hosted web build, which cannot update itself. Download the new version from " +
     "GitHub and replace the published folder."));
 
+// The browser cannot start its file picker in a folder, so the feedback page uses the browser's picker here.
+builder.Services.AddSingleton<ILogFileDialog>(new UnsupportedLogFileDialog());
+
 // Allow big SignalR payloads (large filtered tables pushed to the browser).
 builder.Services.Configure<Microsoft.AspNetCore.SignalR.HubOptions>(o =>
 {

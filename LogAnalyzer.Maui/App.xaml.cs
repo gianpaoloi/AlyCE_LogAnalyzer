@@ -16,13 +16,26 @@ public partial class App : Application
 		window.HandlerChanged += (_, _) =>
 		{
 			if (window.Handler?.PlatformView is Microsoft.UI.Xaml.Window nativeWindow)
+			{
 				ApplyWindowsTitleBarColors(nativeWindow);
+				MaximizeWindow(nativeWindow);
+			}
 		};
 #endif
 		return window;
 	}
 
 #if WINDOWS
+	/// <summary>The app opens maximized, so the log tables and the feedback form get the whole screen.</summary>
+	private static void MaximizeWindow(Microsoft.UI.Xaml.Window nativeWindow)
+	{
+		var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(nativeWindow);
+		var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
+		var appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId);
+		if (appWindow?.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+			presenter.Maximize();
+	}
+
 	private void ApplyWindowsTitleBarColors(Microsoft.UI.Xaml.Window nativeWindow)
 	{
 		// The window's root content keeps the theme background. On a monitor with a fractional DPI

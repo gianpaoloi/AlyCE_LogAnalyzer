@@ -66,6 +66,8 @@ public static class MauiProgram
 			// This host is the one that can actually update itself: it ships as a per-user Inno Setup
 			// package, and re-running that package silently is a supported upgrade.
 			builder.Services.AddSingleton<IUpdateInstaller, WindowsUpdateInstaller>();
+			// The desktop app can start the Windows Open dialog in the log folder; the browser build cannot.
+			builder.Services.AddSingleton<ILogFileDialog, LogAnalyzer.Maui.Services.WindowsLogFileDialog>();
 
 			// Built-in defaults first, then appsettings.json beside the executable, read after them so that any key it sets wins.
 			// A missing file is fine: the defaults stand.

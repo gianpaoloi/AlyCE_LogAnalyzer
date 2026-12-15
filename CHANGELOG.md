@@ -11,9 +11,15 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Added
 
-- **Feedback: optional application log for problem reports.** For a "Problem or bug" report, a new tick box includes the
-  newest entries (up to 1500 characters) of today's application log in the issue body. It is off by default and is read
-  when ticked. Nothing is sent unless you submit the issue on GitHub.
+- **AI token usage is recorded per saved provider and per answer.** The AI windows show the token totals, with a reset
+  button. The totals are kept in this browser only and are never sent anywhere. Token counts are not converted to a cost,
+  and they are not split by model or by task, so the figures do not show what each task costs.
+- **Feedback: import a log file into Details.** For a "Problem or bug" report, an "Import a log file…" button under Details
+  opens the file picker. In the desktop app it is the Windows Open dialog, which starts in the app's log folder; the browser
+  build uses the browser's picker. The file's newest text (up to 60,000 characters) is added to Details inside a code block,
+  and the file is read only when you choose it. A GitHub link cannot carry a long text, so when the text is too long for it
+  the form says so: copy the whole Details box into the issue on GitHub.
+- **The app opens maximized** (desktop app).
 
 ### Fixed
 
