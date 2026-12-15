@@ -9,6 +9,10 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [1.2.9] — 2026-12-15
+
 ### Added
 
 - **The app now keeps its own troubleshooting log.** One file per day, `app-YYYY-MM-DD.log`, in
