@@ -19,6 +19,8 @@ tag is collected under *Unreleased* until it is moved under a version heading.
   build uses the browser's picker. The file's newest text (up to 60,000 characters) is added to Details inside a code block,
   and the file is read only when you choose it. A GitHub link cannot carry a long text, so when the text is too long for it
   the form says so: copy the whole Details box into the issue on GitHub.
+- **Feedback: Details is a Markdown editor.** It has a Write tab (a taller monospace box) and a Preview tab that shows the
+  text rendered as Markdown, as GitHub will show it. Raw HTML in the text is shown as text.
 - **The app opens maximized** (desktop app).
 
 ### Fixed

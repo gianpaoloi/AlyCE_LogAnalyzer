@@ -71,11 +71,25 @@ public static class IssueLink
         while (url.Length > MaxUrlLength && words.Length > 0)
         {
             words = words[..Math.Max(0, words.Length - 100)].TrimEnd();
-            body = (words.Length == 0 ? string.Empty : words + Truncated) + tail;
+            body = (words.Length == 0 ? string.Empty : CloseOpenFence(words) + Truncated) + tail;
             url = Compose(repository, cleanTitle, body, label);
         }
 
         return url;
+    }
+
+    /// <summary>
+    /// A cut can fall inside a fenced code block (for example an imported log). The block is closed here, so the note and
+    /// the footer after it are not shown as part of the code.
+    /// </summary>
+    private static string CloseOpenFence(string text)
+    {
+        var open = false;
+        foreach (var line in text.Split('\n'))
+        {
+            if (line.TrimStart().StartsWith("```", StringComparison.Ordinal)) open = !open;
+        }
+        return open ? text + "\n```" : text;
     }
 
     /// <summary>

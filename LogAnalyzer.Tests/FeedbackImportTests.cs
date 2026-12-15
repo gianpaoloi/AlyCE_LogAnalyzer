@@ -39,6 +39,20 @@ public class FeedbackImportTests
     }
 
     [Fact]
+    public void A_cut_inside_a_code_block_closes_the_block_before_the_note()
+    {
+        var log = string.Concat(Enumerable.Repeat("2026-12-15 INFO a long log line with spaces & symbols\n", 400));
+        var text = "Steps\n\n```text\n" + log + "\n```";
+
+        var url = Uri.UnescapeDataString(IssueLink.Build("owner/repo", IssueKind.Bug, "Title", text, IssueLink.Footer("footer")));
+
+        var fences = url.Split('\n').Count(line => line.TrimStart().StartsWith("```", StringComparison.Ordinal));
+        Assert.True(fences % 2 == 0, "every fence opened in the link is closed");
+        Assert.Contains("shortened to fit", url);
+        Assert.Contains("footer", url);
+    }
+
+    [Fact]
     public void Is_shortened_is_true_when_the_text_would_be_cut_to_fit_the_link()
     {
         var text = string.Concat(Enumerable.Repeat("a long log line with spaces & symbols ", 400));

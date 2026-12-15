@@ -49,8 +49,32 @@
                             Placeholder="@(L["feedback.chooseOne"])" Style="max-width:320px" />
         }
         <RadzenLabel Text="@(L["feedback.detailsLabel"])" Component="details" />
-        <RadzenTextArea @bind-Value="_details" Name="details" Immediate="true" Rows="8" MaxLength="@DetailsMaxChars"
-                        Placeholder="@_detailsPlaceholder" />
+        <div class="feedback-md-tabs" role="tablist">
+            <RadzenButton Text="@(L["feedback.mdWrite"])" Icon="edit" Size="ButtonSize.Small"
+                          ButtonStyle="@(_detailsPreview ? ButtonStyle.Light : ButtonStyle.Primary)"
+                          Click="() => SetDetailsPreview(false)" />
+            <RadzenButton Text="@(L["feedback.mdPreview"])" Icon="preview" Size="ButtonSize.Small"
+                          ButtonStyle="@(_detailsPreview ? ButtonStyle.Primary : ButtonStyle.Light)"
+                          Click="() => SetDetailsPreview(true)" />
+        </div>
+        @if (_detailsPreview)
+        {
+            <article class="feedback-md-preview">
+                @if (string.IsNullOrWhiteSpace(_details))
+                {
+                    <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-m-0">@L["feedback.mdEmptyPreview"]</RadzenText>
+                }
+                else
+                {
+                    @((MarkupString)SafeMarkdown.ToHtml(_details))
+                }
+            </article>
+        }
+        else
+        {
+            <RadzenTextArea @bind-Value="_details" Name="details" Immediate="true" Rows="22" MaxLength="@DetailsMaxChars"
+                            Placeholder="@_detailsPlaceholder" class="feedback-details" spellcheck="false" />
+        }
         @if (_kind == IssueKind.Bug)
         {
             <div class="feedback-import-row">
@@ -193,6 +217,10 @@
     private IssueKind _kind = IssueKind.Feature;
     private string? _title;
     private string? _details;
+    private bool _detailsPreview;
+
+    /// <summary>Switches the Details editor between writing the Markdown and previewing it as it will look on GitHub.</summary>
+    private void SetDetailsPreview(bool preview) => _detailsPreview = preview;
     private string? _page;
     private string? _input;
     private string? _steps;
@@ -307,6 +335,9 @@
             _importMessage = L["feedback.importEmpty"];
             return;
         }
+
+        // The imported text is shown in the editor, so leave the preview.
+        _detailsPreview = false;
 
         var block = "```text\n" + newest.Replace("```", "'''") + "\n```";
         _details = string.IsNullOrWhiteSpace(_details) ? block : _details.TrimEnd() + "\n\n" + block;
@@ -432,6 +463,47 @@
         height: 100%;
         opacity: 0;
         cursor: pointer;
+    }
+
+    /* Details is an editor for the text of a report, often a pasted log: monospace, tall, and resizable by the user. */
+    .feedback-details,
+    .feedback-details textarea {
+        font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+        font-size: 0.85rem;
+        line-height: 1.4;
+        min-height: 22rem;
+        width: 100%;
+        resize: vertical;
+        white-space: pre;
+        overflow: auto;
+    }
+
+    .feedback-md-tabs {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 0.25rem;
+    }
+
+    /* The Markdown preview, sized like the editor beside it. */
+    .feedback-md-preview {
+        min-height: 22rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--rz-base-300, #cfd3da);
+        border-radius: 0.25rem;
+        overflow: auto;
+        overflow-wrap: anywhere;
+    }
+
+    .feedback-md-preview pre {
+        padding: 0.5rem 0.75rem;
+        border-radius: 0.25rem;
+        background: rgba(127, 127, 127, 0.12);
+        white-space: pre-wrap;
+    }
+
+    .feedback-md-preview code {
+        font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+        font-size: 0.85rem;
     }
 
     .feedback-check {
