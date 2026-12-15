@@ -9,7 +9,16 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ## [Unreleased]
 
-_Nothing yet._
+### Added
+
+- **Feedback: optional application log for problem reports.** For a "Problem or bug" report, a new tick box includes the
+  newest entries (up to 1500 characters) of today's application log in the issue body. It is off by default and is read
+  when ticked. Nothing is sent unless you submit the issue on GitHub.
+
+### Fixed
+
+- **Feedback checklist shows its reminders.** The "Before you submit" items showed their raw keys instead of text, and the
+  feature checklist had the same gap. Both are now written in English, Italian and Albanian.
 
 ## [1.2.9] — 2026-12-15
 
