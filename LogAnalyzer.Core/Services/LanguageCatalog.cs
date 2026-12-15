@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using LogAnalyzer.Services.Storage;
 
 namespace LogAnalyzer.Services;
 
@@ -17,9 +18,10 @@ public sealed record LanguageKey(string Key, string English);
 public sealed record LanguageImport(IReadOnlyList<AppLanguage> Languages, IReadOnlyList<string> Errors);
 
 /// <summary>
-/// The built-in languages and every key they translate, read from the embedded files in <c>Localization/</c>,
-/// plus the rules for checking and exchanging custom languages. Each embedded file maps a key to its text in each
-/// language: <c>{"nav.overview": {"en": "Overview", "it": "Panoramica", "sq": "Përmbledhje"}}</c>.
+/// The built-in languages and every key they translate, plus the rules for checking and exchanging custom languages.
+/// The built-in text is compiled into the app as the embedded files in <c>Localization/</c>
+/// (<c>{"nav.overview": {"en": "Overview", "it": "Panoramica", "sq": "Përmbledhje"}}</c>). At start-up it is copied
+/// into the app database, and the app then reads it from there (see <see cref="UseStoredText"/>).
 /// </summary>
 public static class LanguageCatalog
 {
@@ -34,7 +36,10 @@ public static class LanguageCatalog
 
     private sealed record Loaded(IReadOnlyList<LanguageKey> Keys, IReadOnlyList<AppLanguage> BuiltIn);
 
-    private static readonly Lazy<Loaded> Data = new(Load);
+    /// <summary>The copy read from the database, once <see cref="UseStoredText"/> has been called. Null until then.</summary>
+    private static Loaded? _stored;
+
+    private static readonly Lazy<Loaded> Data = new(() => _stored ?? Build(EmbeddedRows()));
 
     /// <summary>Every translatable key, sorted, with its English text.</summary>
     public static IReadOnlyList<LanguageKey> Keys => Data.Value.Keys;
@@ -50,7 +55,17 @@ public static class LanguageCatalog
     public static bool IsBuiltInName(string name) =>
         BuiltIn.Any(l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase));
 
-    private static Loaded Load()
+    /// <summary>
+    /// Uses the built-in text read from the app database instead of the copy compiled into the app. Call once at
+    /// start-up, before the first text is needed: the catalog is read once and kept. Empty rows keep the compiled copy.
+    /// </summary>
+    public static void UseStoredText(IReadOnlyList<TextRow> rows)
+    {
+        if (rows.Count > 0) _stored = Build(rows);
+    }
+
+    /// <summary>The built-in text as it is compiled into the app: one row per key and language.</summary>
+    public static IReadOnlyList<TextRow> EmbeddedRows()
     {
         var assembly = typeof(LanguageCatalog).Assembly;
         var entries = new SortedDictionary<string, JsonElement>(StringComparer.Ordinal);
@@ -79,14 +94,31 @@ public static class LanguageCatalog
             foreach (var document in documents) document.Dispose();
         }
 
-        var keys = new List<LanguageKey>();
+        return [.. entries.SelectMany(e => e.Value.EnumerateObject()
+                    .Where(p => p.Value.ValueKind == JsonValueKind.String)
+                    .Select(p => new TextRow(e.Key, p.Name, p.Value.GetString() ?? "")))];
+    }
+
+    /// <summary>The built-in languages made from a set of rows, with no state kept. Used to check a copy against the compiled one.</summary>
+    public static IReadOnlyList<AppLanguage> LanguagesFrom(IEnumerable<TextRow> rows) => Build(rows).BuiltIn;
+
+    /// <summary>The catalog for a set of rows: every key with its English text, and one language per code, English first.</summary>
+    private static Loaded Build(IEnumerable<TextRow> rows)
+    {
+        var byKey = new SortedDictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         var codes = new SortedSet<string>(StringComparer.Ordinal) { EnglishCode };
-        foreach (var (key, value) in entries)
+        foreach (var row in rows)
         {
-            var english = value.TryGetProperty(EnglishCode, out var en) && en.ValueKind == JsonValueKind.String ? en.GetString() ?? "" : "";
-            keys.Add(new LanguageKey(key, english));
-            foreach (var prop in value.EnumerateObject()) codes.Add(prop.Name);
+            if (!byKey.TryGetValue(row.Key, out var texts))
+            {
+                texts = new Dictionary<string, string>(StringComparer.Ordinal);
+                byKey[row.Key] = texts;
+            }
+            texts[row.Lang] = row.Text;
+            codes.Add(row.Lang);
         }
+
+        var keys = byKey.Select(k => new LanguageKey(k.Key, k.Value.GetValueOrDefault(EnglishCode) ?? "")).ToList();
 
         // English has the first claim on every key; the other languages follow in a fixed order.
         var names = new Dictionary<string, string> { ["en"] = "English", ["it"] = "Italiano", ["sq"] = "Shqip" };
@@ -96,10 +128,9 @@ public static class LanguageCatalog
         foreach (var code in ordered)
         {
             var strings = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var (key, value) in entries)
+            foreach (var (key, texts) in byKey)
             {
-                if (value.TryGetProperty(code, out var text) && text.ValueKind == JsonValueKind.String)
-                    strings[key] = text.GetString() ?? "";
+                if (texts.TryGetValue(code, out var text)) strings[key] = text;
             }
             builtIn.Add(new AppLanguage(code, names.GetValueOrDefault(code, code.ToUpperInvariant()), strings));
         }

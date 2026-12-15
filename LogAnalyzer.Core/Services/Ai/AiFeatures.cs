@@ -95,7 +95,7 @@ public static class AiFeatures
         user.Append($"Reply in the language with code \"{languageCode}\".");
 
         var (text, redactions) = AiRedactor.Redact(user.ToString());
-        return new AiPreview(OverviewSystemPrompt, text, redactions);
+        return new AiPreview(AiPrompts.Text(AiPrompts.Overview), text, redactions);
     }
 
     /// <summary>The selected window, with its baseline when the request is a spike comparison.</summary>
@@ -117,7 +117,7 @@ public static class AiFeatures
         user.Append($"Reply in the language with code \"{languageCode}\".");
 
         var (text, redactions) = AiRedactor.Redact(user.ToString());
-        var system = mode == WindowMode.Spike ? SpikeSystemPrompt : IncidentSystemPrompt;
+        var system = mode == WindowMode.Spike ? AiPrompts.Text(AiPrompts.Spike) : AiPrompts.Text(AiPrompts.Incident);
         return new AiPreview(system, text, redactions);
     }
 
@@ -139,7 +139,7 @@ public static class AiFeatures
         user.Append($"Times are local. Reply in the language with code \"{languageCode}\" only where text is needed.");
 
         var (text, redactions) = AiRedactor.Redact(user.ToString());
-        return new AiPreview(QuerySystemPrompt, text, redactions);
+        return new AiPreview(AiPrompts.Text(AiPrompts.Query), text, redactions);
     }
 
     /// <summary>The draft request for one triage cluster. The draft is English, because it goes to the maintainers.</summary>
@@ -148,7 +148,7 @@ public static class AiFeatures
         var user = new StringBuilder();
         AppendCluster(user, group);
         var (text, redactions) = AiRedactor.Redact(user.ToString());
-        return new AiPreview(IssueSystemPrompt, text, redactions);
+        return new AiPreview(AiPrompts.Text(AiPrompts.Issue), text, redactions);
     }
 
     /// <summary>

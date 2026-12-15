@@ -48,7 +48,7 @@ public static class AiAssistant
 
         // Masked as a whole, so a name or address in the sample, the loggers or the environments is caught alike.
         var (text, redactions) = AiRedactor.Redact(user.ToString());
-        return new AiPreview(SystemPrompt, text, redactions);
+        return new AiPreview(AiPrompts.Text(AiPrompts.Cluster), text, redactions);
     }
 
     /// <summary>

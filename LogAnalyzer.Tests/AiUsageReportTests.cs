@@ -153,28 +153,4 @@ public class AiUsageReportTests
         Assert.All(summary.ByHour, h => Assert.Equal(0, h));
     }
 
-    [Fact]
-    public void Retain_drops_answers_older_than_a_year()
-    {
-        var old = Ev("p1", "m", Now.AddDays(-400));
-        var recent = Ev("p1", "m", Now.AddDays(-1));
-
-        var kept = AiUsageReport.Retain(new[] { old, recent }, Now);
-
-        Assert.Equal(new[] { recent }, kept);
-    }
-
-    [Fact]
-    public void Retain_keeps_only_the_newest_answers_up_to_the_cap()
-    {
-        var events = Enumerable.Range(0, AiUsageReport.MaxEvents + 3)
-                               .Select(i => Ev("p1", "m", Now.AddSeconds(-(AiUsageReport.MaxEvents + 3 - i))))
-                               .ToList();
-
-        var kept = AiUsageReport.Retain(events, Now);
-
-        Assert.Equal(AiUsageReport.MaxEvents, kept.Count);
-        Assert.Equal(events[^1], kept[^1]);
-        Assert.Equal(events[3], kept[0]);
-    }
 }

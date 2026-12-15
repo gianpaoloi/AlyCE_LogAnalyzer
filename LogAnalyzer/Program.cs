@@ -1,6 +1,7 @@
 using LogAnalyzer.Components;
 using LogAnalyzer.Services;
 using LogAnalyzer.Services.Ai;
+using LogAnalyzer.Services.Storage;
 using LogAnalyzer.Services.Updates;
 using Radzen;
 
@@ -38,13 +39,25 @@ builder.Services.AddScoped<SessionState>();
 // Recently used paths, persisted in the browser's localStorage.
 builder.Services.AddScoped<PathHistory>();
 // Saved Grafana import presets (same localStorage mechanism).
+builder.Services.AddSingleton<GrafanaRepository>();
+builder.Services.AddScoped<GrafanaLegacyImport>();
 builder.Services.AddScoped<GrafanaPresetStore>();
 // Saved app skins (colour themes) and the active one, in the browser's localStorage.
+builder.Services.AddSingleton<SkinRepository>();
+builder.Services.AddScoped<SkinLegacyImport>();
 builder.Services.AddScoped<SkinStore>();
 // Interface languages (built-in and the user's own) and the active one.
+builder.Services.AddSingleton<LanguageRepository>();
+builder.Services.AddScoped<LanguageLegacyImport>();
 builder.Services.AddScoped<LanguageStore>();
 builder.Services.AddScoped<Localizer>();
 // AI provider settings (the key is encrypted before it reaches the browser's storage).
+// The app database. The built-in text and prompts are copied into it here, before anything reads them.
+var database = new AppDatabase();
+BuiltInText.Apply(database);
+builder.Services.AddSingleton(database);
+builder.Services.AddSingleton<AiDataRepository>();
+builder.Services.AddScoped<AiLegacyImport>();
 builder.Services.AddScoped<AiSettingsStore>();
 builder.Services.AddScoped<AiUsageStore>();
 // Encrypts the remembered Grafana token and cookie before they reach the browser's storage.

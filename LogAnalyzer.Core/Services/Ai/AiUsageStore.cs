@@ -1,6 +1,3 @@
-using System.Text.Json;
-using Microsoft.JSInterop;
-
 namespace LogAnalyzer.Services.Ai;
 
 /// <summary>
@@ -24,7 +21,7 @@ public sealed record AiUsage(int Requests, int ReportedRequests, long InputToken
     }
 }
 
-/// <summary>One provider's usage, as it is kept in browser storage.</summary>
+/// <summary>One provider's usage totals.</summary>
 public sealed record AiUsageEntry(string Id, AiUsage Usage);
 
 /// <summary>
@@ -35,122 +32,77 @@ public sealed record AiUsageEvent(DateTime AtUtc, string ProviderId, string Mode
                                   long? InputTokens, long? OutputTokens, long? DurationMs);
 
 /// <summary>
-/// Running token totals for each saved provider, and a log of each answer, kept in the browser's localStorage next
-/// to the providers. This is a per-computer record for the user to read; it is never sent anywhere. A storage failure
-/// is ignored, so usage tracking can never stop an answer from being shown.
+/// Running token totals for each saved provider, and a log of each answer, kept in the app database (see
+/// <see cref="AiDataRepository"/>). This is a per-computer record for the user to read; it is never sent anywhere.
+/// A storage failure is ignored, so usage tracking can never stop an answer from being shown.
 /// </summary>
 public sealed class AiUsageStore
 {
-    public const string Key = "alyce.aiUsage";
+    private readonly AiLegacyImport _legacy;
+    private readonly AiDataRepository _data;
 
-    /// <summary>The per-answer log. Kept apart from the totals, so the totals never depend on its retention.</summary>
-    public const string LogKey = "alyce.aiUsageLog";
-
-    private readonly IJSRuntime _js;
-
-    public AiUsageStore(IJSRuntime js)
+    public AiUsageStore(AiLegacyImport legacy, AiDataRepository data)
     {
-        _js = js;
+        _legacy = legacy;
+        _data = data;
     }
 
     /// <summary>The totals by provider id. Providers that were never used are absent.</summary>
     public async Task<IReadOnlyDictionary<string, AiUsage>> GetAllAsync()
     {
-        var all = await LoadAsync();
-        return all.ToDictionary(e => e.Id, e => e.Usage, StringComparer.Ordinal);
+        await _legacy.EnsureAsync();
+        try
+        {
+            return _data.LoadTotals().ToDictionary(e => e.Id, e => e.Usage, StringComparer.Ordinal);
+        }
+        catch (Exception)
+        {
+            // Unreadable database: start from nothing rather than fail the caller.
+            return new Dictionary<string, AiUsage>();
+        }
     }
 
     /// <summary>Every answer still kept in the log, oldest first.</summary>
-    public async Task<IReadOnlyList<AiUsageEvent>> GetEventsAsync() => await LoadEventsAsync();
+    public async Task<IReadOnlyList<AiUsageEvent>> GetEventsAsync()
+    {
+        await _legacy.EnsureAsync();
+        try
+        {
+            return _data.LoadEvents();
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
 
     /// <summary>Adds one answer to the totals and the log of <paramref name="providerId"/>. Does nothing when the id is unknown.</summary>
     public async Task RecordAsync(string? providerId, AiResponse response)
     {
         if (string.IsNullOrEmpty(providerId)) return;
 
-        var now = DateTime.UtcNow;
-        var entries = (await LoadAsync()).ToList();
-        var index = entries.FindIndex(e => e.Id == providerId);
-        var current = index >= 0 ? entries[index].Usage : AiUsage.None;
-        var updated = new AiUsageEntry(providerId, current.Add(response, now));
-
-        if (index >= 0) entries[index] = updated;
-        else entries.Add(updated);
-        await SaveAsync(entries);
-
-        var events = (await LoadEventsAsync()).ToList();
-        events.Add(new AiUsageEvent(now, providerId, response.Model ?? "",
-                                    response.InputTokens, response.OutputTokens, response.DurationMs));
-        await SaveEventsAsync(AiUsageReport.Retain(events, now));
+        await _legacy.EnsureAsync();
+        try
+        {
+            _data.RecordAnswer(providerId, response, DateTime.UtcNow);
+        }
+        catch (Exception)
+        {
+            // Not saved this time; the answer itself is still shown to the user.
+        }
     }
 
     /// <summary>Clears the totals and the log of one provider.</summary>
     public async Task ResetAsync(string providerId)
     {
-        var entries = (await LoadAsync()).Where(e => e.Id != providerId).ToList();
-        await SaveAsync(entries);
-
-        var events = (await LoadEventsAsync()).Where(e => e.ProviderId != providerId).ToList();
-        await SaveEventsAsync(events);
-    }
-
-    private async Task<List<AiUsageEvent>> LoadEventsAsync()
-    {
-        var result = new List<AiUsageEvent>();
+        await _legacy.EnsureAsync();
         try
         {
-            foreach (var json in await _js.InvokeAsync<string[]>("pathHistoryLoad", LogKey))
-            {
-                var entry = JsonSerializer.Deserialize<AiUsageEvent>(json);
-                if (entry is not null && !string.IsNullOrEmpty(entry.ProviderId)) result.Add(entry);
-            }
+            _data.ResetProvider(providerId);
         }
         catch (Exception)
         {
-            // Unreadable or unreachable storage: start from nothing rather than fail the caller.
-        }
-        return result.OrderBy(e => e.AtUtc).ToList();
-    }
-
-    private async Task SaveEventsAsync(IEnumerable<AiUsageEvent> events)
-    {
-        try
-        {
-            await _js.InvokeVoidAsync("pathHistorySave", LogKey, events.Select(e => JsonSerializer.Serialize(e)).ToArray());
-        }
-        catch (Exception)
-        {
-            // Not saved this time; the next answer adds to what is stored then.
-        }
-    }
-
-    private async Task<List<AiUsageEntry>> LoadAsync()
-    {
-        var result = new List<AiUsageEntry>();
-        try
-        {
-            foreach (var json in await _js.InvokeAsync<string[]>("pathHistoryLoad", Key))
-            {
-                var entry = JsonSerializer.Deserialize<AiUsageEntry>(json);
-                if (entry is not null && !string.IsNullOrEmpty(entry.Id)) result.Add(entry);
-            }
-        }
-        catch (Exception)
-        {
-            // Unreadable or unreachable storage: start from nothing rather than fail the caller.
-        }
-        return result;
-    }
-
-    private async Task SaveAsync(IEnumerable<AiUsageEntry> entries)
-    {
-        try
-        {
-            await _js.InvokeVoidAsync("pathHistorySave", Key, entries.Select(e => JsonSerializer.Serialize(e)).ToArray());
-        }
-        catch (Exception)
-        {
-            // Not saved this time; the next answer adds to what is stored then.
+            // Not cleared this time; the user can press the button again.
         }
     }
 }

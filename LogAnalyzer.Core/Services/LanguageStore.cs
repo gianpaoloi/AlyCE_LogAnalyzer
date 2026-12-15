@@ -1,37 +1,34 @@
 using System.Text.Json;
-using Microsoft.JSInterop;
+using LogAnalyzer.Services.Storage;
 
 namespace LogAnalyzer.Services;
 
 /// <summary>
-/// Saves the user's own languages and which language is active, in the browser's localStorage like
-/// <see cref="SkinStore"/>. The built-in languages are not stored.
+/// Saves the user's own languages, their READMEs and which language is active, in the app database (see
+/// <see cref="LanguageRepository"/>). The built-in languages are not stored.
 /// </summary>
 public sealed class LanguageStore
 {
-    // Stored through the generic localStorage helpers in download.js (pathHistoryLoad/Save take any key).
-    private const string LanguagesKey = "alyce.languages";
-    private const string ActiveKey = "alyce.activeLanguage";
-    private const string ReadmeKeyPrefix = "alyce.readme.";
-
-    private readonly IJSRuntime _js;
+    private readonly LanguageLegacyImport _legacy;
+    private readonly LanguageRepository _repo;
 
     /// <summary>Raised after the saved languages or the active language change, so menus can refresh.</summary>
     public event Action? Changed;
 
-    public LanguageStore(IJSRuntime js)
+    public LanguageStore(LanguageLegacyImport legacy, LanguageRepository repo)
     {
-        _js = js;
+        _legacy = legacy;
+        _repo = repo;
     }
 
-    /// <summary>The user's own languages, sorted by name. Empty when none are saved or storage is unavailable.</summary>
+    /// <summary>The user's own languages, sorted by name. Empty when none are saved or the database is unavailable.</summary>
     public async Task<List<AppLanguage>> GetCustomAsync()
     {
+        await _legacy.EnsureAsync();
         var languages = new List<AppLanguage>();
         try
         {
-            var stored = await _js.InvokeAsync<string[]>("pathHistoryLoad", LanguagesKey);
-            foreach (var json in stored)
+            foreach (var json in _repo.LoadCustomJson())
             {
                 try
                 {
@@ -45,9 +42,9 @@ public sealed class LanguageStore
                 }
             }
         }
-        catch
+        catch (Exception)
         {
-            // No JS yet (pre-render), circuit gone, or storage blocked: languages are optional.
+            // Database unreadable: languages are optional, so the list is simply empty.
         }
 
         return languages.OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ToList();
@@ -59,30 +56,47 @@ public sealed class LanguageStore
         if (LanguageCatalog.Validate(language) is not null) return false;
 
         var clean = language with { Code = language.Code.Trim().ToLowerInvariant(), Name = language.Name.Trim(), Strings = LanguageCatalog.Trimmed(language.Strings) };
-        var list = await GetCustomAsync();
-        list.RemoveAll(l => string.Equals(l.Code, clean.Code, StringComparison.OrdinalIgnoreCase));
-        list.Add(clean);
-        return await WriteAsync(list);
+        await _legacy.EnsureAsync();
+        try
+        {
+            _repo.Upsert(clean.Code, JsonSerializer.Serialize(clean));
+            Changed?.Invoke();
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     /// <summary>Removes the language with that code, and its README. Built-in languages cannot be removed.</summary>
     public async Task<bool> DeleteAsync(string code)
     {
-        var list = await GetCustomAsync();
-        if (list.RemoveAll(l => string.Equals(l.Code, code, StringComparison.OrdinalIgnoreCase)) == 0) return false;
-        await RemoveReadmeAsync(code);
-        return await WriteAsync(list);
+        await _legacy.EnsureAsync();
+        try
+        {
+            // Nothing to remove means nothing was deleted, as before.
+            if ((await GetCustomAsync()).All(l => !string.Equals(l.Code, code, StringComparison.OrdinalIgnoreCase)))
+                return false;
+            _repo.Delete(code);
+            Changed?.Invoke();
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     /// <summary>The README a custom language carries, or null when none was uploaded (the English README is then shown).</summary>
     public async Task<string?> GetReadmeAsync(string code)
     {
+        await _legacy.EnsureAsync();
         try
         {
-            var stored = await _js.InvokeAsync<string[]>("pathHistoryLoad", ReadmeKey(code));
-            return stored.Length == 0 ? null : stored[0];
+            return _repo.GetReadme(code);
         }
-        catch
+        catch (Exception)
         {
             return null;
         }
@@ -92,12 +106,13 @@ public sealed class LanguageStore
     public async Task<bool> SetReadmeAsync(string code, string text)
     {
         if (LanguageCatalog.ValidateReadme(text) is not null || LanguageCatalog.IsBuiltInCode(code)) return false;
+        await _legacy.EnsureAsync();
         try
         {
-            await _js.InvokeVoidAsync("pathHistorySave", ReadmeKey(code), new[] { text });
+            _repo.SetReadme(code, text);
             return true;
         }
-        catch
+        catch (Exception)
         {
             return false;
         }
@@ -106,27 +121,26 @@ public sealed class LanguageStore
     /// <summary>Removes the README of a custom language, so it shows the English README again.</summary>
     public async Task RemoveReadmeAsync(string code)
     {
+        await _legacy.EnsureAsync();
         try
         {
-            await _js.InvokeVoidAsync("pathHistorySave", ReadmeKey(code), Array.Empty<string>());
+            _repo.RemoveReadme(code);
         }
-        catch
+        catch (Exception)
         {
-            // Nothing stored, or storage blocked: there is nothing to remove.
+            // Nothing stored, or the database unavailable: there is nothing to remove.
         }
     }
-
-    private static string ReadmeKey(string code) => ReadmeKeyPrefix + code.ToLowerInvariant();
 
     /// <summary>The code of the language last chosen, or null when none was chosen.</summary>
     public async Task<string?> GetActiveCodeAsync()
     {
+        await _legacy.EnsureAsync();
         try
         {
-            var stored = await _js.InvokeAsync<string[]>("pathHistoryLoad", ActiveKey);
-            return stored.Length == 0 ? null : stored[0];
+            return _repo.GetActiveCode();
         }
-        catch
+        catch (Exception)
         {
             return null;
         }
@@ -134,12 +148,13 @@ public sealed class LanguageStore
 
     public async Task SetActiveCodeAsync(string code)
     {
+        await _legacy.EnsureAsync();
         try
         {
-            await _js.InvokeVoidAsync("pathHistorySave", ActiveKey, new[] { code });
+            _repo.SetActiveCode(code);
             Changed?.Invoke();
         }
-        catch
+        catch (Exception)
         {
             // Failing to remember the choice must not stop the language being shown.
         }
@@ -151,20 +166,5 @@ public sealed class LanguageStore
         var builtIn = LanguageCatalog.BuiltIn.FirstOrDefault(l => string.Equals(l.Code, code, StringComparison.OrdinalIgnoreCase));
         if (builtIn is not null) return builtIn;
         return (await GetCustomAsync()).FirstOrDefault(l => string.Equals(l.Code, code, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private async Task<bool> WriteAsync(List<AppLanguage> list)
-    {
-        try
-        {
-            var values = list.Select(l => JsonSerializer.Serialize(l)).ToArray();
-            await _js.InvokeVoidAsync("pathHistorySave", LanguagesKey, values);
-            Changed?.Invoke();
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
     }
 }

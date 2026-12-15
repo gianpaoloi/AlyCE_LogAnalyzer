@@ -1,36 +1,37 @@
 using System.Text.Json;
+using LogAnalyzer.Services.Storage;
 using Microsoft.JSInterop;
 
 namespace LogAnalyzer.Services;
 
 /// <summary>
-/// Saves the user's skins and which one is active, in the browser's localStorage like
-/// <see cref="GrafanaPresetStore"/>, and applies a skin to the page. The built-in skins are not stored.
+/// Saves the user's skins and which one is active, in the app database (see <see cref="SkinRepository"/>), and
+/// applies a skin to the page. The built-in skins are not stored.
 /// </summary>
 public sealed class SkinStore
 {
-    // Stored through the generic localStorage helpers in download.js (pathHistoryLoad/Save take any key).
-    private const string SkinsKey = "alyce.skins";
-    private const string ActiveKey = "alyce.activeSkin";
-
     private readonly IJSRuntime _js;
+    private readonly SkinLegacyImport _legacy;
+    private readonly SkinRepository _repo;
 
     /// <summary>Raised after the saved skins or the active skin change, so other components can refresh.</summary>
     public event Action? Changed;
 
-    public SkinStore(IJSRuntime js)
+    public SkinStore(IJSRuntime js, SkinLegacyImport legacy, SkinRepository repo)
     {
         _js = js;
+        _legacy = legacy;
+        _repo = repo;
     }
 
-    /// <summary>The user's own skins, sorted by name. Empty when none are saved or storage is unavailable.</summary>
+    /// <summary>The user's own skins, sorted by name. Empty when none are saved or the database is unavailable.</summary>
     public async Task<List<AppSkin>> GetCustomAsync()
     {
+        await _legacy.EnsureAsync();
         var skins = new List<AppSkin>();
         try
         {
-            var stored = await _js.InvokeAsync<string[]>("pathHistoryLoad", SkinsKey);
-            foreach (var json in stored)
+            foreach (var json in _repo.LoadCustomJson())
             {
                 try
                 {
@@ -43,9 +44,9 @@ public sealed class SkinStore
                 }
             }
         }
-        catch
+        catch (Exception)
         {
-            // No JS yet (pre-render), circuit gone, or storage blocked: skins are optional.
+            // Database unreadable: skins are optional, so the list is simply empty.
         }
 
         return skins.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
@@ -56,29 +57,48 @@ public sealed class SkinStore
     {
         if (SkinCatalog.Validate(skin) is not null) return false;
 
-        var list = await GetCustomAsync();
-        list.RemoveAll(s => string.Equals(s.Name, skin.Name.Trim(), StringComparison.OrdinalIgnoreCase));
-        list.Add(SkinCatalog.Resolve(skin with { Name = skin.Name.Trim() }));
-        return await WriteAsync(list);
+        var clean = SkinCatalog.Resolve(skin with { Name = skin.Name.Trim() });
+        await _legacy.EnsureAsync();
+        try
+        {
+            _repo.Upsert(clean.Name, JsonSerializer.Serialize(clean));
+            Changed?.Invoke();
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     /// <summary>Removes the skin with that name. Built-in skins cannot be removed.</summary>
     public async Task<bool> DeleteAsync(string name)
     {
-        var list = await GetCustomAsync();
-        if (list.RemoveAll(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)) == 0) return false;
-        return await WriteAsync(list);
+        await _legacy.EnsureAsync();
+        try
+        {
+            // Nothing to remove means nothing was deleted, as before.
+            if ((await GetCustomAsync()).All(s => !string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)))
+                return false;
+            _repo.Delete(name);
+            Changed?.Invoke();
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     /// <summary>The name of the skin last applied, or null when none was chosen.</summary>
     public async Task<string?> GetActiveNameAsync()
     {
+        await _legacy.EnsureAsync();
         try
         {
-            var stored = await _js.InvokeAsync<string[]>("pathHistoryLoad", ActiveKey);
-            return stored.Length == 0 ? null : stored[0];
+            return _repo.GetActiveName();
         }
-        catch
+        catch (Exception)
         {
             return null;
         }
@@ -86,12 +106,13 @@ public sealed class SkinStore
 
     public async Task SetActiveNameAsync(string name)
     {
+        await _legacy.EnsureAsync();
         try
         {
-            await _js.InvokeVoidAsync("pathHistorySave", ActiveKey, new[] { name });
+            _repo.SetActiveName(name);
             Changed?.Invoke();
         }
-        catch
+        catch (Exception)
         {
             // Failing to remember the choice must not stop the skin being applied.
         }
@@ -127,21 +148,6 @@ public sealed class SkinStore
         catch
         {
             // Not rendered yet, or the circuit has gone: the next apply will set the colours.
-        }
-    }
-
-    private async Task<bool> WriteAsync(List<AppSkin> list)
-    {
-        try
-        {
-            var values = list.Select(s => JsonSerializer.Serialize(s)).ToArray();
-            await _js.InvokeVoidAsync("pathHistorySave", SkinsKey, values);
-            Changed?.Invoke();
-            return true;
-        }
-        catch
-        {
-            return false;
         }
     }
 }

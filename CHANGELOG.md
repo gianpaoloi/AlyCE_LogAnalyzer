@@ -12,8 +12,27 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 ### Added
 
 - **AI token usage is recorded per saved provider and per answer.** The AI windows show the token totals, with a reset
-  button. The totals are kept in this browser only and are never sent anywhere. Token counts are not converted to a cost,
+  button. The totals are kept on this computer only and are never sent anywhere. Token counts are not converted to a cost,
   and they are not split by task, so the figures do not show what each task costs.
+- **AI providers and usage are kept in a local database.** The saved providers (their keys still encrypted), the active
+  provider, the usage totals and the answer log now live in one SQLite file, `alyce.db`, in
+  `%LOCALAPPDATA%\TeamSystem\AlyCE Log Analyzer Data`. That folder is outside the install folder, so an update or an
+  uninstall keeps it. The first start after the update copies the old browser-storage data into the database and then
+  clears it. Nothing is sent anywhere. The database has a schema version (SQLite `user_version`, now 2): each start
+  applies any newer steps in order, each in one transaction, and a file written by a newer version of the app is
+  refused and left unchanged. The user's own interface languages, their READMEs and the active language moved there too
+  (schema version 2), with the same one-time copy from the browser storage.
+  The built-in interface translations are copied into the database at start-up (schema version 3, table `text_resource`),
+  and the app reads them from there. A row that was not edited takes the new built-in text after an update; a row edited
+  by hand is kept. The AI system prompts have their own table, `ai_prompt` (schema version 5), filled with the built-in
+  prompts on first start; to change a prompt, edit its row and restart the app.
+  The user's own colour skins and the active skin moved there as well (schema version 4), with the same one-time copy.
+  The Grafana import presets, the last link, the open sections and the remembered sign-in moved there too (schema version
+  6, tables `grafana_preset` and `grafana_sign_in`). The sign-in token is encrypted in the database; the session cookie
+  stays in the browser, encrypted, because each session needs a new one.
+- **AI usage log is archived before it is trimmed.** Answers older than 365 days, or beyond the 5,000 kept, are written as
+  CSV into a zip file per month in the `archive` folder next to the database, and only then deleted. If the archive cannot be
+  written, the answers stay in the log and the next answer tries again.
 - **AI usage dashboard, by model and by day.** The AI page has a Usage card: each answer is recorded with its model,
   the time it took and its token counts. Filter by provider (or each provider's *Details* button) and by period (7, 30
   or 90 days, or all time). It shows the totals, a table by model (provider, requests, tokens, answer time, average,
