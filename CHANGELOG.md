@@ -54,11 +54,19 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 - **Top bar regrouped.** Feedback and GitHub are one menu with icons, in the place the GitHub icon had. Quick Info, Changelog,
   Resources and AI stay single buttons, now in the same bordered style as the menus, with the current page highlighted in
   the brand colour. The gaps between the top-bar items are smaller and the same everywhere.
+- **The self-hosted web build listens only on loopback.** Its default address is `http://127.0.0.1:5000`; `LogAnalyzer:BindUrl`
+  can select another loopback address, but startup rejects non-loopback or HTTPS binds because this host has no authentication.
+- **Grafana connections require HTTPS except on loopback.** The app allows HTTP for a local Grafana instance, and rejects remote
+  HTTP addresses before sending credentials. Grafana redirects are not followed automatically.
+- **Release workflows use pinned GitHub Actions and Inno Setup 6.4.3.** Release tags are read as environment data and validated
+  before their version is used.
 
 ### Fixed
 
 - **Feedback checklist shows its reminders.** The "Before you submit" items showed their raw keys instead of text, and the
   feature checklist had the same gap. Both are now written in English, Italian and Albanian.
+- **Imported languages cannot inject arbitrary HTML.** Only the app's supported formatting tags are accepted, and the language
+  introduction is rendered as text rather than raw markup.
 
 ## [1.2.9] — 2026-12-15
 

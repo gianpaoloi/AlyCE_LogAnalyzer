@@ -17,7 +17,7 @@ jobs:
       # 1. Checkout
       # ---------------------------------------------------------------
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           # Full history, so the main-branch check below can resolve the tagged commit.
           fetch-depth: 0
@@ -29,8 +29,10 @@ jobs:
       # a feature branch would publish a release built from unmerged code.
       - name: Verify the tag is on main
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = $env:RELEASE_TAG
           $sha = $env:GITHUB_SHA
 
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
@@ -59,18 +61,34 @@ jobs:
       - name: Extract version from tag
         id: version
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          $tag = "${{ github.ref_name }}"          # e.g. v1.2.3 or v1.3.0-rc1
-          $ver = $tag.TrimStart('v')               # e.g. 1.2.3  or 1.3.0-rc1
+          $tag = $env:RELEASE_TAG                 # e.g. v1.2.3 or v1.3.0-rc1
+          if (-not $tag.StartsWith('v', [System.StringComparison]::Ordinal)) {
+            throw "Tag '$tag' must start with exactly one lowercase v."
+          }
+          $ver = $tag.Substring(1)                 # e.g. 1.2.3  or 1.3.0-rc1
 
-          $m = [regex]::Match($ver, '^(\d+)\.(\d+)\.(\d+)(-.+)?$')
+          $m = [regex]::Match($ver, '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$')
           if (-not $m.Success) {
             throw "Tag '$tag' is not vMAJOR.MINOR.PATCH[-suffix], so no MAUI version can be derived from it."
           }
 
-          $major = [int]$m.Groups[1].Value
-          $minor = [int]$m.Groups[2].Value
-          $patch = [int]$m.Groups[3].Value
+          $prerelease = $m.Groups[4].Value
+          if ($prerelease.Length -gt 0) {
+            foreach ($identifier in $prerelease.Substring(1).Split('.')) {
+              if ($identifier.Length -gt 1 -and $identifier -match '^0[0-9]+$') {
+                throw "Prerelease identifier '$identifier' has a leading zero."
+              }
+            }
+          }
+
+          if (-not [int]::TryParse($m.Groups[1].Value, [ref]$major) -or
+              -not [int]::TryParse($m.Groups[2].Value, [ref]$minor) -or
+              -not [int]::TryParse($m.Groups[3].Value, [ref]$patch)) {
+            throw "Tag '$tag' contains a numeric version component outside the supported range."
+          }
           $core  = "$major.$minor.$patch"          # drops any -rc1 suffix
 
           # One increasing integer per release. minor/patch get two digits each, so anything
@@ -91,7 +109,7 @@ jobs:
       # 4. Setup .NET 10
       # ---------------------------------------------------------------
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.x'
 
@@ -114,6 +132,10 @@ jobs:
       # downloads cannot end up containing different binaries.
       - name: Publish MAUI app
         shell: pwsh
+        env:
+          CORE: ${{ steps.version.outputs.CORE }}
+          BUILD: ${{ steps.version.outputs.BUILD }}
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
           dotnet publish LogAnalyzer.Maui/LogAnalyzer.Maui.csproj `
             -c Release `
@@ -124,9 +146,9 @@ jobs:
             -p:PublishReadyToRun=true `
             -p:DebugType=none `
             -p:DebugSymbols=false `
-            -p:ApplicationDisplayVersion="${{ steps.version.outputs.CORE }}" `
-            -p:ApplicationVersion="${{ steps.version.outputs.BUILD }}" `
-            -p:InformationalVersion="${{ steps.version.outputs.VERSION }}"
+            -p:ApplicationDisplayVersion="$env:CORE" `
+            -p:ApplicationVersion="$env:BUILD" `
+            -p:InformationalVersion="$env:VERSION"
 
       # ---------------------------------------------------------------
       # 7b. Check the Quick Info documents are in the publish output
@@ -149,10 +171,12 @@ jobs:
       - name: Create portable ZIP
         id: zip
         shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
           ./LogAnalyzer.Maui/create-portable-zip.ps1 `
             -PublishDir "LogAnalyzer.Maui/bin/Release/net10.0-windows10.0.19041.0/win-x64/publish" `
-            -Version "${{ steps.version.outputs.VERSION }}" `
+            -Version "$env:VERSION" `
             -OutputDir "LogAnalyzer.Maui/dist" `
             -HowToPath "QUICK-INFO.md"
 
@@ -160,15 +184,17 @@ jobs:
       # 9. Install Inno Setup
       # ---------------------------------------------------------------
       - name: Install Inno Setup
-        run: choco install innosetup --no-progress -y
+        run: choco install innosetup --version=6.4.3 --no-progress -y
 
       # ---------------------------------------------------------------
       # 10. Compile installer
       # ---------------------------------------------------------------
       - name: Compile installer
         shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          $ver = "${{ steps.version.outputs.VERSION }}"
+          $ver = $env:VERSION
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           & $iscc /DMyAppVersion=$ver LogAnalyzer.Maui/installer/setup.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
@@ -179,10 +205,13 @@ jobs:
       - name: Compute SHA256
         id: sha256
         shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+          ZIP: ${{ steps.zip.outputs.ZIP }}
         run: |
-          $ver       = "${{ steps.version.outputs.VERSION }}"
+          $ver       = $env:VERSION
           $installer = "LogAnalyzer.Maui/dist/AlyCE-LogAnalyzer-Setup-$ver.exe"
-          $zip       = "${{ steps.zip.outputs.ZIP }}"
+          $zip       = $env:ZIP
 
           foreach ($f in @($installer, $zip)) {
             if (-not (Test-Path -LiteralPath $f)) { throw "Expected artifact is missing: $f" }
@@ -201,7 +230,7 @@ jobs:
       # 12. Keep the built artifacts even if the release step fails
       # ---------------------------------------------------------------
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f3646cd9 # v7
         if: always()
         with:
           name: alyce-loganalyzer-${{ steps.version.outputs.VERSION }}
@@ -223,12 +252,20 @@ jobs:
       # starting the whole run again.
       - name: Build release notes
         shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+          CORE: ${{ steps.version.outputs.CORE }}
+          TAG: ${{ steps.version.outputs.TAG }}
+          ZIP_NAME: ${{ steps.zip.outputs.ZIP_NAME }}
+          REPOSITORY: ${{ github.repository }}
+          HASH: ${{ steps.sha256.outputs.HASH }}
+          ZIP_HASH: ${{ steps.sha256.outputs.ZIP_HASH }}
         run: |
-          $version = "${{ steps.version.outputs.VERSION }}"
-          $core    = "${{ steps.version.outputs.CORE }}"
-          $tag     = "${{ steps.version.outputs.TAG }}"
-          $zipName = "${{ steps.zip.outputs.ZIP_NAME }}"
-          $changelogUrl = "https://github.com/${{ github.repository }}/blob/$tag/CHANGELOG.md"
+          $version = $env:VERSION
+          $core    = $env:CORE
+          $tag     = $env:TAG
+          $zipName = $env:ZIP_NAME
+          $changelogUrl = "https://github.com/$env:REPOSITORY/blob/$tag/CHANGELOG.md"
 
           # A release body is capped at 125,000 characters. Staying well under it leaves room for
           # everything appended after the changelog, however long that section turns out to be.
@@ -344,8 +381,8 @@ jobs:
           $notes.Add("")
           $notes.Add("### SHA256")
           $notes.Add('```')
-          $notes.Add("${{ steps.sha256.outputs.HASH }}  AlyCE-LogAnalyzer-Setup-$version.exe")
-          $notes.Add("${{ steps.sha256.outputs.ZIP_HASH }}  $zipName")
+          $notes.Add("$env:HASH  AlyCE-LogAnalyzer-Setup-$version.exe")
+          $notes.Add("$env:ZIP_HASH  $zipName")
           $notes.Add('```')
           $notes.Add("Use the installer hash when updating the winget manifest (see ``winget/manifests/``).")
           $notes.Add("")
@@ -370,7 +407,7 @@ jobs:
       # 14. Create GitHub Release
       # ---------------------------------------------------------------
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@2a726e949f065e1636e2eec86a7436358080a028 # v3
         with:
           tag_name: ${{ steps.version.outputs.TAG }}
           name: "AlyCE Log Analyzer ${{ steps.version.outputs.VERSION }}"

@@ -78,6 +78,24 @@ public class LanguageCatalogTests
     }
 
     [Fact]
+    public void Validate_RejectsUnsafeImportedMarkup()
+    {
+        var key = LanguageCatalog.Keys.First();
+        var language = new AppLanguage("fr", "Français", new() { [key.Key] = "<script>alert(1)</script>" });
+
+        Assert.Contains("unsupported HTML markup", LanguageCatalog.Validate(language));
+    }
+
+    [Fact]
+    public void Validate_AllowsOnlyKnownFormattingMarkup()
+    {
+        var key = LanguageCatalog.Keys.First();
+        var language = new AppLanguage("fr", "Français", new() { [key.Key] = "<b>Traduit</b> <code>code</code>" });
+
+        Assert.Null(LanguageCatalog.Validate(language));
+    }
+
+    [Fact]
     public void Export_ThenParse_RoundTrips()
     {
         var key = LanguageCatalog.Keys.First();

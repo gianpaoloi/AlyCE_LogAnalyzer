@@ -414,7 +414,7 @@
 
     private bool ValidAddress() =>
         Uri.TryCreate(_baseUrl.Trim(), UriKind.Absolute, out var uri) &&
-        (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
+        GrafanaLokiClient.IsAllowedAddress(uri);
 
     /// <summary>
     /// Where the "Paste the Grafana link" label goes: the web address in the box when it is one, otherwise

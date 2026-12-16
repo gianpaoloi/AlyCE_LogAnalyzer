@@ -160,6 +160,43 @@ public class GrafanaLokiTests
         Assert.False(new GrafanaCredential(SessionCookie: "x").IsEmpty);
     }
 
+    [Theory]
+    [InlineData("https://grafana.example", true)]
+    [InlineData("http://localhost:3000", true)]
+    [InlineData("http://127.0.0.1:3000", true)]
+    [InlineData("http://[::1]:3000", true)]
+    [InlineData("http://grafana.example", false)]
+    [InlineData("ftp://grafana.example", false)]
+    public void Address_policy_requires_https_except_for_loopback(string address, bool allowed)
+    {
+        Assert.True(Uri.TryCreate(address, UriKind.Absolute, out var uri));
+        Assert.Equal(allowed, GrafanaLokiClient.IsAllowedAddress(uri));
+    }
+
+    [Fact]
+    public async Task Plain_http_remote_download_is_rejected_before_sending_credentials()
+    {
+        var handler = new ScriptedHandler(LokiPage((1L, "only")));
+        using var client = new GrafanaLokiClient(handler);
+        using var output = new MemoryStream();
+        var query = new LokiQuery("http://grafana.example", "uid1", "tse", "webapi-fin", "dev", TimeSpan.FromHours(1));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.DownloadAsync(query, new GrafanaCredential(Token: "tok"), output, Now, CancellationToken.None));
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public async Task Plain_http_remote_datasource_lookup_is_rejected_before_sending_credentials()
+    {
+        var handler = new ScriptedHandler(LokiPage());
+        using var client = new GrafanaLokiClient(handler);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.ListLokiDatasourcesAsync("http://grafana.example", new GrafanaCredential(Token: "tok"), CancellationToken.None));
+        Assert.Empty(handler.Requests);
+    }
+
     [Fact]
     public async Task A_cancelled_download_stops_with_a_cancellation()
     {

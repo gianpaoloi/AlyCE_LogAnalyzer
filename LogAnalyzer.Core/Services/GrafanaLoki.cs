@@ -93,6 +93,18 @@ public sealed class GrafanaLokiClient : IDisposable
     public const int PageSize = 5000;
 
     /// <summary>
+    /// Credentials are only sent over HTTPS, except for loopback HTTP used by a local Grafana dev instance.
+    /// </summary>
+    public static bool IsAllowedAddress(Uri uri)
+    {
+        if (uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)) return true;
+        if (!uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)) return false;
+
+        if (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)) return true;
+        return IPAddress.TryParse(uri.Host, out var address) && IPAddress.IsLoopback(address);
+    }
+
+    /// <summary>
     /// Safety stop for a runaway query. Lines go to a temp file as they arrive, so this is not a memory
     /// limit; the parser then reads the file like any large <c>.log</c>.
     /// </summary>
@@ -113,7 +125,9 @@ public sealed class GrafanaLokiClient : IDisposable
     /// <param name="handler">Test seam, like <c>UpdateChecker</c>. Null uses the default network stack.</param>
     public GrafanaLokiClient(HttpMessageHandler? handler = null)
     {
-        _http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        _http = handler is null
+            ? new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = TimeSpan.FromMinutes(5);
     }
 
@@ -196,6 +210,12 @@ public sealed class GrafanaLokiClient : IDisposable
                                             Action<int>? onPage = null,
                                             Func<IReadOnlyList<string>, Task>? onLines = null)
     {
+        if (!Uri.TryCreate(query.BaseUrl.Trim(), UriKind.Absolute, out var baseUri) ||
+            !IsAllowedAddress(baseUri))
+        {
+            throw new ArgumentException("Grafana must use HTTPS, or HTTP only on localhost.");
+        }
+
         var logql = BuildQuery(query);
         // An absolute range (from a link) is used as given; otherwise the window ends now.
         var endNs = ToUnixNanoseconds(query.End ?? now);
@@ -317,6 +337,12 @@ public sealed class GrafanaLokiClient : IDisposable
     public async Task<IReadOnlyList<LokiDatasource>> ListLokiDatasourcesAsync(
         string baseUrl, GrafanaCredential credential, CancellationToken ct)
     {
+        if (!Uri.TryCreate(baseUrl.Trim(), UriKind.Absolute, out var baseUri) ||
+            !IsAllowedAddress(baseUri))
+        {
+            throw new ArgumentException("Grafana must use HTTPS, or HTTP only on localhost.");
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl.TrimEnd('/')}/api/datasources");
         credential.Apply(request);
 

@@ -174,10 +174,21 @@ public static class LanguageCatalog
             if (!known.TryGetValue(key, out var english)) return $"Unknown text key \"{key}\".";
             if (text is null) return $"{key} has no text.";
             if (text.Length > MaxValueLength) return $"{key} is longer than {MaxValueLength} characters.";
+            if (ContainsUnsafeMarkup(text)) return $"{key} contains unsupported HTML markup.";
             if (text.Trim().Length > 0 && Placeholders(text) != Placeholders(english))
                 return $"{key} must keep the same {{0}}-style placeholders as the English text.";
         }
         return null;
+    }
+
+    private static readonly Regex AllowedMarkupPattern = new(
+        @"(?is)</?(?:b|strong|code)>|<span\s+class=[""']mono[""\s]*>|</span>",
+        RegexOptions.Compiled);
+
+    private static bool ContainsUnsafeMarkup(string text)
+    {
+        var remaining = AllowedMarkupPattern.Replace(text, "");
+        return remaining.Contains('<') || remaining.Contains('>');
     }
 
     /// <summary>
