@@ -48,7 +48,10 @@
 }
 
 .tbm-item {
-    display: block;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: .55rem;
     width: 100%;
     padding: .45rem .6rem;
     background: transparent;
@@ -63,6 +66,31 @@
 
 .tbm-item:hover {
     background: color-mix(in srgb, var(--txt) 10%, transparent);
+}
+
+/* A link item looks like a button item in every state. The top bar styles every link in it (a left margin, underline on
+   hover, link colours); the more specific selector here overrides those for links inside the menu. */
+.tbm-menu a.tbm-item,
+.tbm-menu a.tbm-item:hover,
+.tbm-menu a.tbm-item:focus,
+.tbm-menu a.tbm-item:visited,
+.tbm-menu a.tbm-item:active {
+    box-sizing: border-box;
+    margin: 0;
+    color: var(--txt);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.tbm-item-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: 18px;
+    justify-content: center;
+}
+
+.tbm-item-icon ::deep .rzi {
+    font-size: 18px;
 }
 
 .tbm-item.current {

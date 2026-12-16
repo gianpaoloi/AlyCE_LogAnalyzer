@@ -208,6 +208,54 @@ Ndërrimi **Shqyrto tekstin para dërgimit** ndodhet pranë butonave AI. Është
 
 Çdo përgjigje tregon token-ët e përdorur nga kërkesa e saj, kur ofruesi i raporton.
 
+## Konfigurimi
+
+Aplikacioni i ruan cilësimet dhe të dhënat në një bazë të vetme SQLite:
+
+`%LOCALAPPDATA%\TeamSystem\AlyCE Log Analyzer Data\alyce.db`
+
+Ky dosje është jashtë dosjes së programit, prandaj një përditësim nuk e heq. As çinstalimi nuk e heq: për të fshirë të dhënat, fshije vetë dosjen.
+
+### Çfarë ruhet
+
+- **AI:** ofruesit dhe çelësat e tyre API (të enkriptuar), ofruesi aktiv, totalet e përdorimit dhe regjistri i përgjigjeve që përdor paneli i përdorimit (mbahen 365 ditë, deri në 5.000 përgjigje; përgjigjet që dalin nga regjistri ruhen së pari si CSV, të zipuara sipas muajit, në dosjen `archive` pranë bazës së të dhënave), dhe promptet e sistemit të AI.
+- **Gjuhët:** gjuhët e tua, READMEs e tyre dhe gjuha aktive.
+- **Skins:** skins e tua dhe skin aktiv.
+- **Grafana:** preset-et e importit, lidhja e fundit e ngjitur, seksionet e hapura të dialogut të importit, dhe hyrja e kujtuar me token-in e saj (të enkriptuar).
+- **Teksti i ndërfaqes:** përkthimet e integruara, të kopjuara në fillim. Ndryshimet e tua mbahen.
+- **Të dhënat e aplikacionit:** shenjat e importit një herë dhe versioni i skemës së bazës.
+
+Versioni i skemës ruhet në vetë skedarin (`user_version` i SQLite). Një skedar i shkruar nga një version më i ri i aplikacionit refuzohet, prandaj mbaje aplikacionin të përditësuar në çdo kompjuter që përdor të njëjtin skedar.
+
+Nuk janë në këtë bazë: cookie-t e sesionit të Grafana dhe shtegjet e fundit. Cookie-t janë të enkriptuar dhe mbahen në profilin e shfletuesit, sepse çdo sesion ka nevojë për një të ri. Shtegjet e fundit mbeten aty, kështu që asnjëri nuk lëviz me skedarin.
+
+### Ndryshimi i një cilësimi me dorë
+
+Disa cilësime ende nuk kanë redaktor brenda aplikacionit. Për shembull, promptet e sistemit të AI janë rreshta të tabelës `ai_prompt`, një për çdo prompt dhe gjuhë. Emrat janë `cluster`, `overview`, `spike`, `incident`, `query`, `issue`, `entry` dhe `triage`.
+
+1. Mbylle plotësisht aplikacionin: ndërsa është i hapur, baza është në përdorim.
+2. Kopjo `alyce.db` në një vend të sigurt.
+3. Hap skedarin me [DB Browser for SQLite](https://sqlitebrowser.org/) ose me komandën `sqlite3`.
+4. Ndrysho tekstin, për shembull:
+
+   ```sql
+   UPDATE ai_prompt SET text = 'Teksti yt i ri' WHERE name = 'triage' AND lang = 'en';
+   ```
+
+5. Ruaj, pastaj nis aplikacionin. Ndryshimet lexohen në nisje.
+
+Për t'u kthyer te teksti i integruar, fshi rreshtin: në nisjen e radhës aplikacioni e rikthen. Mos e ndrysho kolonën `seeded_hash`: aplikacioni e përdor për të dalluar ndryshimet e tua nga teksti i integruar.
+
+### Zhvendosja e konfigurimit në një instalim të ri
+
+1. Në kompjuterin e vjetër, mbyll aplikacionin dhe kopjo `alyce.db`.
+2. Në kompjuterin e ri, instalo aplikacionin, nisë një herë dhe mbylle, që të krijohet dosja. Pastaj zëvendëso `alyce.db` të krijuar me kopjen tënde, në `%LOCALAPPDATA%\TeamSystem\AlyCE Log Analyzer Data`.
+3. Nise aplikacionin. Një skedar nga një version më i vjetër përditësohet automatikisht; një nga një version më i ri refuzohet.
+4. Fut sërish çelësat API dhe token-in e Grafana. Ata janë enkriptuar për llogarinë e Windows në kompjuterin ku u ruajtën, prandaj nuk lexohen në një kompjuter tjetër ose nga një përdorues tjetër. Në faqen **AI** fut çelësin e secilit ofrues; te importi i Grafana, hyr sërish.
+5. Historiku i përdorimit, promptet e AI, preset-et e Grafana dhe adresa e Grafana lëvizin me skedarin. Cookie-t e sesionit të Grafana dhe shtegjet e fundit duhet të vendosen sërish.
+
+Në versionin web, çelësat mbrohen me çelësat e vetë serverit: vlen e njëjta rregull.
+
 ## Zgjidhja e problemeve
 
 ### Aplikacioni nuk nis

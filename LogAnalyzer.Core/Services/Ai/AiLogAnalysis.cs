@@ -60,7 +60,7 @@ public static class AiLogAnalysis
         user.Append($"Reply in the language with code \"{languageCode}\".");
 
         var (text, redactions) = AiRedactor.Redact(user.ToString());
-        return new AiPreview(EntrySystemPrompt, text, redactions);
+        return new AiPreview(AiPrompts.Text(AiPrompts.Entry), text, redactions);
     }
 
     /// <summary>The request ranking the given triage clusters. The caller passes them already ordered, most severe first.</summary>
@@ -84,7 +84,7 @@ public static class AiLogAnalysis
         user.Append($"Reply in the language with code \"{languageCode}\".");
 
         var (text, redactions) = AiRedactor.Redact(user.ToString());
-        return new AiPreview(TriageSystemPrompt, text, redactions);
+        return new AiPreview(AiPrompts.Text(AiPrompts.Triage), text, redactions);
     }
 
     private static string ReasonText(CorrelationReason reason) => reason switch

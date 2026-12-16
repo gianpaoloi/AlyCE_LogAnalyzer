@@ -208,6 +208,54 @@ L'interruttore **Rivedi il testo prima dell'invio** è accanto ai pulsanti AI. �
 
 Ogni risposta mostra i token usati dalla sua richiesta, quando il provider li riporta.
 
+## Configurazione
+
+L'app conserva impostazioni e dati in un unico database SQLite:
+
+`%LOCALAPPDATA%\TeamSystem\AlyCE Log Analyzer Data\alyce.db`
+
+Questa cartella è fuori dalla cartella del programma, quindi un aggiornamento non la rimuove. Anche la disinstallazione non la rimuove: per cancellare i dati, elimina la cartella a mano.
+
+### Cosa viene salvato
+
+- **AI:** i provider e le relative chiavi API (cifrate), il provider attivo, i totali di utilizzo e il registro delle risposte alla base della dashboard di utilizzo (conservati per 365 giorni, fino a 5.000 risposte; le risposte che escono dal registro vengono prima salvate in CSV, compresse in un file zip per mese, nella cartella `archive` accanto al database), e i prompt di sistema dell'AI.
+- **Lingue:** le tue lingue, i relativi README e la lingua attiva.
+- **Skin:** le tue skin e la skin attiva.
+- **Testi dell'interfaccia:** le traduzioni integrate, copiate all'avvio. Le tue modifiche vengono mantenute.
+- **Grafana:** i preset di importazione, l'ultimo link incollato, le sezioni aperte della finestra di importazione e l'accesso ricordato con il suo token (cifrato).
+- **Dati dell'app:** i flag dell'importazione una tantum e la versione dello schema del database.
+
+La versione dello schema è memorizzata nel file stesso (`user_version` di SQLite). Un file scritto da una versione più recente dell'app viene rifiutato: tieni aggiornata l'app su ogni computer che usa lo stesso file.
+
+Non sono in questo database: il cookie di sessione di Grafana e i percorsi recenti. Il cookie è cifrato e resta nel profilo del browser, perché ogni sessione ne richiede uno nuovo. Anche i percorsi recenti restano lì, quindi nessuno dei due si sposta con il file.
+
+### Modificare un'impostazione a mano
+
+Alcune impostazioni non hanno ancora un editor nell'app. Ad esempio, i prompt di sistema dell'AI sono righe della tabella `ai_prompt`, una per prompt e lingua. I nomi sono `cluster`, `overview`, `spike`, `incident`, `query`, `issue`, `entry` e `triage`.
+
+1. Chiudi completamente l'app: finché è in esecuzione, il database resta in uso.
+2. Copia `alyce.db` in un luogo sicuro.
+3. Apri il file con [DB Browser for SQLite](https://sqlitebrowser.org/) oppure con la riga di comando `sqlite3`.
+4. Cambia il testo, per esempio:
+
+   ```sql
+   UPDATE ai_prompt SET text = 'Il tuo nuovo testo' WHERE name = 'triage' AND lang = 'en';
+   ```
+
+5. Salva, poi avvia l'app. Le modifiche vengono lette all'avvio.
+
+Per tornare al testo integrato, elimina la riga: al successivo avvio l'app la reinserisce. Non modificare la colonna `seeded_hash`: l'app la usa per distinguere le tue modifiche dal testo integrato.
+
+### Spostare la configurazione su una nuova installazione
+
+1. Sul computer vecchio, chiudi l'app e copia `alyce.db`.
+2. Sul nuovo computer, installa l'app e avviala una volta, poi chiudila: così viene creata la cartella. Sostituisci il nuovo `alyce.db` in `%LOCALAPPDATA%\TeamSystem\AlyCE Log Analyzer Data` con la tua copia.
+3. Avvia l'app. Un file di una versione precedente viene aggiornato automaticamente; uno di una versione più recente viene rifiutato.
+4. Inserisci di nuovo le chiavi API e il token di Grafana. Sono cifrati per l'account Windows del computer su cui sono stati salvati, quindi non si possono leggere su un altro computer o con un altro utente. Nella pagina **AI** inserisci di nuovo la chiave di ciascun provider; nell'importazione di Grafana, accedi di nuovo.
+5. La cronologia di utilizzo, i prompt dell'AI, i preset di Grafana e l'indirizzo di Grafana si spostano con il file. Il cookie di sessione di Grafana e i percorsi recenti vanno impostati di nuovo.
+
+Nella versione web le chiavi sono protette con le chiavi del server: vale la stessa regola.
+
 ## Risoluzione dei problemi
 
 ### L'applicazione non si avvia

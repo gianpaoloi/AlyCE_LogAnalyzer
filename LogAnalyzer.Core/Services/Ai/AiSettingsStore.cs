@@ -1,10 +1,9 @@
 using System.Text.Json;
-using Microsoft.JSInterop;
 
 namespace LogAnalyzer.Services.Ai;
 
 /// <summary>
-/// One saved provider as it is written to browser storage: the key encrypted, everything else readable.
+/// One saved provider as it is stored: the key encrypted, everything else readable.
 /// Saves from before named providers have no <see cref="Id"/> or <see cref="Name"/>; they read as the default.
 /// </summary>
 public sealed record StoredAiConfig(string Id, string Name, string Kind, string BaseUrl, string Model, string Secret, bool Verified = false);
@@ -58,35 +57,52 @@ public static class AiSettingsCodec
             return null;
         }
     }
+
+    /// <summary>The id of a stored entry, read without decrypting it. Entries from before ids existed are the legacy id.</summary>
+    public static string IdOf(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.TryGetProperty(nameof(StoredAiConfig.Id), out var id) &&
+                   id.GetString() is { Length: > 0 } value
+                ? value
+                : AiSettingsStore.LegacyId;
+        }
+        catch (JsonException)
+        {
+            return AiSettingsStore.LegacyId;
+        }
+    }
 }
 
 /// <summary>
-/// The saved AI providers, kept in the browser's localStorage like <see cref="GrafanaPresetStore"/>. Each
-/// provider is stored on its own with its key encrypted, and one of them is the active one used for
-/// explanations. A provider whose stored text cannot be read is kept as it is, so saving another one never loses it.
+/// The saved AI providers, kept in the app database (see <see cref="AiDataRepository"/>). Each provider is stored on
+/// its own with its key encrypted, and one of them is the active one used for explanations. A provider whose stored
+/// text cannot be read is kept as it is, so saving another one never loses it.
 /// </summary>
 public sealed class AiSettingsStore
 {
     /// <summary>The id given to a provider saved before providers had ids.</summary>
     public const string LegacyId = "default";
 
-    private const string ProvidersKey = "alyce.ai";
-    private const string ActiveKey = "alyce.aiActive";
-
-    private readonly IJSRuntime _js;
+    private readonly AiLegacyImport _legacy;
+    private readonly AiDataRepository _data;
     private readonly ISecretProtector _protector;
 
-    public AiSettingsStore(IJSRuntime js, ISecretProtector protector)
+    public AiSettingsStore(AiLegacyImport legacy, AiDataRepository data, ISecretProtector protector)
     {
-        _js = js;
+        _legacy = legacy;
+        _data = data;
         _protector = protector;
     }
 
-    /// <summary>Every saved provider, in the order they were added. Empty when none are saved or storage is unavailable.</summary>
+    /// <summary>Every saved provider, in the order they were added. Empty when none are saved or the database is unavailable.</summary>
     public async Task<List<AiProviderConfig>> GetAllAsync()
     {
+        await _legacy.EnsureAsync();
         var list = new List<AiProviderConfig>();
-        foreach (var json in await LoadRawAsync(ProvidersKey))
+        foreach (var json in ReadProviders())
         {
             var config = AiSettingsCodec.Open(json, _protector);
             if (config is not null) list.Add(config);
@@ -98,14 +114,20 @@ public sealed class AiSettingsStore
     /// <summary>The id of the provider used for explanations, or null when none is chosen.</summary>
     public async Task<string?> GetActiveIdAsync()
     {
-        var stored = await LoadRawAsync(ActiveKey);
-        return stored.Count == 0 ? null : stored[0];
+        await _legacy.EnsureAsync();
+        try
+        {
+            return _data.GetActiveId();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
-    /// <summary>The provider used for explanations: the chosen one, or the first saved one. Null when none is saved.</summary>
     /// <summary>
     /// True when a provider is active and its settings pass validation. Pages use it to enable their AI controls.
-    /// False, not an error, when browser storage cannot be read yet.
+    /// False, not an error, when the database cannot be read yet.
     /// </summary>
     public async Task<bool> HasUsableProviderAsync()
     {
@@ -120,6 +142,7 @@ public sealed class AiSettingsStore
         }
     }
 
+    /// <summary>The provider used for explanations: the chosen one, or the first saved one. Null when none is saved.</summary>
     public async Task<AiProviderConfig?> GetActiveAsync()
     {
         var all = await GetAllAsync();
@@ -131,83 +154,85 @@ public sealed class AiSettingsStore
 
     /// <summary>
     /// Adds the provider, or replaces the one with the same id. The first provider saved becomes the active one.
-    /// Returns false, and stores nothing, when the key cannot be encrypted or the browser refuses the write.
+    /// Returns false, and stores nothing, when the key cannot be encrypted or the database refuses the write.
     /// </summary>
     public async Task<bool> SaveAsync(AiProviderConfig config)
     {
         var sealedJson = AiSettingsCodec.Seal(config, _protector);
         if (sealedJson is null) return false;
 
-        var entries = await LoadRawAsync(ProvidersKey);
-        var index = entries.FindIndex(e => IdOf(e) == config.Id);
-        if (index >= 0) entries[index] = sealedJson;
-        else entries.Add(sealedJson);
-
-        var activeId = await GetActiveIdAsync();
-        var activeStillExists = activeId is not null && entries.Any(e => IdOf(e) == activeId);
-
-        var wrote = await WriteAsync(ProvidersKey, entries.ToArray());
-        if (wrote && !activeStillExists) wrote = await WriteAsync(ActiveKey, new[] { config.Id });
-        return wrote;
-    }
-
-    /// <summary>Removes the provider. If it was the active one, the first remaining provider becomes active.</summary>
-    public async Task RemoveAsync(string id)
-    {
-        var entries = await LoadRawAsync(ProvidersKey);
-        if (entries.RemoveAll(e => IdOf(e) == id) == 0) return;
-
-        await WriteAsync(ProvidersKey, entries.ToArray());
-        if (await GetActiveIdAsync() == id)
-        {
-            var next = entries.Count == 0 ? Array.Empty<string>() : new[] { IdOf(entries[0]) };
-            await WriteAsync(ActiveKey, next);
-        }
-    }
-
-    /// <summary>Chooses the provider used for explanations.</summary>
-    public async Task SetActiveAsync(string id) => await WriteAsync(ActiveKey, new[] { id });
-
-    private async Task<List<string>> LoadRawAsync(string key)
-    {
+        await _legacy.EnsureAsync();
         try
         {
-            return (await _js.InvokeAsync<string[]>("pathHistoryLoad", key)).ToList();
-        }
-        catch
-        {
-            // Pre-render, blocked storage or a damaged entry: the page starts empty.
-            return new List<string>();
-        }
-    }
+            var entries = Entries();
+            var index = entries.FindIndex(e => e.Id == config.Id);
+            var entry = (Id: config.Id, Json: sealedJson);
+            if (index >= 0) entries[index] = entry;
+            else entries.Add(entry);
 
-    private async Task<bool> WriteAsync(string key, string[] values)
-    {
-        try
-        {
-            await _js.InvokeVoidAsync("pathHistorySave", key, values);
+            var activeId = _data.GetActiveId();
+            var activeStillExists = activeId is not null && entries.Any(e => e.Id == activeId);
+
+            _data.ReplaceProviders(entries);
+            if (!activeStillExists) _data.SetActiveId(config.Id);
             return true;
         }
-        catch
+        catch (Exception)
         {
             return false;
         }
     }
 
-    /// <summary>The id of a stored entry, read without decrypting it. Entries from before ids existed are the legacy id.</summary>
-    private static string IdOf(string json)
+    /// <summary>Removes the provider. If it was the active one, the first remaining provider becomes active.</summary>
+    public async Task RemoveAsync(string id)
+    {
+        await _legacy.EnsureAsync();
+        try
+        {
+            var entries = Entries();
+            if (entries.RemoveAll(e => e.Id == id) == 0) return;
+
+            _data.ReplaceProviders(entries);
+            if (_data.GetActiveId() == id)
+                _data.SetActiveId(entries.Count == 0 ? null : entries[0].Id);
+        }
+        catch (Exception)
+        {
+            // Not removed this time; the list is read again on the next visit.
+        }
+    }
+
+    /// <summary>Chooses the provider used for explanations.</summary>
+    public async Task SetActiveAsync(string id)
+    {
+        await _legacy.EnsureAsync();
+        try
+        {
+            _data.SetActiveId(id);
+        }
+        catch (Exception)
+        {
+            // Not chosen this time; the previous choice stays in effect.
+        }
+    }
+
+    /// <summary>
+    /// The stored providers as (id, json) pairs, in order. This read is not guarded: a save or removal must fail
+    /// rather than write back a list that is missing the providers it could not read.
+    /// </summary>
+    private List<(string Id, string Json)> Entries() =>
+        _data.LoadProviders().Select(json => (Id: AiSettingsCodec.IdOf(json), Json: json)).ToList();
+
+    private IReadOnlyList<string> ReadProviders()
     {
         try
         {
-            using var document = JsonDocument.Parse(json);
-            return document.RootElement.TryGetProperty(nameof(StoredAiConfig.Id), out var id) &&
-                   id.GetString() is { Length: > 0 } value
-                ? value
-                : LegacyId;
+            return _data.LoadProviders();
         }
-        catch (JsonException)
+        catch (Exception)
         {
-            return LegacyId;
+            // Unreadable database: the page starts empty rather than failing.
+            return [];
         }
     }
 }

@@ -27,23 +27,16 @@ public sealed record AiUsageSummary(AiUsageTotals Totals, IReadOnlyList<AiModelU
                                     IReadOnlyList<int> ByHour);
 
 /// <summary>
-/// Turns the logged answers into the figures the AI page shows. Pure functions only, so the grouping and the
-/// retention rules can be tested without the browser.
+/// Turns the logged answers into the figures the AI page shows. Pure functions only, so the grouping can be tested
+/// without the browser or the database.
 /// </summary>
 public static class AiUsageReport
 {
-    /// <summary>How long an answer is kept in the log.</summary>
+    /// <summary>How long an answer is kept in the log. Applied by the repository when an answer is recorded.</summary>
     public static readonly TimeSpan Retention = TimeSpan.FromDays(365);
 
-    /// <summary>The most answers kept. Each one is a short JSON line in browser storage, so the log stays small.</summary>
+    /// <summary>The most answers kept. Applied by the repository when an answer is recorded, so the log stays small.</summary>
     public const int MaxEvents = 5000;
-
-    /// <summary>The answers still worth keeping: within the retention, and at most <see cref="MaxEvents"/> of the newest, oldest first.</summary>
-    public static IReadOnlyList<AiUsageEvent> Retain(IEnumerable<AiUsageEvent> events, DateTime nowUtc) =>
-        events.Where(e => nowUtc - AsUtc(e.AtUtc) <= Retention)
-              .OrderBy(e => e.AtUtc)
-              .TakeLast(MaxEvents)
-              .ToList();
 
     /// <summary>
     /// The summary for one saved provider (<paramref name="providerId"/>; null or empty means all of them) over the last

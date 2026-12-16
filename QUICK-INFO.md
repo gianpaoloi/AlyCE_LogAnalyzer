@@ -208,6 +208,54 @@ The **Review text before sending** switch sits next to the AI buttons. It is off
 
 Every answer shows the tokens its request used, when the provider reports them.
 
+## Configuration
+
+The app keeps its settings and data in one SQLite database:
+
+`%LOCALAPPDATA%\TeamSystem\AlyCE Log Analyzer Data\alyce.db`
+
+That folder is outside the program folder, so an update does not remove it. Uninstalling does not remove it either; delete the folder yourself if you want the data gone.
+
+### What is stored
+
+- **AI:** the providers and their API keys (encrypted), the active provider, the usage totals and the answer log behind the Usage dashboard (kept for 365 days, up to 5,000 answers; answers that drop out are first saved as CSV, zipped by month, in the `archive` folder next to the database), and the AI system prompts.
+- **Languages:** your own languages, their READMEs, and the active language.
+- **Skins:** your own skins and the active skin.
+- **Grafana:** the import presets, the last link pasted, the open sections of the import dialog, and the remembered sign-in with its token (encrypted).
+- **Interface text:** the built-in translations, copied in at start-up. Your own edits are kept.
+- **App data:** one-time import flags and the database schema version.
+
+The schema version is stored in the file itself (SQLite's `user_version`). A file written by a newer version of the app is refused, so keep the app up to date on every computer that uses the same file.
+
+Not in this database: the Grafana session cookie and the recent paths. The cookie is encrypted and kept in the browser profile, because every session needs a new one. The recent paths stay there too, so neither moves with the file.
+
+### Edit a setting by hand
+
+Some settings have no editor in the app yet. For example, the AI system prompts are rows in the `ai_prompt` table, one per prompt and language. The names are `cluster`, `overview`, `spike`, `incident`, `query`, `issue`, `entry` and `triage`.
+
+1. Close the app completely. While it runs, it keeps the database in use.
+2. Copy `alyce.db` to a safe place.
+3. Open the file with [DB Browser for SQLite](https://sqlitebrowser.org/) or the `sqlite3` command line.
+4. Change the text, for example:
+
+   ```sql
+   UPDATE ai_prompt SET text = 'Your new text' WHERE name = 'triage' AND lang = 'en';
+   ```
+
+5. Save, then start the app. Changes are read at start-up.
+
+To go back to the built-in text, delete the row. The next start inserts the built-in text again. Do not change the `seeded_hash` column: the app uses it to tell your edits from the built-in text.
+
+### Move the configuration to a new installation
+
+1. On the old computer, close the app and copy `alyce.db`.
+2. On the new computer, install the app and start it once, then close it. This creates the folder. Replace the new `alyce.db` in `%LOCALAPPDATA%\TeamSystem\AlyCE Log Analyzer Data` with your copy.
+3. Start the app. A file from an older version is upgraded automatically; a file from a newer version is refused.
+4. Enter the API keys and the Grafana token again. They are encrypted for the Windows account on the computer where they were saved, so they cannot be read on another computer or by another user. On the **AI** page, enter each provider's key again; in the Grafana import, sign in again.
+5. The usage history, the AI prompts, the Grafana presets and the Grafana address move with the file. The Grafana session cookie and the recent paths must be set up again.
+
+In the web version the keys are protected with the server's own keys, so the same rule applies.
+
 ## Troubleshooting
 
 ### The application does not start

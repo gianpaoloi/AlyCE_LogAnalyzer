@@ -12,8 +12,36 @@
             @foreach (var item in Items)
             {
                 <li role="option" aria-selected="@(item.Value == Current)">
-                    <button type="button" class="@(item.Value == Current ? "tbm-item current" : "tbm-item")"
-                            @onclick="() => Choose(item.Value)">@item.Label</button>
+                    @if (item.Href is not null)
+                    {
+                        <a class="tbm-item" href="@item.Href" target="@(item.External ? "_blank" : null)"
+                           rel="@(item.External ? "noopener noreferrer" : null)" @onclick="Close">
+                            @if (item.SvgPath is not null)
+                            {
+                                <span class="tbm-item-icon" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="@item.SvgPath" /></svg></span>
+                            }
+                            else if (item.Icon is not null)
+                            {
+                                <span class="tbm-item-icon" aria-hidden="true"><RadzenIcon Icon="@item.Icon" /></span>
+                            }
+                            <span>@item.Label</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <button type="button" class="@(item.Value == Current ? "tbm-item current" : "tbm-item")"
+                                @onclick="() => Choose(item.Value)">
+                            @if (item.SvgPath is not null)
+                            {
+                                <span class="tbm-item-icon" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="@item.SvgPath" /></svg></span>
+                            }
+                            else if (item.Icon is not null)
+                            {
+                                <span class="tbm-item-icon" aria-hidden="true"><RadzenIcon Icon="@item.Icon" /></span>
+                            }
+                            <span>@item.Label</span>
+                        </button>
+                    }
                 </li>
             }
         </ul>

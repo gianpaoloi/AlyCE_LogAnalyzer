@@ -4,6 +4,7 @@
   "layout.quickInfo": { "en": "Quick Info", "it": "Info rapide", "sq": "Info e shpejtë" },
   "layout.changelog": { "en": "Changelog", "it": "Registro modifiche", "sq": "Ndryshimet" },
   "layout.feedback": { "en": "Feedback", "it": "Feedback", "sq": "Reagimet" },
+  "layout.community": {"en": "Feedback and GitHub", "it": "Feedback e GitHub", "sq": "Reagimet dhe GitHub" },
   "layout.resources": { "en": "Resources", "it": "Risorse", "sq": "Burimet" },
   "layout.toggleMenu": { "en": "Toggle menu", "it": "Mostra o nascondi menu", "sq": "Hap ose mbyll menunë" },
   "layout.copyVersion": { "en": "Copy {0}", "it": "Copia {0}", "sq": "Kopjo {0}" },

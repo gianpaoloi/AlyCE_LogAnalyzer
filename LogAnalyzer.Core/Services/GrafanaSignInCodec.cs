@@ -27,24 +27,6 @@ public sealed record SignInRead(GrafanaSignIn SignIn, bool Legacy);
 public static class GrafanaSignInCodec
 {
     /// <summary>
-    /// The JSON to store for this sign-in, with its secrets encrypted. Returns null when they cannot be
-    /// encrypted, so that plain text is never the fallback.
-    /// </summary>
-    public static string? Seal(GrafanaSignIn signIn, ISecretProtector protector)
-    {
-        try
-        {
-            var secrets = JsonSerializer.Serialize(new GrafanaSecrets(signIn.Token, signIn.SessionCookie));
-            var stored = new StoredGrafanaSignIn(signIn.BaseUrl, signIn.DatasourceUid, signIn.UseToken, protector.Protect(secrets));
-            return JsonSerializer.Serialize(stored);
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
     /// Reads a stored sign-in. A secret that cannot be decrypted comes back as null, so the dialog asks for it again.
     /// A save from before encryption is read as <see cref="SignInRead.Legacy"/>. Returns null for damaged text.
     /// </summary>
