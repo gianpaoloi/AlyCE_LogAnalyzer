@@ -7,6 +7,24 @@ using Radzen;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// This host exposes local log and AI configuration data, so it is only permitted to bind to loopback.
+var bindUrl = builder.Configuration["LogAnalyzer:BindUrl"] ?? "http://127.0.0.1:5000";
+var bindUri = Uri.TryCreate(bindUrl, UriKind.Absolute, out var configuredUri) ? configuredUri : null;
+var isLoopback = bindUri is not null &&
+                 (bindUri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+                  System.Net.IPAddress.TryParse(bindUri.Host, out var address) && System.Net.IPAddress.IsLoopback(address));
+if (!isLoopback || bindUri!.Scheme != Uri.UriSchemeHttp)
+{
+    throw new InvalidOperationException(
+        "LogAnalyzer only permits loopback binds because this host has no authentication. " +
+        "Set LogAnalyzer:BindUrl to an HTTP localhost or loopback address.");
+}
+var bindAddress = bindUri.Host.Equals("::1", StringComparison.Ordinal)
+    ? System.Net.IPAddress.IPv6Loopback
+    : System.Net.IPAddress.Loopback;
+builder.WebHost.ConfigureKestrel(options =>
+    options.Listen(bindAddress, bindUri.Port));
+
 // Standard logging: the console and the daily app log file are both providers of the same ILogger pipeline.
 // The file log reads its settings from appsettings.json, which the builder has just loaded.
 var logSettings = LogSettings.FromConfiguration(builder.Configuration);
@@ -27,7 +45,7 @@ builder.Services.AddRadzenComponents();
 // other's watch. Scoped still outlives page navigation, which is all the pages rely on.
 //
 // NOTE: this host has no authentication, and both the file browser and the watcher will read any
-// path the machine can reach. Bind it to localhost, or put it behind auth before exposing it.
+// path the machine can reach. Startup below rejects non-loopback binds.
 builder.Services.AddScoped<LogStore>();
 builder.Services.AddScoped<LogWatcher>();
 // Receives NLogViewer events over UDP. Scoped for the same reason as the watcher — but note that
@@ -83,6 +101,8 @@ builder.Services.Configure<Microsoft.AspNetCore.SignalR.HubOptions>(o =>
 });
 
 var app = builder.Build();
+app.Urls.Clear();
+app.Urls.Add(bindUrl);
 
 var startup = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
 startup.LogInformation("Starting AlyCE Log Analyzer {Version} ({Commit}) on {OS}; log settings: {Settings}",
