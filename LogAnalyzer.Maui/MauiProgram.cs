@@ -14,9 +14,8 @@ public static class MauiProgram
 {
 	public static MauiApp CreateMauiApp()
 	{
-			// The file log's settings. Read from appsettings.json once the builder has it; until then, the defaults.
-			var logSettings = new LogSettings();
-
+		// The file log's settings. Read from appsettings.json once the builder has it; until then, the defaults.
+		var logSettings = new LogSettings();
 
 		try
 		{
@@ -43,30 +42,30 @@ public static class MauiProgram
 			builder.Services.AddScoped<SessionState>();
 			// Recently used paths, persisted in the WebView's localStorage.
 			builder.Services.AddScoped<PathHistory>();
-				// Saved Grafana import presets (same localStorage mechanism).
-				builder.Services.AddSingleton<GrafanaRepository>();
-				builder.Services.AddScoped<GrafanaLegacyImport>();
-				builder.Services.AddScoped<GrafanaPresetStore>();
-				// Saved app skins (colour themes) and the active one.
-				builder.Services.AddSingleton<SkinRepository>();
-				builder.Services.AddScoped<SkinLegacyImport>();
-				builder.Services.AddScoped<SkinStore>();
-				// Interface languages (built-in and the user's own) and the active one.
-				builder.Services.AddSingleton<LanguageRepository>();
-				builder.Services.AddScoped<LanguageLegacyImport>();
-				builder.Services.AddScoped<LanguageStore>();
-				builder.Services.AddScoped<Localizer>();
-				// AI provider settings; the key is encrypted with DPAPI before it reaches localStorage.
-				// The app database. The built-in text and prompts are copied into it here, before anything reads them.
-				var database = new AppDatabase();
-				BuiltInText.Apply(database);
-				builder.Services.AddSingleton(database);
-				builder.Services.AddSingleton<AiDataRepository>();
-				builder.Services.AddScoped<AiLegacyImport>();
-				builder.Services.AddScoped<AiSettingsStore>();
-				builder.Services.AddScoped<AiUsageStore>();
-				// Encrypts the remembered Grafana token and cookie for this Windows account (DPAPI).
-				builder.Services.AddSingleton<ISecretProtector, DpapiSecretProtector>();
+			// Saved Grafana import presets (same localStorage mechanism).
+			builder.Services.AddSingleton<GrafanaRepository>();
+			builder.Services.AddScoped<GrafanaLegacyImport>();
+			builder.Services.AddScoped<GrafanaPresetStore>();
+			// Saved app skins (colour themes) and the active one.
+			builder.Services.AddSingleton<SkinRepository>();
+			builder.Services.AddScoped<SkinLegacyImport>();
+			builder.Services.AddScoped<SkinStore>();
+			// Interface languages (built-in and the user's own) and the active one.
+			builder.Services.AddSingleton<LanguageRepository>();
+			builder.Services.AddScoped<LanguageLegacyImport>();
+			builder.Services.AddScoped<LanguageStore>();
+			builder.Services.AddScoped<Localizer>();
+			// AI provider settings; the key is encrypted with DPAPI before it reaches localStorage.
+			// Apply the built-in text before the database can be read by any service.
+			var database = new AppDatabase();
+			BuiltInText.Apply(database);
+			builder.Services.AddSingleton<AppDatabase>(database);
+			builder.Services.AddSingleton<AiDataRepository>();
+			builder.Services.AddScoped<AiLegacyImport>();
+			builder.Services.AddScoped<AiSettingsStore>();
+			builder.Services.AddScoped<AiUsageStore>();
+			// Encrypts the remembered Grafana token and cookie for this Windows account (DPAPI).
+			builder.Services.AddSingleton<ISecretProtector, DpapiSecretProtector>();
 
 			// Update check against this project's GitHub releases.
 			//
@@ -115,11 +114,27 @@ public static class MauiProgram
 				AppVersion.Display, AppVersion.ShortCommit ?? "no commit", Environment.OSVersion, logSettings);
 
 			AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-				startup.LogCritical(e.ExceptionObject as Exception, "Unhandled exception, the app is closing");
+			{
+				if (e.ExceptionObject is Exception exception)
+					startup.LogCritical(exception, "Unhandled exception; process terminating: {IsTerminating}", e.IsTerminating);
+				else
+					startup.LogCritical("Unhandled non-exception object {ExceptionObject}; process terminating: {IsTerminating}",
+						e.ExceptionObject, e.IsTerminating);
+			};
 			TaskScheduler.UnobservedTaskException += (_, e) =>
 			{
-				startup.LogError(e.Exception, "Unobserved task exception");
-				e.SetObserved();
+				try
+				{
+					startup.LogError(e.Exception, "Unobserved task exception");
+				}
+				catch (Exception loggingException)
+				{
+					Debug.WriteLine($"ERROR logging unobserved task exception: {loggingException}");
+				}
+				finally
+				{
+					e.SetObserved();
+				}
 			};
 
 			Debug.WriteLine("MauiApp created successfully");
@@ -128,8 +143,16 @@ public static class MauiProgram
 		catch (Exception ex)
 		{
 			Debug.WriteLine($"ERROR creating MauiApp: {ex}");
-			Debug.WriteLine($"StackTrace: {ex.StackTrace}");
-			new FileLoggerProvider(logSettings).CreateLogger("Startup").LogError(ex, "The app could not be built");
+			try
+			{
+				using var provider = new FileLoggerProvider(logSettings);
+				provider.CreateLogger("Startup").LogCritical(ex, "The app could not be built");
+			}
+			catch (Exception loggingException)
+			{
+				// Preserve the startup exception if diagnostics themselves fail.
+				Debug.WriteLine($"ERROR logging startup failure: {loggingException}");
+			}
 			throw;
 		}
 	}
