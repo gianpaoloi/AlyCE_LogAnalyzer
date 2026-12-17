@@ -11,6 +11,14 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Added
 
+- **Reload button in the Load files panel.** Once data is loaded it re-reads the same files or folder from disk, or
+  re-runs the same Grafana Loki query, after clearing what is loaded. A load from browser uploads, pasted text or a
+  ZIP upload has no disk source, so the button is disabled for it. The Grafana sign-in used for a reload is kept in
+  memory for the session only.
+- **Explorer message filter takes several include and exclude rules.** A new *Advanced* button next to the Message box
+  opens a panel where each rule has its own include/exclude choice, text, *Aa* (match case) and *.** (regular expression).
+  Include rules must all match, an exclude rule hides any row it matches, and an invalid regular expression is ignored
+  and reported in the panel. The Message box works as a plain include rule. Nothing is sent anywhere.
 - **AI token usage is recorded per saved provider and per answer.** The AI windows show the token totals, with a reset
   button. The totals are kept on this computer only and are never sent anywhere. Token counts are not converted to a cost,
   and they are not split by task, so the figures do not show what each task costs.

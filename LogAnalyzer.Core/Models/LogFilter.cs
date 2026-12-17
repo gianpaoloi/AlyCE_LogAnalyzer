@@ -13,6 +13,13 @@ public sealed class LogFilter
     public HashSet<string> Companies { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public string? Text { get; set; }
+
+    /// <summary>
+    /// Line filters on the message, combined with AND: an entry must match every active include and
+    /// must match none of the active excludes. Inactive rules (empty or an invalid regex) are ignored.
+    /// </summary>
+    public List<MessageRule> MessageRules { get; } = new();
+
     public string? Logger { get; set; }
 
     /// <summary>Prefix filter from the logger tree: matches the exact logger or any child under it.</summary>
@@ -48,6 +55,13 @@ public sealed class LogFilter
         if (!string.IsNullOrWhiteSpace(Text) &&
             e.Message.IndexOf(Text, StringComparison.OrdinalIgnoreCase) < 0)
             return false;
+
+        foreach (var rule in MessageRules)
+        {
+            if (!rule.IsActive) continue;
+            var hit = rule.Matches(e.Message);
+            if (rule.Mode == MessageFilterMode.Include ? !hit : hit) return false;
+        }
 
         return true;
     }

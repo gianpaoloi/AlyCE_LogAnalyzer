@@ -102,11 +102,30 @@ public sealed class LogStore
         try { _loadCts?.Cancel(); } catch (ObjectDisposedException) { /* already finished */ }
     }
 
+    /// <summary>
+    /// Re-reads the files or folder of the current load from disk, after clearing it. Only available for
+    /// loads that came from paths; a load from browser uploads, pasted text or Grafana has nothing on disk to re-read.
+    /// </summary>
+    public bool CanReload => _reloadSource is not null && !IsLoading;
+
+    public async Task ReloadAsync(CancellationToken ct)
+    {
+        var reload = _reloadSource;
+        if (reload is null || IsLoading) return;
+
+        Clear();
+        await reload(IncludeDebug, ct);
+    }
+
+    /// <summary>Re-runs the last load: a disk load (files or folder) or a Grafana query. Set after each such load.</summary>
+    private Func<bool, CancellationToken, Task>? _reloadSource;
+
     /// <summary>Clears the currently loaded dataset and resets progress/error state.</summary>
     public void Clear()
     {
         if (IsLoading) return;
 
+        _reloadSource = null;
         _data = LogDataset.Empty;
         LoadError = null;
         _filesProcessed = 0;
@@ -121,6 +140,14 @@ public sealed class LogStore
     /// Loads dropped filesystem paths. Supports one .zip file or one/many .log files.
     /// </summary>
     public async Task LoadFromPathsAsync(IEnumerable<string> paths, bool includeDebug, CancellationToken ct)
+    {
+        var given = paths.ToList();
+        await LoadPathsAsync(given, includeDebug, ct);
+        // Remembered only after the load itself, which may pass through LoadFromZipAsync and clear it.
+        _reloadSource = (debug, token) => LoadFromPathsAsync(given, debug, token);
+    }
+
+    private async Task LoadPathsAsync(IEnumerable<string> paths, bool includeDebug, CancellationToken ct)
     {
         var list = paths
             .Where(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p))
@@ -235,6 +262,14 @@ public sealed class LogStore
     /// </summary>
     public async Task LoadFromGrafanaAsync(LokiQuery query, GrafanaCredential credential, bool includeDebug, CancellationToken ct)
     {
+        _reloadSource = null;
+        await LoadGrafanaAsync(query, credential, includeDebug, ct);
+        // Reload re-runs the same Loki query. The credential is kept in memory for this session only.
+        _reloadSource = (debug, token) => LoadFromGrafanaAsync(query, credential, debug, token);
+    }
+
+    private async Task LoadGrafanaAsync(LokiQuery query, GrafanaCredential credential, bool includeDebug, CancellationToken ct)
+    {
         // Holds the same load flag as every other load, so the spinner, the Cancel button and the
         // "one load at a time" rule all apply to the download as well.
         if (Interlocked.CompareExchange(ref _loading, 1, 0) == 1) return;
@@ -338,6 +373,12 @@ public sealed class LogStore
     /// <summary>Loads every *.log file in <paramref name="folder"/>. Optionally skips DEBUG entries.</summary>
     public async Task LoadAsync(string folder, bool includeDebug, CancellationToken ct)
     {
+        await LoadFolderAsync(folder, includeDebug, ct);
+        _reloadSource = (debug, token) => LoadAsync(folder, debug, token);
+    }
+
+    private async Task LoadFolderAsync(string folder, bool includeDebug, CancellationToken ct)
+    {
         List<LoadSource> sources;
         try
         {
@@ -364,6 +405,7 @@ public sealed class LogStore
     /// </summary>
     public async Task LoadFromZipAsync(Stream zipStream, string displayName, bool includeDebug, CancellationToken ct)
     {
+        _reloadSource = null;
         // Not GetTempFileName: that one creates the file to reserve the name and gives up once
         // 65 535 stale .tmp files exist in the temp folder.
         var temp = Path.Combine(Path.GetTempPath(), $"alyce-{Guid.NewGuid():N}.zip");
@@ -423,6 +465,7 @@ public sealed class LogStore
     public async Task EnqueueFromStreamsAsync(
         IReadOnlyList<(string Name, Func<Stream> Open)> files, bool includeDebug, CancellationToken ct)
     {
+        _reloadSource = null;
         var spooled = new List<string>(files.Count);
         try
         {
@@ -482,6 +525,7 @@ public sealed class LogStore
     /// </summary>
     public async Task LoadFromTextAsync(string text, string name, bool includeDebug, CancellationToken ct)
     {
+        _reloadSource = null;
         if (IsLoading) return;
 
         var bytes = Encoding.UTF8.GetBytes(text ?? string.Empty);

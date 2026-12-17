@@ -71,6 +71,20 @@ public sealed class SessionState
 
     /// <summary>The Message column header's own "contains" filter, applied on top of <see cref="ExplorerText"/>.</summary>
     public string? ExplorerMessage { get; set; }
+
+    /// <summary>
+    /// Extra include / exclude line filters from the Advanced panel, on top of the Message box.
+    /// Never null; the panel edits these objects in place.
+    /// </summary>
+    public List<MessageRule> ExplorerMessageRules { get; set; } = new();
+
+    /// <summary>Whether the Advanced message-filter panel is open on the Explorer.</summary>
+    public bool ExplorerAdvancedOpen { get; set; }
+
+    /// <summary>Folded state of the Advanced panel's rule list, and of its search / options toolbar.</summary>
+    public bool ExplorerRulesCollapsed { get; set; }
+    public bool ExplorerToolbarCollapsed { get; set; }
+
     public string? ExplorerLogger { get; set; }
     public string? ExplorerLoggerPrefix { get; set; }
 
