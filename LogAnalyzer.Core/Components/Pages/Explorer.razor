@@ -29,30 +29,6 @@ else
     {
         <div class="load-busy-block"><LoadProgress /></div>
     }
-    <RadzenCard Variant="Variant.Outlined" class="rz-mb-3">
-        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
-            <RadzenTextBox @bind-Value="State.ExplorerText" @bind-Value:after="Apply" Placeholder="@(L["explorer.searchMessage"])" style="min-width:220px" />
-            <RadzenTextBox @bind-Value="State.ExplorerLogger" @bind-Value:after="Apply" Placeholder="@(L["explorer.loggerContains"])" style="min-width:200px" />
-            <RadzenButton Text="@(L["explorer.search"])" Icon="search" Click="Apply" ButtonStyle="ButtonStyle.Primary" />
-            <RadzenButton Text="@(L["explorer.reset"])" Icon="clear" Click="Reset" ButtonStyle="ButtonStyle.Light" />
-            <RadzenSplitButton Text="@(L["explorer.download"])" Icon="download" Click="OnDownload" ButtonStyle="ButtonStyle.Success"
-                               Disabled="@(_filtered.Count == 0)">
-                <ChildContent>
-                    <RadzenSplitButtonItem Text="CSV (.csv)" Value="csv" />
-                    <RadzenSplitButtonItem Text="@(L["explorer.logLines"])" Value="json" />
-                </ChildContent>
-            </RadzenSplitButton>
-            <RadzenButton Icon="account_tree" Text="@(State.ExplorerShowLoggers ? L["explorer.hideLoggers"] : L["explorer.loggers"])"
-                          Click="@(() => State.ExplorerShowLoggers = !State.ExplorerShowLoggers)" ButtonStyle="ButtonStyle.Secondary" />
-            <RadzenDropDown @bind-Value="State.ExplorerColumns" Multiple="true" AllowClear="true" Chips="true"
-                            Placeholder="@(L["explorer.addColumns"])" Data="@LogColumns.Optional"
-                            TextProperty="Title" ValueProperty="Key" TValue="IEnumerable<string>" Style="width:300px" />
-            <RadzenButton Text="@(L["ai.query.button"])" Icon="auto_awesome" ButtonStyle="ButtonStyle.Primary"
-                          Size="ButtonSize.Small" Click="OpenAi" Disabled="@(!_aiReady)" />
-            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["explorer.filterHint"]</RadzenText>
-        </RadzenStack>
-    </RadzenCard>
-
     @if (_aiOpen)
     {
         <AiWindow Title="@L["ai.query.button"]" OnClose="CloseAi">
@@ -103,6 +79,97 @@ else
                             Range="@State.ExplorerRange" RangeChanged="OnRangeChanged"
                             ActiveLevels="@State.ExplorerLevels" LevelToggled="OnLevelToggled"
                             SelectedTime="@_selectedTime" />
+
+            @if (State.ExplorerAdvancedOpen)
+            {
+                <RadzenCard Variant="Variant.Outlined" class="rz-mb-3">
+                    <RadzenStack Gap="0.5rem">
+                        <span class="lv-head-toggle" @onclick="@(() => State.ExplorerRulesCollapsed = !State.ExplorerRulesCollapsed)"
+                              title="@(State.ExplorerRulesCollapsed ? L["explorer.section.expand"] : L["explorer.section.collapse"])">
+                            <RadzenIcon Icon="@(State.ExplorerRulesCollapsed ? "chevron_right" : "expand_more")" />
+                            <strong>@L["explorer.adv.title"]</strong>
+                        </span>
+                        @if (!State.ExplorerRulesCollapsed)
+                        {
+                        <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["explorer.adv.hint"]</RadzenText>
+                        @if (State.ExplorerMessageRules.Count == 0)
+                        {
+                            <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">@L["explorer.adv.empty"]</RadzenText>
+                        }
+                        @foreach (var rule in State.ExplorerMessageRules)
+                        {
+                            <RadzenStack Gap="0.2rem">
+                                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.4rem" Wrap="FlexWrap.Wrap">
+                                    <RadzenDropDown Value="rule.Mode" ValueChanged="@((MessageFilterMode m) => SetRuleMode(rule, m))"
+                                                    Data="@_modeChoices" TextProperty="Text" ValueProperty="Value" TValue="MessageFilterMode"
+                                                    Style="width:130px" />
+                                    <RadzenTextBox @bind-Value="rule.Text" @bind-Value:after="Apply"
+                                                   Placeholder="@(L["explorer.adv.text"])" style="flex:1; min-width:240px" />
+                                    <RadzenButton Text="Aa" Size="ButtonSize.Small" title="@(L["explorer.adv.case"])"
+                                                  ButtonStyle="@(rule.CaseSensitive ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                                  Click="@(() => ToggleRuleCase(rule))" />
+                                    <RadzenButton Text=".*" Size="ButtonSize.Small" title="@(L["explorer.adv.regex"])"
+                                                  ButtonStyle="@(rule.UseRegex ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                                  Click="@(() => ToggleRuleRegex(rule))" />
+                                    <RadzenButton Icon="close" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
+                                                  title="@(L["explorer.adv.remove"])" Click="@(() => RemoveRule(rule))" />
+                                </RadzenStack>
+                                @if (rule.Error is { } error)
+                                {
+                                    <RadzenText TextStyle="TextStyle.Caption" class="rz-color-danger">@L["explorer.adv.invalidRegex", error]</RadzenText>
+                                }
+                            </RadzenStack>
+                        }
+                        <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+                            <RadzenButton Text="@(L["explorer.adv.add"])" Icon="add" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Secondary"
+                                          Click="AddRule" />
+                            @if (State.ExplorerMessageRules.Count > 0)
+                            {
+                                <RadzenButton Text="@(L["explorer.adv.clear"])" Icon="clear" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
+                                              Click="ClearRules" />
+                            }
+                        </RadzenStack>
+                        }
+                    </RadzenStack>
+                </RadzenCard>
+            }
+
+            @* Hidden until Advanced is opened: the search, reset, download and column controls live here. *@
+            @if (State.ExplorerAdvancedOpen)
+            {
+                <RadzenCard Variant="Variant.Outlined" class="rz-mb-3">
+                    <span class="lv-head-toggle" @onclick="@(() => State.ExplorerToolbarCollapsed = !State.ExplorerToolbarCollapsed)"
+                          title="@(State.ExplorerToolbarCollapsed ? L["explorer.section.expand"] : L["explorer.section.collapse"])">
+                        <RadzenIcon Icon="@(State.ExplorerToolbarCollapsed ? "chevron_right" : "expand_more")" />
+                        <strong>@L["explorer.toolbar.title"]</strong>
+                    </span>
+                    @if (!State.ExplorerToolbarCollapsed)
+                    {
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
+                        <RadzenTextBox @bind-Value="State.ExplorerText" @bind-Value:after="Apply" Placeholder="@(L["explorer.searchMessage"])" style="min-width:220px" />
+                        <RadzenTextBox @bind-Value="State.ExplorerLogger" @bind-Value:after="Apply" Placeholder="@(L["explorer.loggerContains"])" style="min-width:200px" />
+                        <RadzenButton Text="@(L["explorer.search"])" Icon="search" Click="Apply" ButtonStyle="ButtonStyle.Primary" title="@(L["explorer.search.tip"])" />
+                        <RadzenButton Text="@(L["explorer.reset"])" Icon="clear" Click="Reset" ButtonStyle="ButtonStyle.Light" title="@(L["explorer.reset.tip"])" />
+                        <RadzenSplitButton Text="@(L["explorer.download"])" Icon="download" Click="OnDownload" ButtonStyle="ButtonStyle.Success" title="@(L["explorer.download.tip"])"
+                                           Disabled="@(_filtered.Count == 0)">
+                            <ChildContent>
+                                <RadzenSplitButtonItem Text="CSV (.csv)" Value="csv" />
+                                <RadzenSplitButtonItem Text="@(L["explorer.logLines"])" Value="json" />
+                            </ChildContent>
+                        </RadzenSplitButton>
+                        <RadzenButton Icon="account_tree" Text="@(State.ExplorerShowLoggers ? L["explorer.hideLoggers"] : L["explorer.loggers"])"
+                                      Click="@(() => State.ExplorerShowLoggers = !State.ExplorerShowLoggers)" ButtonStyle="ButtonStyle.Secondary"
+                                  title="@(L["explorer.loggers.tip"])" />
+                        <RadzenDropDown @bind-Value="State.ExplorerColumns" Multiple="true" AllowClear="true" Chips="true"
+                                        Placeholder="@(L["explorer.addColumns"])" title="@(L["explorer.addColumns.tip"])" Data="@LogColumns.Optional"
+                                        TextProperty="Title" ValueProperty="Key" TValue="IEnumerable<string>" Style="width:300px" />
+                        <RadzenButton Text="@(L["ai.query.button"])" Icon="auto_awesome" ButtonStyle="ButtonStyle.Primary"
+                                      Size="ButtonSize.Small" Click="OpenAi" Disabled="@(!_aiReady)" title="@(L["explorer.ask.tip"])" />
+                        <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["explorer.filterHint"]</RadzenText>
+                    </RadzenStack>
+                    }
+                </RadzenCard>
+            }
 
             <RadzenText TextStyle="TextStyle.Body2" class="rz-mb-2">@L["explorer.entries", _filtered.Count.ToString("N0")]</RadzenText>
 
@@ -171,9 +238,12 @@ else
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colMessage"]</span>
-                                <div @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                                <div style="display:flex; gap:.3rem; align-items:center;" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
                                     <RadzenTextBox @bind-Value="State.ExplorerMessage" @bind-Value:after="Apply"
-                                                   Placeholder="@(L["explorer.messageContains"])" Style="width:100%" />
+                                                   Placeholder="@(L["explorer.messageContains"])" Style="flex:1; min-width:0" />
+                                    <RadzenButton Text="@AdvancedText()" Icon="tune" Size="ButtonSize.Small"
+                                                  ButtonStyle="@(State.ExplorerAdvancedOpen ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                                  title="@(L["explorer.adv.tooltip"])" Click="ToggleAdvanced" />
                                 </div>
                             </div>
                         </HeaderTemplate>
@@ -221,6 +291,11 @@ else
     protected override void OnInitialized()
     {
         Store.DatasetChanged += OnChanged;
+        _modeChoices = new List<ModeChoice>
+        {
+            new(MessageFilterMode.Include, L["explorer.adv.include"]),
+            new(MessageFilterMode.Exclude, L["explorer.adv.exclude"]),
+        };
         if (Store.IsLoaded) { RefreshDistincts(); Apply(); }
     }
 
@@ -237,7 +312,69 @@ else
         foreach (var l in State.ExplorerLevels) f.Levels.Add(l);
         foreach (var ev in State.ExplorerEnvironments) f.Environments.Add(ev);
         foreach (var co in State.ExplorerCompanies) f.Companies.Add(co);
+
+        // The Message box is a plain, case-insensitive include; the Advanced rules narrow it further.
+        if (!string.IsNullOrWhiteSpace(State.ExplorerMessage))
+            f.MessageRules.Add(new MessageRule { Text = State.ExplorerMessage });
+        f.MessageRules.AddRange(State.ExplorerMessageRules);
         return f;
+    }
+
+    // ---- Advanced message filters ----
+
+    private sealed record ModeChoice(MessageFilterMode Value, string Text);
+
+    private IReadOnlyList<ModeChoice> _modeChoices = Array.Empty<ModeChoice>();
+
+    private string AdvancedText()
+    {
+        var count = State.ExplorerMessageRules.Count;
+        return count == 0 ? L["explorer.advanced"] : $"{L["explorer.advanced"]} ({count})";
+    }
+
+    private void ToggleAdvanced()
+    {
+        State.ExplorerAdvancedOpen = !State.ExplorerAdvancedOpen;
+        // Opening the panel with no rules yet starts one, ready to type into.
+        if (State.ExplorerAdvancedOpen && State.ExplorerMessageRules.Count == 0)
+            State.ExplorerMessageRules.Add(new MessageRule { Mode = MessageFilterMode.Exclude });
+    }
+
+    private void AddRule()
+    {
+        // A new rule is empty, so it narrows nothing until text is typed into it.
+        State.ExplorerMessageRules.Add(new MessageRule { Mode = MessageFilterMode.Exclude });
+        State.ExplorerAdvancedOpen = true;
+    }
+
+    private void RemoveRule(MessageRule rule)
+    {
+        State.ExplorerMessageRules.Remove(rule);
+        Apply();
+    }
+
+    private void ClearRules()
+    {
+        State.ExplorerMessageRules = new List<MessageRule>();
+        Apply();
+    }
+
+    private void SetRuleMode(MessageRule rule, MessageFilterMode mode)
+    {
+        rule.Mode = mode;
+        Apply();
+    }
+
+    private void ToggleRuleCase(MessageRule rule)
+    {
+        rule.CaseSensitive = !rule.CaseSensitive;
+        Apply();
+    }
+
+    private void ToggleRuleRegex(MessageRule rule)
+    {
+        rule.UseRegex = !rule.UseRegex;
+        Apply();
     }
 
     private void OnLoggerSelected(string? prefix)
@@ -249,13 +386,7 @@ else
     private void Apply()
     {
         if (!Store.IsLoaded) return;
-        var query = Store.Query(BuildFilter());
-        // The header's message box narrows on top of the toolbar search, as the grid's own
-        // message filter used to.
-        var message = State.ExplorerMessage;
-        if (!string.IsNullOrWhiteSpace(message))
-            query = query.Where(e => e.Message.Contains(message, StringComparison.OrdinalIgnoreCase));
-        _chartSource = query.ToList();
+        _chartSource = Store.Query(BuildFilter()).ToList();
         ApplyRange();
     }
 
@@ -452,6 +583,7 @@ else
         State.ExplorerEnvironments = new List<string>();
         State.ExplorerCompanies = new List<string>();
         State.ExplorerText = State.ExplorerMessage = State.ExplorerLogger = State.ExplorerLoggerPrefix = null;
+        State.ExplorerMessageRules = new List<MessageRule>();
         State.ExplorerRange = null;
         Apply();
     }

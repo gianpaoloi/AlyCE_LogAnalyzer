@@ -54,6 +54,13 @@
             <RadzenButton Text="Grafana" Icon="cloud_download" Click="OpenGrafanaImport"
                           ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined"
                           title="@(L["load.grafanaTip"])" />
+            @if (Store.IsLoaded)
+            {
+                <RadzenButton Text="@(L["load.reload"])" Icon="refresh" Click="Reload"
+                              ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined"
+                              Disabled="@(!Store.CanReload)"
+                              title="@(Store.CanReload ? L["load.reloadTip"] : L["load.reloadDisabledTip"])" />
+            }
             <RadzenButton Text="@(L["load.clear"])" Icon="delete_sweep" Click="Clear"
                           ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
                           Disabled="@(!Store.IsLoaded)" />
@@ -152,6 +159,13 @@
     {
         Store.Clear();
         _dropError = null;
+    }
+
+    /// <summary>Clears the loaded data and reads the same files or folder from disk again.</summary>
+    private async Task Reload()
+    {
+        _dropError = null;
+        await Store.ReloadAsync(CancellationToken.None);
     }
 
     /// <summary>
