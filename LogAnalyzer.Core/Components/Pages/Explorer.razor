@@ -262,7 +262,7 @@ else
         {
             <div class="side-panel">
                 <RadzenCard Variant="Variant.Outlined">
-                    <LoggerTree Loggers="@Store.Stats!.ByLogger" Selected="@State.ExplorerLoggerPrefix" SelectedChanged="OnLoggerSelected" />
+                    <LoggerTree Loggers="@Store.Stats!.ByLogger" MultiSelect="true" SelectedPaths="@State.ExplorerLoggerPrefixes" SelectedPathsChanged="OnLoggerPrefixesChanged" />
                 </RadzenCard>
             </div>
         }
@@ -308,7 +308,8 @@ else
 
     private LogFilter BuildFilter()
     {
-        var f = new LogFilter { Text = State.ExplorerText, Logger = State.ExplorerLogger, LoggerPrefix = State.ExplorerLoggerPrefix };
+        var f = new LogFilter { Text = State.ExplorerText, Logger = State.ExplorerLogger, };
+        f.LoggerPrefixes.AddRange(State.ExplorerLoggerPrefixes);
         foreach (var l in State.ExplorerLevels) f.Levels.Add(l);
         foreach (var ev in State.ExplorerEnvironments) f.Environments.Add(ev);
         foreach (var co in State.ExplorerCompanies) f.Companies.Add(co);
@@ -377,9 +378,9 @@ else
         Apply();
     }
 
-    private void OnLoggerSelected(string? prefix)
+    private void OnLoggerPrefixesChanged(IReadOnlyCollection<string> prefixes)
     {
-        State.ExplorerLoggerPrefix = prefix;
+        State.ExplorerLoggerPrefixes = prefixes.ToList();
         Apply();
     }
 
@@ -476,7 +477,7 @@ else
         State.ExplorerEnvironments = query.Environment is null ? Array.Empty<string>() : new[] { query.Environment };
         State.ExplorerText = query.Text;
         State.ExplorerLogger = query.Logger;
-        State.ExplorerLoggerPrefix = null;
+        State.ExplorerLoggerPrefixes = new List<string>();
 
         if (query.From is not null || query.To is not null)
         {
@@ -582,7 +583,8 @@ else
         State.ExplorerLevels = new List<string>();
         State.ExplorerEnvironments = new List<string>();
         State.ExplorerCompanies = new List<string>();
-        State.ExplorerText = State.ExplorerMessage = State.ExplorerLogger = State.ExplorerLoggerPrefix = null;
+        State.ExplorerText = State.ExplorerMessage = State.ExplorerLogger = null;
+        State.ExplorerLoggerPrefixes = new List<string>();
         State.ExplorerMessageRules = new List<MessageRule>();
         State.ExplorerRange = null;
         Apply();

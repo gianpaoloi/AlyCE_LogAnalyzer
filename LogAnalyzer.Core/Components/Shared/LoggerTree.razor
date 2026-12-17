@@ -1,17 +1,31 @@
 @inject Localizer L
-@* Right-panel tree of logger namespaces (split on '.'). Selecting a node raises the full
-   dotted prefix so the parent can filter entries under that logger. *@
+@* Right-panel tree of logger namespaces (split on '.').
+   Single-select (default, used by Live and Network watch): selecting a node raises its full dotted prefix.
+   MultiSelect (Explorer): every node has a checkbox and the set of checked prefixes is raised. A checked
+   node covers its children, since a prefix matches the logger and everything under it. *@
 
 <RadzenStack Gap="0.4rem">
     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween">
         <RadzenText TextStyle="TextStyle.Subtitle2" class="rz-mb-0">@L["loggers.title"]</RadzenText>
-        @if (!string.IsNullOrEmpty(Selected))
+        @if (HasSelection)
         {
             <RadzenButton Text="@(L["loggers.clear"])"Icon="clear" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" Click="Clear" />
         }
     </RadzenStack>
 
-    @if (!string.IsNullOrEmpty(Selected))
+    @if (MultiSelect)
+    {
+        @foreach (var path in SelectedPaths)
+        {
+            <span class="logger-chip" style="display:flex; align-items:center; justify-content:space-between; gap:.3rem; width:100%; box-sizing:border-box; max-width:100%; padding:.2rem .3rem .2rem .6rem; border-radius:999px; background:var(--logger-chip, #2196f3); color:#fff; font-size:.8rem; font-weight:600;">
+                <span style="overflow:hidden; text-overflow:ellipsis;">@path</span>
+                <span title="@(L["loggers.removeTip"])" style="cursor:pointer; display:inline-flex; flex:none;" @onclick="() => RemovePath(path)">
+                    <RadzenIcon Icon="close" Style="font-size:14px;" />
+                </span>
+            </span>
+        }
+    }
+    else if (!string.IsNullOrEmpty(Selected))
     {
         <RadzenBadge BadgeStyle="BadgeStyle.Info" class="logger-chip" Text="@Selected" />
     }
@@ -19,6 +33,15 @@
     @if (_roots.Count == 0)
     {
         <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">@L["loggers.empty"]</RadzenText>
+    }
+    else if (MultiSelect)
+    {
+        <div class="logger-checks" style="max-height:70vh; overflow:auto;">
+            @foreach (var node in _roots)
+            {
+                @RenderCheckNode(node, 0)
+            }
+        </div>
     }
     else
     {
@@ -34,11 +57,23 @@
 
 @code {
     [Parameter] public IReadOnlyDictionary<string, int> Loggers { get; set; } = new Dictionary<string, int>();
+
+    /// <summary>Single-select mode: the one selected prefix.</summary>
     [Parameter] public string? Selected { get; set; }
     [Parameter] public EventCallback<string?> SelectedChanged { get; set; }
 
+    /// <summary>Multi-select mode: when true the tree shows checkboxes and uses <see cref="SelectedPaths"/>.</summary>
+    [Parameter] public bool MultiSelect { get; set; }
+    [Parameter] public IReadOnlyCollection<string> SelectedPaths { get; set; } = Array.Empty<string>();
+    [Parameter] public EventCallback<IReadOnlyCollection<string>> SelectedPathsChanged { get; set; }
+
     private List<LoggerNode> _roots = new();
     private int _lastCount = -1;
+
+    /// <summary>Multi-select nodes the user has folded. Everything starts expanded.</summary>
+    private readonly HashSet<string> _collapsed = new(StringComparer.Ordinal);
+
+    private bool HasSelection => MultiSelect ? SelectedPaths.Count > 0 : !string.IsNullOrEmpty(Selected);
 
     protected override void OnParametersSet()
     {
@@ -59,13 +94,73 @@
         }
     </RadzenTreeItem>;
 
+    // A checkbox row per node, indented by depth, with a fold toggle when it has children.
+    private RenderFragment RenderCheckNode(LoggerNode node, int depth) => @<div>
+        <div style="display:flex; align-items:center; gap:.35rem; padding-left:@(depth * 18)px; white-space:nowrap;">
+            @if (node.Children.Count > 0)
+            {
+                <span style="cursor:pointer; width:14px; display:inline-block; user-select:none;" @onclick="() => ToggleFold(node.FullPath)">
+                    @(_collapsed.Contains(node.FullPath) ? "▸" : "▾")
+                </span>
+            }
+            else
+            {
+                <span style="width:14px; display:inline-block;"></span>
+            }
+            <input type="checkbox" style="accent-color:#e0301e; cursor:pointer;"
+                   checked="@IsChecked(node.FullPath)"
+                   @onchange="e => SetChecked(node.FullPath, e.Value is true)" />
+            <span>@node.Label</span>
+        </div>
+        @if (!_collapsed.Contains(node.FullPath))
+        {
+            @foreach (var child in node.Children)
+            {
+                @RenderCheckNode(child, depth + 1)
+            }
+        }
+    </div>;
+
+    private bool IsChecked(string path) => SelectedPaths.Contains(path, StringComparer.Ordinal);
+
+    private void ToggleFold(string path)
+    {
+        if (!_collapsed.Remove(path)) _collapsed.Add(path);
+    }
+
+    private async Task SetChecked(string path, bool on)
+    {
+        var list = SelectedPaths.ToList();
+        if (on)
+        {
+            if (!list.Contains(path, StringComparer.Ordinal)) list.Add(path);
+        }
+        else
+        {
+            list.RemoveAll(p => string.Equals(p, path, StringComparison.Ordinal));
+        }
+        await SelectedPathsChanged.InvokeAsync(list);
+    }
+
     private async Task OnChange(TreeEventArgs args)
     {
         if (args.Value is LoggerNode node)
             await SelectedChanged.InvokeAsync(node.FullPath);
     }
 
-    private async Task Clear() => await SelectedChanged.InvokeAsync(null);
+    private async Task RemovePath(string path)
+    {
+        var list = SelectedPaths.Where(p => !string.Equals(p, path, StringComparison.Ordinal)).ToList();
+        await SelectedPathsChanged.InvokeAsync(list);
+    }
+
+    private async Task Clear()
+    {
+        if (MultiSelect)
+            await SelectedPathsChanged.InvokeAsync(Array.Empty<string>());
+        else
+            await SelectedChanged.InvokeAsync(null);
+    }
 
     private static List<LoggerNode> Build(IReadOnlyDictionary<string, int> loggers)
     {

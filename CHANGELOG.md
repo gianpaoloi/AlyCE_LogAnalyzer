@@ -11,6 +11,12 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Added
 
+- **Explorer logger tree selects several loggers.** Every node has a checkbox, and a checked node covers the loggers
+  under it. Rows are kept when their logger falls under any checked node. Live Watch and Network Watch keep the
+  single-select tree.
+- **Explorer Advanced panel.** Opening *Advanced* with no rules starts one, set to *Exclude*. The panel holds the search
+  and options row and the message rules; each part folds like the Log volume header. The panel sits below the volume
+  chart, and the toolbar buttons have tooltips.
 - **Reload button in the Load files panel.** Once data is loaded it re-reads the same files or folder from disk, or
   re-runs the same Grafana Loki query, after clearing what is loaded. A load from browser uploads, pasted text or a
   ZIP upload has no disk source, so the button is disabled for it. The Grafana sign-in used for a reload is kept in
