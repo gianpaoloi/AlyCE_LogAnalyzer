@@ -66,6 +66,7 @@
   "skins.var.brand": { "en": "Primary accent", "it": "Accento principale", "sq": "Theksi kryesor" },
   "skins.var.brand-2": { "en": "Secondary accent", "it": "Accento secondario", "sq": "Theksi dytësor" },
   "skins.var.fluobrand": { "en": "Links and highlights", "it": "Link ed evidenziazioni", "sq": "Lidhjet dhe theksimet" },
+  "skins.var.logger-chip": { "en": "Logger filter chips", "it": "Filtri logger (etichette)", "sq": "Filtrat e loggerëve (etiketat)" },
   "skins.var.rz-primary": { "en": "Buttons and controls", "it": "Pulsanti e controlli", "sq": "Butonat dhe kontrollet" },
   "skins.var.rz-primary-light": { "en": "Buttons, light state", "it": "Pulsanti, stato chiaro", "sq": "Butonat, gjendja e çelët" },
   "skins.var.rz-primary-dark": { "en": "Buttons, dark state", "it": "Pulsanti, stato scuro", "sq": "Butonat, gjendja e errët" },

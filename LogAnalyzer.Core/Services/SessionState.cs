@@ -86,7 +86,8 @@ public sealed class SessionState
     public bool ExplorerToolbarCollapsed { get; set; }
 
     public string? ExplorerLogger { get; set; }
-    public string? ExplorerLoggerPrefix { get; set; }
+    /// <summary>Logger-tree selection on the Explorer: rows under any of these prefixes. Never null.</summary>
+    public List<string> ExplorerLoggerPrefixes { get; set; } = new();
 
     public IEnumerable<string> ExplorerColumns
     {

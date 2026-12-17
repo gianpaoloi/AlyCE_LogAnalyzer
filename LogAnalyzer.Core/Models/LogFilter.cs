@@ -25,6 +25,9 @@ public sealed class LogFilter
     /// <summary>Prefix filter from the logger tree: matches the exact logger or any child under it.</summary>
     public string? LoggerPrefix { get; set; }
 
+    /// <summary>Several prefixes from the multi-select logger tree: an entry matches if its logger is under any of them.</summary>
+    public List<string> LoggerPrefixes { get; } = new();
+
     public string? Environment { get; set; }
     public DateTime? From { get; set; }
     public DateTime? To { get; set; }
@@ -50,6 +53,9 @@ public sealed class LogFilter
             return false;
 
         if (!string.IsNullOrWhiteSpace(LoggerPrefix) && !MatchesPrefix(e.Logger, LoggerPrefix))
+            return false;
+
+        if (LoggerPrefixes.Count > 0 && !LoggerPrefixes.Any(p => MatchesPrefix(e.Logger, p)))
             return false;
 
         if (!string.IsNullOrWhiteSpace(Text) &&

@@ -123,4 +123,17 @@ public class LogFilterMessageRulesTests
 
         Assert.True(filter.Matches(Entry("anything at all")));
     }
+
+    [Fact]
+    public void Several_logger_prefixes_match_any_of_them()
+    {
+        var filter = new LogFilter();
+        filter.LoggerPrefixes.Add("A.Services.Requests");
+        filter.LoggerPrefixes.Add("A.Biz");
+
+        Assert.True(filter.Matches(new LogEntry { Logger = "A.Services.Requests.Api" }));
+        Assert.True(filter.Matches(new LogEntry { Logger = "A.Biz" }));
+        Assert.False(filter.Matches(new LogEntry { Logger = "A.Services.Cache" }));
+        Assert.False(filter.Matches(new LogEntry { Logger = "A.BizExtra" }));
+    }
 }
