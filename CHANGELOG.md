@@ -11,7 +11,7 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 _Nothing yet._
 
-## [1.2.11] — 2026-12-21
+## [1.2.10] — 2026-12-21
 
 ### Changed
 
