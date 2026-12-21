@@ -105,6 +105,8 @@ else
                                                     Style="width:130px" />
                                     <RadzenTextBox @bind-Value="rule.Text" @bind-Value:after="Apply"
                                                    Placeholder="@(L["explorer.adv.text"])" style="flex:1; min-width:240px" />
+                                    <QueryAiButton ForRules="true" OnUseRule="@(s => UseAiRule(rule, s))" />
+                                    <QueryHelpButton ForRules="true" OnUseRule="@(s => UseAiRule(rule, s))" />
                                     <RadzenButton Text="Aa" Size="ButtonSize.Small" title="@(L["explorer.adv.case"])"
                                                   ButtonStyle="@(rule.CaseSensitive ? ButtonStyle.Primary : ButtonStyle.Light)"
                                                   Click="@(() => ToggleRuleCase(rule))" />
@@ -146,8 +148,11 @@ else
                     @if (!State.ExplorerToolbarCollapsed)
                     {
                     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
-                        <RadzenTextBox @bind-Value="State.ExplorerText" @bind-Value:after="Apply" Placeholder="@(L["explorer.searchMessage"])" style="min-width:220px" />
-                        <RadzenTextBox @bind-Value="State.ExplorerLogger" @bind-Value:after="Apply" Placeholder="@(L["explorer.loggerContains"])" style="min-width:200px" />
+                        <RadzenTextBox @bind-Value="State.ExplorerText" @bind-Value:after="QueueApply" Placeholder="@(L["explorer.searchMessage"])"
+                                       title="@(L["explorer.searchSyntax"])" style="min-width:220px" />
+                        <QueryHelpButton OnUse="UseAiQuery" />
+                        <QueryAiButton OnUse="UseAiQuery" />
+                        <RadzenTextBox @bind-Value="State.ExplorerLogger" @bind-Value:after="QueueApply" Placeholder="@(L["explorer.loggerContains"])" style="min-width:200px" />
                         <RadzenButton Text="@(L["explorer.search"])" Icon="search" Click="Apply" ButtonStyle="ButtonStyle.Primary" title="@(L["explorer.search.tip"])" />
                         <RadzenButton Text="@(L["explorer.reset"])" Icon="clear" Click="Reset" ButtonStyle="ButtonStyle.Light" title="@(L["explorer.reset.tip"])" />
                         <RadzenSplitButton Text="@(L["explorer.download"])" Icon="download" Click="OnDownload" ButtonStyle="ButtonStyle.Success" title="@(L["explorer.download.tip"])"
@@ -171,6 +176,18 @@ else
                 </RadzenCard>
             }
 
+            @if (_queryError is not null)
+            {
+                <RadzenText TextStyle="TextStyle.Caption" class="rz-text-danger rz-mt-1">@_queryError</RadzenText>
+            }
+            @if (_queryWarning is not null)
+            {
+                <RadzenText TextStyle="TextStyle.Caption" class="rz-color-warning rz-mt-1">@_queryWarning</RadzenText>
+            }
+            @if (_resultsPartial)
+            {
+                <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-mt-1">@L["explorer.partialResults"]</RadzenText>
+            }
             <RadzenText TextStyle="TextStyle.Body2" class="rz-mb-2">@L["explorer.entries", _filtered.Count.ToString("N0")]</RadzenText>
 
             <RadzenDataGrid @ref="_grid" Data="@_filtered" TItem="LogEntry" AllowPaging="true" PageSize="50"
@@ -239,7 +256,7 @@ else
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colMessage"]</span>
                                 <div style="display:flex; gap:.3rem; align-items:center;" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                                    <RadzenTextBox @bind-Value="State.ExplorerMessage" @bind-Value:after="Apply"
+                                    <RadzenTextBox @bind-Value="State.ExplorerMessage" @bind-Value:after="QueueApply"
                                                    Placeholder="@(L["explorer.messageContains"])" Style="flex:1; min-width:0" />
                                     <RadzenButton Text="@AdvancedText()" Icon="tune" Size="ButtonSize.Small"
                                                   ButtonStyle="@(State.ExplorerAdvancedOpen ? ButtonStyle.Primary : ButtonStyle.Light)"
@@ -306,9 +323,11 @@ else
         _companies = Store.DistinctCompanies();
     }
 
-    private LogFilter BuildFilter()
+    private string? _queryError;
+
+    private LogFilter BuildFilter(QueryNode? query)
     {
-        var f = new LogFilter { Text = State.ExplorerText, Logger = State.ExplorerLogger, };
+        var f = new LogFilter { Query = query, Logger = State.ExplorerLogger };
         f.LoggerPrefixes.AddRange(State.ExplorerLoggerPrefixes);
         foreach (var l in State.ExplorerLevels) f.Levels.Add(l);
         foreach (var ev in State.ExplorerEnvironments) f.Environments.Add(ev);
@@ -384,11 +403,116 @@ else
         Apply();
     }
 
+    // Query sequencing: every Apply/QueueApply takes the next number and cancels the previous
+    // scan, so a slow query can never overwrite the results of a newer one (last query wins).
+    private CancellationTokenSource? _queryCts;
+    private int _querySeq;
+    private string? _queryWarning;
+    private bool _resultsPartial;
+
+    /// <summary>Debounce for the text boxes: typing pauses 300 ms before the scan starts.</summary>
+    /// <summary>Puts the query the AI wrote into the search box and runs it.</summary>
+    private void UseAiQuery(string query)
+    {
+        State.ExplorerText = query;
+        QueueApply();
+    }
+
+    /// <summary>Fills one Advanced rule with the text the AI wrote and runs it.</summary>
+    private void UseAiRule(MessageRule rule, AiRuleSuggestion suggestion)
+    {
+        rule.Text = suggestion.Text;
+        rule.UseRegex = suggestion.Regex;
+        Apply();
+    }
+
+    private void QueueApply()
+    {
+        var seq = NextQuery(out var token);
+        _ = DebouncedApplyAsync(seq, token);
+    }
+
+    private async Task DebouncedApplyAsync(int seq, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(300, token);
+            await RunQueryAsync(seq, token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded while waiting or scanning; the newer query owns the screen.
+        }
+    }
+
+    private int NextQuery(out CancellationToken token)
+    {
+        _queryCts?.Cancel();
+        _queryCts?.Dispose();
+        _queryCts = new CancellationTokenSource();
+        token = _queryCts.Token;
+        return ++_querySeq;
+    }
+
     private void Apply()
     {
+        var seq = NextQuery(out var token);
+        _ = RunQueryAsync(seq, token);
+    }
+
+    private async Task RunQueryAsync(int seq, CancellationToken token)
+    {
         if (!Store.IsLoaded) return;
-        _chartSource = Store.Query(BuildFilter()).ToList();
+
+        // Plain text stays one phrase, as the box has always behaved; syntax (AND/OR/NOT,
+        // field:value, /regex/) opts into the query language. An invalid query keeps the
+        // previous results and says where it went wrong, instead of silently searching
+        // for something else.
+        var parsed = LogQueryParser.Parse(State.ExplorerText);
+        if (!parsed.IsValid)
+        {
+            _queryError = L["explorer.queryError", parsed.Error, parsed.ErrorPosition + 1];
+            StateHasChanged();
+            return;
+        }
+        _queryError = null;
+
+        var filter = BuildFilter(parsed.Root);
+
+        QueryResult result;
+        try
+        {
+            result = await Store.QueryAsync(filter, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (QueryTooSlowException ex)
+        {
+            if (seq != _querySeq) return;
+            _queryError = L["explorer.queryTooSlow", ex.RegexTimeouts.ToString("N0")];
+            StateHasChanged();
+            return;
+        }
+
+        // A newer query (or a newer dataset publish, which re-applies) superseded this one.
+        if (seq != _querySeq || token.IsCancellationRequested) return;
+
+        // The dataset was replaced while this scan ran: its rows belong to a superseded snapshot.
+        // The publish also re-applies, but only the newest snapshot may reach the screen.
+        if (result.DatasetVersion != Store.DatasetVersion)
+        {
+            Apply();
+            return;
+        }
+        _chartSource = result.Entries;
+        _resultsPartial = result.IsPartial;
+        _queryWarning = result.RegexTimeouts > 0
+            ? L["explorer.regexTimeouts", result.RegexTimeouts.ToString("N0")]
+            : null;
         ApplyRange();
+        StateHasChanged();
     }
 
     /// <summary>Slices the already-filtered rows by the chart's window — no second full query.</summary>
@@ -586,6 +710,8 @@ else
         State.ExplorerText = State.ExplorerMessage = State.ExplorerLogger = null;
         State.ExplorerLoggerPrefixes = new List<string>();
         State.ExplorerMessageRules = new List<MessageRule>();
+        _queryError = null;
+        _queryWarning = null;
         State.ExplorerRange = null;
         Apply();
     }
@@ -614,5 +740,10 @@ else
     }
 
     private void OnChanged() => RequestRefresh(() => { RefreshDistincts(); Apply(); });
-    public void Dispose() => Store.DatasetChanged -= OnChanged;
+    public void Dispose()
+    {
+        Store.DatasetChanged -= OnChanged;
+        _queryCts?.Cancel();
+        _queryCts?.Dispose();
+    }
 }

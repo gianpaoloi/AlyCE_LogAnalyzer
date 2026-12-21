@@ -132,7 +132,7 @@ If nothing appears, check that the port matches, that the application was restar
 ### Loading
 
 - Type a folder path and press **Load**, or click the empty path box to pick a folder you used before. The last 12 paths are remembered between sessions.
-- Tick **include DEBUG** to load debug lines too. This uses much more memory.
+- **include DEBUG** is ticked by default, so debug lines are loaded too. Untick it to skip them and use much less memory.
 - Progress shows the current phase, for example *parsing 7 / 31 files*, then *sorting and computing statistics*.
 - Click the **Load files** header to collapse the panel once you are done.
 
@@ -152,6 +152,38 @@ If nothing appears, check that the port matches, that the application was restar
 ### Exporting
 
 Use **Download** to export the filtered results as CSV or as the original `.log` lines.
+
+## Large files and search
+
+### Large-file protection (guardrails)
+
+- Before loading, the app estimates the number of entries and the memory the load will need, and compares it with the memory available to the app.
+- If the load looks too big, a **This load is very large** dialog shows the estimate (entries, RAM, peak, available RAM). Choose **Cancel**, **Load anyway**, or **Load less**. Tick **Don't ask again this session** to skip the dialog.
+- **Load less** loads only the last hour, 6 hours, 24 hours, 3, 7, 14 or 30 days, counted back from the newest entry in the files (not from today), and optionally skips DEBUG lines. The estimate is checked again for what is left. When a load is too large to load in full at all, this is the way forward. The load panel then says which part was loaded.
+- Large loads are progressive: entries read so far are already searchable while the rest is still parsing, and the panel shows *N entries loaded so far* and progress by bytes read.
+- If you cancel a load, you keep what was read, marked as a **partial result**. Click **Reload** to read the same files or folder again.
+- **Resources → This app → Estimated** shows, for the last load, the estimated rows and memory next to the real ones. The same line appears under the *Loaded…* summary in the load panel.
+
+### Query language
+
+Type in the Explorer search box (also in File and Network Live Watch):
+
+- Plain words are one phrase: `connection timeout`. Combine with `AND`, `OR`, `NOT` (uppercase), group with parentheses, and negate with `-term`.
+- Search a field with `field:value`. `level`, `env` and `company` match exactly (add `*` for a prefix, for example `level:ERR*`). `logger`, `user`, `cid`, `thread`, `source`, `file` and `msg` match as substrings.
+- Regular expressions go between slashes, with optional flags `i m s x`: `msg:/timeout after \d+ ms/i`.
+- Example: `level:ERROR AND (logger:Db OR logger:Jobs) NOT "cache miss"`.
+- Searches over very large data run in the background, are cancelled when you keep typing (they start after a short pause) and never freeze the page. Syntax errors appear next to the box.
+- An invalid query is reported instead of silently showing nothing.
+
+### Advanced rules (text or regex)
+
+- Each rule row matches literal text, or a regular expression when **Regex** is ticked. Rule rows do not use the query language.
+- A regex that takes too long to run is stopped after 250 ms.
+
+### Help and AI for queries
+
+- Click the **i** button next to a search box or rule to see the syntax with examples.
+- Click the red sparkle button, or use **Ask AI to write the query** in the help popup, to describe what you want in plain words. The AI proposes a query (or a rule); check it and click **Use**. Invalid proposals are rejected. The request is previewed first and redacted like any other AI call.
 
 ## Grafana Cloud import
 

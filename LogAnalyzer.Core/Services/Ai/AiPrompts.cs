@@ -14,6 +14,8 @@ public static class AiPrompts
     public const string Spike = "spike";
     public const string Incident = "incident";
     public const string Query = "query";
+    public const string SearchQuery = "searchquery";
+    public const string SearchRule = "searchrule";
     public const string Issue = "issue";
     public const string Entry = "entry";
     public const string Triage = "triage";
@@ -26,6 +28,8 @@ public static class AiPrompts
         [Spike] = AiFeatures.SpikeSystemPrompt,
         [Incident] = AiFeatures.IncidentSystemPrompt,
         [Query] = AiFeatures.QuerySystemPrompt,
+        [SearchQuery] = AiFeatures.SearchQuerySystemPrompt,
+        [SearchRule] = AiFeatures.SearchRuleSystemPrompt,
         [Issue] = AiFeatures.IssueSystemPrompt,
         [Entry] = AiLogAnalysis.EntrySystemPrompt,
         [Triage] = AiLogAnalysis.TriageSystemPrompt,

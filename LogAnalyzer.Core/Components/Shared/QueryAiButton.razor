@@ -1,0 +1,28 @@
+@* The sparkle button that opens the "write it with AI" dialog directly, without the syntax help. *@
+@inject Localizer L
+@inject DialogService DialogService
+
+<RadzenButton Icon="auto_awesome" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary"
+              title="@(L[ForRules ? "qs.aiRuleTitle" : "qs.aiTitle"])" Click="ShowAsync" />
+
+@code {
+    /// <summary>True beside an Advanced message rule: the AI then writes the rule's text, as a literal or a regex.</summary>
+    [Parameter] public bool ForRules { get; set; }
+
+    /// <summary>Raised with the query the AI wrote when the user uses it. Not raised for a rule.</summary>
+    [Parameter] public EventCallback<string> OnUse { get; set; }
+
+    /// <summary>Raised with the rule text the AI wrote when the user uses it. Only for <see cref="ForRules"/>.</summary>
+    [Parameter] public EventCallback<AiRuleSuggestion> OnUseRule { get; set; }
+
+    private async Task ShowAsync()
+    {
+        var result = await DialogService.OpenAsync<QueryAiAssist>(
+            L[ForRules ? "qs.aiRuleTitle" : "qs.aiTitle"],
+            new Dictionary<string, object?> { ["ForRules"] = ForRules },
+            new DialogOptions { Width = "640px", Resizable = true, Draggable = true });
+
+        if (result is string query && !string.IsNullOrWhiteSpace(query)) await OnUse.InvokeAsync(query);
+        else if (result is AiRuleSuggestion rule) await OnUseRule.InvokeAsync(rule);
+    }
+}

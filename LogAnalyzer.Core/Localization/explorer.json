@@ -1,49 +1,262 @@
 {
-  "explorer.title": { "en": "Explorer", "it": "Esplora", "sq": "Eksploruesi" },
-  "explorer.loadPrompt": { "en": "Load a log folder to search entries.", "it": "Carica una cartella di log per cercare le voci.", "sq": "Ngarko një dosje log-esh për të kërkuar hyrjet." },
-  "explorer.searchMessage": { "en": "search message…", "it": "cerca nel messaggio…", "sq": "kërko në mesazh…" },
-  "explorer.loggerContains": { "en": "logger contains…", "it": "logger contiene…", "sq": "logger përmban…" },
-  "explorer.search": { "en": "Search", "it": "Cerca", "sq": "Kërko" },
-  "explorer.reset": { "en": "Reset", "it": "Reimposta", "sq": "Rivendos" },
-  "explorer.download": { "en": "Download", "it": "Scarica", "sq": "Shkarko" },
-  "explorer.logLines": { "en": "Log lines (.log)", "it": "Righe di log (.log)", "sq": "Rreshtat e log-ut (.log)" },
-  "explorer.hideLoggers": { "en": "Hide loggers", "it": "Nascondi logger", "sq": "Fshih loggers" },
-  "explorer.loggers": { "en": "Loggers", "it": "Logger", "sq": "Loggers" },
-  "explorer.addColumns": { "en": "Add columns…", "it": "Aggiungi colonne…", "sq": "Shto kolona…" },
-  "explorer.filterHint": { "en": "Filter Level / Environment / Time / Message from the column headers", "it": "Filtra per Livello / Ambiente / Ora / Messaggio dalle intestazioni delle colonne", "sq": "Filtro sipas Nivelit / Mjedisit / Kohës / Mesazhit nga titujt e kolonave" },
-  "explorer.colTime": { "en": "Time", "it": "Ora", "sq": "Koha" },
-  "explorer.timeTooltip": { "en": "Filter by time window (or drag on the volume chart)", "it": "Filtra per intervallo di tempo (o trascina sul grafico dei volumi)", "sq": "Filtro sipas intervalit kohor (ose tërhiq mbi grafikun e volumit)" },
-  "explorer.colLevel": { "en": "Level", "it": "Livello", "sq": "Niveli" },
-  "explorer.allLevels": { "en": "All levels", "it": "Tutti i livelli", "sq": "Të gjitha nivelet" },
-  "explorer.colEnvironment": { "en": "Environment", "it": "Ambiente", "sq": "Mjedisi" },
-  "explorer.allEnvironments": { "en": "All environments", "it": "Tutti gli ambienti", "sq": "Të gjitha mjediset" },
-  "explorer.colCompany": { "en": "Company", "it": "Azienda", "sq": "Kompania" },
-  "explorer.allCompanies": { "en": "All companies", "it": "Tutte le aziende", "sq": "Të gjitha kompanitë" },
-  "explorer.colMessage": { "en": "Message", "it": "Messaggio", "sq": "Mesazhi" },
-  "explorer.messageContains": { "en": "message contains…", "it": "il messaggio contiene…", "sq": "mesazhi përmban…" },
-  "explorer.stack": { "en": "stack", "it": "stack", "sq": "stack" },
-  "explorer.advanced": { "en": "Advanced", "it": "Avanzate", "sq": "Të avancuara" },
-  "explorer.toolbar.title": { "en": "Search and options", "it": "Ricerca e opzioni", "sq": "Kërkimi dhe opsionet" },
-  "explorer.section.expand": { "en": "Expand section", "it": "Espandi sezione", "sq": "Zgjero seksionin" },
-  "explorer.section.collapse": { "en": "Collapse section", "it": "Comprimi sezione", "sq": "Mbyll seksionin" },
-  "explorer.search.tip": { "en": "Apply the message and logger filters", "it": "Applica i filtri messaggio e logger", "sq": "Zbato filtrat e mesazhit dhe loggerit" },
-  "explorer.reset.tip": { "en": "Clear every filter and the time window", "it": "Cancella tutti i filtri e la finestra temporale", "sq": "Pastro të gjithë filtrat dhe intervalin kohor" },
-  "explorer.download.tip": { "en": "Save the filtered rows as CSV, or as a .log file from the menu", "it": "Salva le righe filtrate in CSV, o come file .log dal menu", "sq": "Ruaj rreshtat e filtruar si CSV, ose si skedar .log nga menuja" },
-  "explorer.loggers.tip": { "en": "Show or hide the logger tree", "it": "Mostra o nascondi l'albero dei logger", "sq": "Shfaq ose fshih pemën e loggerëve" },
-  "explorer.addColumns.tip": { "en": "Show extra columns in the grid", "it": "Mostra colonne aggiuntive nella griglia", "sq": "Shfaq kolona shtesë në tabelë" },
-  "explorer.ask.tip": { "en": "Ask a question about these logs in plain language (AI)", "it": "Chiedi in linguaggio naturale su questi log (IA)", "sq": "Pyet në gjuhë të thjeshtë për këta log (AI)" },
-  "explorer.adv.tooltip": { "en": "Advanced message filters: several include and exclude rules, with match case and regular expressions", "it": "Filtri avanzati sul messaggio: più regole di inclusione ed esclusione, con maiuscole/minuscole e espressioni regolari", "sq": "Filtra të avancuar të mesazhit: disa rregulla përfshirjeje dhe përjashtimi, me shkronja të mëdha/të vogla dhe shprehje të rregullta" },
-  "explorer.adv.title": { "en": "Advanced message filters", "it": "Filtri avanzati sul messaggio", "sq": "Filtra të avancuar të mesazhit" },
-  "explorer.adv.hint": { "en": "All include rules must match; an exclude rule hides any row that matches it. The Message box above works as an include rule. Aa matches case, .* reads the text as a regular expression.", "it": "Tutte le regole di inclusione devono corrispondere; una regola di esclusione nasconde ogni riga che corrisponde. La casella Messaggio sopra funziona come regola di inclusione. Aa distingue maiuscole e minuscole, .* legge il testo come espressione regolare.", "sq": "Të gjitha rregullat e përfshirjes duhet të përputhen; një rregull përjashtimi fsheh çdo rresht që përputhet. Kutia e Mesazhit më sipër funksionon si rregull përfshirjeje. Aa përputh shkronjat, .* e lexon tekstin si shprehje të rregullt." },
-  "explorer.adv.empty": { "en": "No advanced rules yet. Add one to narrow the rows further.", "it": "Nessuna regola avanzata. Aggiungine una per restringere ulteriormente le righe.", "sq": "Ende pa rregulla të avancuara. Shto një për ta ngushtuar më tej listën." },
-  "explorer.adv.text": { "en": "text to match…", "it": "testo da cercare…", "sq": "teksti për kërkim…" },
-  "explorer.adv.include": { "en": "Include", "it": "Includi", "sq": "Përfshi" },
-  "explorer.adv.exclude": { "en": "Exclude", "it": "Escludi", "sq": "Përjashto" },
-  "explorer.adv.case": { "en": "Match case", "it": "Distingui maiuscole e minuscole", "sq": "Përputh shkronjat e mëdha/të vogla" },
-  "explorer.adv.regex": { "en": "Regular expression", "it": "Espressione regolare", "sq": "Shprehje e rregullt" },
-  "explorer.adv.remove": { "en": "Remove this rule", "it": "Rimuovi questa regola", "sq": "Hiq këtë rregull" },
-  "explorer.adv.add": { "en": "Add filter", "it": "Aggiungi filtro", "sq": "Shto filtër" },
-  "explorer.adv.clear": { "en": "Clear all", "it": "Cancella tutte", "sq": "Pastro të gjitha" },
-  "explorer.adv.invalidRegex": { "en": "Not a valid regular expression, so this rule is ignored: {0}", "it": "Non è un'espressione regolare valida, quindi questa regola viene ignorata: {0}", "sq": "Nuk është shprehje e rregullt e vlefshme, prandaj ky rregull injorohet: {0}" },
-  "explorer.entries": { "en": "{0} entries — sort or use the column-header filters to refine; click a row for detail", "it": "{0} voci — ordina o usa i filtri nelle intestazioni per affinare; clicca una riga per il dettaglio", "sq": "{0} hyrje — rendit ose përdor filtrat e titujve të kolonave për ta rafinuar; kliko një rresht për detajet" }
+  "explorer.title": {
+    "en": "Explorer",
+    "it": "Esplora",
+    "sq": "Eksploruesi"
+  },
+  "explorer.loadPrompt": {
+    "en": "Load a log folder to search entries.",
+    "it": "Carica una cartella di log per cercare le voci.",
+    "sq": "Ngarko një dosje log-esh për të kërkuar hyrjet."
+  },
+  "explorer.searchMessage": {
+    "en": "search message…",
+    "it": "cerca nel messaggio…",
+    "sq": "kërko në mesazh…"
+  },
+  "explorer.loggerContains": {
+    "en": "logger contains…",
+    "it": "logger contiene…",
+    "sq": "logger përmban…"
+  },
+  "explorer.search": {
+    "en": "Search",
+    "it": "Cerca",
+    "sq": "Kërko"
+  },
+  "explorer.reset": {
+    "en": "Reset",
+    "it": "Reimposta",
+    "sq": "Rivendos"
+  },
+  "explorer.download": {
+    "en": "Download",
+    "it": "Scarica",
+    "sq": "Shkarko"
+  },
+  "explorer.logLines": {
+    "en": "Log lines (.log)",
+    "it": "Righe di log (.log)",
+    "sq": "Rreshtat e log-ut (.log)"
+  },
+  "explorer.hideLoggers": {
+    "en": "Hide loggers",
+    "it": "Nascondi logger",
+    "sq": "Fshih loggers"
+  },
+  "explorer.loggers": {
+    "en": "Loggers",
+    "it": "Logger",
+    "sq": "Loggers"
+  },
+  "explorer.addColumns": {
+    "en": "Add columns…",
+    "it": "Aggiungi colonne…",
+    "sq": "Shto kolona…"
+  },
+  "explorer.filterHint": {
+    "en": "Filter Level / Environment / Time / Message from the column headers",
+    "it": "Filtra per Livello / Ambiente / Ora / Messaggio dalle intestazioni delle colonne",
+    "sq": "Filtro sipas Nivelit / Mjedisit / Kohës / Mesazhit nga titujt e kolonave"
+  },
+  "explorer.colTime": {
+    "en": "Time",
+    "it": "Ora",
+    "sq": "Koha"
+  },
+  "explorer.timeTooltip": {
+    "en": "Filter by time window (or drag on the volume chart)",
+    "it": "Filtra per intervallo di tempo (o trascina sul grafico dei volumi)",
+    "sq": "Filtro sipas intervalit kohor (ose tërhiq mbi grafikun e volumit)"
+  },
+  "explorer.colLevel": {
+    "en": "Level",
+    "it": "Livello",
+    "sq": "Niveli"
+  },
+  "explorer.allLevels": {
+    "en": "All levels",
+    "it": "Tutti i livelli",
+    "sq": "Të gjitha nivelet"
+  },
+  "explorer.colEnvironment": {
+    "en": "Environment",
+    "it": "Ambiente",
+    "sq": "Mjedisi"
+  },
+  "explorer.allEnvironments": {
+    "en": "All environments",
+    "it": "Tutti gli ambienti",
+    "sq": "Të gjitha mjediset"
+  },
+  "explorer.colCompany": {
+    "en": "Company",
+    "it": "Azienda",
+    "sq": "Kompania"
+  },
+  "explorer.allCompanies": {
+    "en": "All companies",
+    "it": "Tutte le aziende",
+    "sq": "Të gjitha kompanitë"
+  },
+  "explorer.colMessage": {
+    "en": "Message",
+    "it": "Messaggio",
+    "sq": "Mesazhi"
+  },
+  "explorer.messageContains": {
+    "en": "message contains…",
+    "it": "il messaggio contiene…",
+    "sq": "mesazhi përmban…"
+  },
+  "explorer.stack": {
+    "en": "stack",
+    "it": "stack",
+    "sq": "stack"
+  },
+  "explorer.entries": {
+    "en": "{0} entries — sort or use the column-header filters to refine; click a row for detail",
+    "it": "{0} voci — ordina o usa i filtri nelle intestazioni per affinare; clicca una riga per il dettaglio",
+    "sq": "{0} hyrje — rendit ose përdor filtrat e titujve të kolonave për ta rafinuar; kliko një rresht për detajet"
+  },
+  "explorer.searchSyntax": {
+    "en": "Plain text searches the message as a phrase. Syntax: AND OR NOT, -term, ( ), \"quoted phrase\", field:value (level, env, company, logger, user, cid, thread, msg, source), /regex/. Example: level:ERROR AND (timeout OR \"connection reset\") -logger:HealthCheck",
+    "it": "Il testo semplice cerca la frase nel messaggio. Sintassi: AND OR NOT, -termine, ( ), \"frase tra virgolette\", campo:valore (level, env, company, logger, user, cid, thread, msg, source), /regex/. Esempio: level:ERROR AND (timeout OR \"connection reset\") -logger:HealthCheck",
+    "sq": "Teksti i thjeshtë kërkon frazën në mesazh. Sintaksa: AND OR NOT, -term, ( ), \"frazë në thonjëza\", fusha:vlera (level, env, company, logger, user, cid, thread, msg, source), /regex/. Shembull: level:ERROR AND (timeout OR \"connection reset\") -logger:HealthCheck"
+  },
+  "explorer.queryError": {
+    "en": "Invalid query at character {1}: {0}",
+    "it": "Query non valida al carattere {1}: {0}",
+    "sq": "Kërkesë e pavlefshme te karakteri {1}: {0}"
+  },
+  "explorer.queryTooSlow": {
+    "en": "The search pattern timed out {0} times, so the results cannot be trusted. Simplify the regex.",
+    "it": "Il pattern di ricerca è andato in timeout {0} volte: i risultati non sono affidabili. Semplifica la regex.",
+    "sq": "Modeli i kërkimit skadoi {0} herë, prandaj rezultatet nuk janë të besueshme. Thjeshto regex-in."
+  },
+  "explorer.regexTimeouts": {
+    "en": "The regex timed out on {0} entries, counted as non-matches.",
+    "it": "La regex è andata in timeout su {0} righe, contate come non corrispondenti.",
+    "sq": "Regex-i skadoi në {0} rreshta, të numëruar si jo-përputhës."
+  },
+  "explorer.partialResults": {
+    "en": "Partial dataset: the load is still running or was cancelled, so more lines may exist.",
+    "it": "Dataset parziale: il caricamento è ancora in corso o è stato annullato, possono esistere altre righe.",
+    "sq": "Dataset i pjesshëm: ngarkimi është ende në vazhdim ose u anulua, mund të ketë rreshta të tjerë."
+  },
+  "explorer.advanced": {
+    "en": "Advanced",
+    "it": "Avanzate",
+    "sq": "Të avancuara"
+  },
+  "explorer.toolbar.title": {
+    "en": "Search and options",
+    "it": "Ricerca e opzioni",
+    "sq": "Kërkimi dhe opsionet"
+  },
+  "explorer.section.expand": {
+    "en": "Expand section",
+    "it": "Espandi sezione",
+    "sq": "Zgjero seksionin"
+  },
+  "explorer.section.collapse": {
+    "en": "Collapse section",
+    "it": "Comprimi sezione",
+    "sq": "Mbyll seksionin"
+  },
+  "explorer.search.tip": {
+    "en": "Apply the message and logger filters",
+    "it": "Applica i filtri messaggio e logger",
+    "sq": "Zbato filtrat e mesazhit dhe loggerit"
+  },
+  "explorer.reset.tip": {
+    "en": "Clear every filter and the time window",
+    "it": "Cancella tutti i filtri e la finestra temporale",
+    "sq": "Pastro të gjithë filtrat dhe intervalin kohor"
+  },
+  "explorer.download.tip": {
+    "en": "Save the filtered rows as CSV, or as a .log file from the menu",
+    "it": "Salva le righe filtrate in CSV, o come file .log dal menu",
+    "sq": "Ruaj rreshtat e filtruar si CSV, ose si skedar .log nga menuja"
+  },
+  "explorer.loggers.tip": {
+    "en": "Show or hide the logger tree",
+    "it": "Mostra o nascondi l'albero dei logger",
+    "sq": "Shfaq ose fshih pemën e loggerëve"
+  },
+  "explorer.addColumns.tip": {
+    "en": "Show extra columns in the grid",
+    "it": "Mostra colonne aggiuntive nella griglia",
+    "sq": "Shfaq kolona shtesë në tabelë"
+  },
+  "explorer.ask.tip": {
+    "en": "Ask a question about these logs in plain language (AI)",
+    "it": "Chiedi in linguaggio naturale su questi log (IA)",
+    "sq": "Pyet në gjuhë të thjeshtë për këta log (AI)"
+  },
+  "explorer.adv.tooltip": {
+    "en": "Advanced message filters: several include and exclude rules, with match case and regular expressions",
+    "it": "Filtri avanzati sul messaggio: più regole di inclusione ed esclusione, con maiuscole/minuscole e espressioni regolari",
+    "sq": "Filtra të avancuar të mesazhit: disa rregulla përfshirjeje dhe përjashtimi, me shkronja të mëdha/të vogla dhe shprehje të rregullta"
+  },
+  "explorer.adv.title": {
+    "en": "Advanced message filters",
+    "it": "Filtri avanzati sul messaggio",
+    "sq": "Filtra të avancuar të mesazhit"
+  },
+  "explorer.adv.hint": {
+    "en": "All include rules must match; an exclude rule hides any row that matches it. The Message box above works as an include rule. Aa matches case, .* reads the text as a regular expression.",
+    "it": "Tutte le regole di inclusione devono corrispondere; una regola di esclusione nasconde ogni riga che corrisponde. La casella Messaggio sopra funziona come regola di inclusione. Aa distingue maiuscole e minuscole, .* legge il testo come espressione regolare.",
+    "sq": "Të gjitha rregullat e përfshirjes duhet të përputhen; një rregull përjashtimi fsheh çdo rresht që përputhet. Kutia e Mesazhit më sipër funksionon si rregull përfshirjeje. Aa përputh shkronjat, .* e lexon tekstin si shprehje të rregullt."
+  },
+  "explorer.adv.empty": {
+    "en": "No advanced rules yet. Add one to narrow the rows further.",
+    "it": "Nessuna regola avanzata. Aggiungine una per restringere ulteriormente le righe.",
+    "sq": "Ende pa rregulla të avancuara. Shto një për ta ngushtuar më tej listën."
+  },
+  "explorer.adv.text": {
+    "en": "text to match…",
+    "it": "testo da cercare…",
+    "sq": "teksti për kërkim…"
+  },
+  "explorer.adv.include": {
+    "en": "Include",
+    "it": "Includi",
+    "sq": "Përfshi"
+  },
+  "explorer.adv.exclude": {
+    "en": "Exclude",
+    "it": "Escludi",
+    "sq": "Përjashto"
+  },
+  "explorer.adv.case": {
+    "en": "Match case",
+    "it": "Distingui maiuscole e minuscole",
+    "sq": "Përputh shkronjat e mëdha/të vogla"
+  },
+  "explorer.adv.regex": {
+    "en": "Regular expression",
+    "it": "Espressione regolare",
+    "sq": "Shprehje e rregullt"
+  },
+  "explorer.adv.remove": {
+    "en": "Remove this rule",
+    "it": "Rimuovi questa regola",
+    "sq": "Hiq këtë rregull"
+  },
+  "explorer.adv.add": {
+    "en": "Add filter",
+    "it": "Aggiungi filtro",
+    "sq": "Shto filtër"
+  },
+  "explorer.adv.clear": {
+    "en": "Clear all",
+    "it": "Cancella tutte",
+    "sq": "Pastro të gjitha"
+  },
+  "explorer.adv.invalidRegex": {
+    "en": "Not a valid regular expression, so this rule is ignored: {0}",
+    "it": "Non è un'espressione regolare valida, quindi questa regola viene ignorata: {0}",
+    "sq": "Nuk është shprehje e rregullt e vlefshme, prandaj ky rregull injorohet: {0}"
+  }
 }

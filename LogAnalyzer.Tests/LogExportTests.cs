@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using LogAnalyzer.Models;
+using LogAnalyzer.Models.Query;
 using LogAnalyzer.Services;
 using Xunit;
 
@@ -250,5 +251,97 @@ public class LogLevelsTests
         Assert.Equal(ChartColors.Level("ERROR"), ChartColors.Level("FATAL"));
         Assert.Equal(ChartColors.Level("WARN"), ChartColors.Level("warning"));
         Assert.NotEqual(ChartColors.Level("ERROR"), ChartColors.Level("WARN"));
+    }
+
+    private static LogEntry QueryEntry(
+        string message = "disk full", string level = "ERROR",
+        string? env = "PROD", string? company = "ACME", string logger = "App.Payments") => new()
+        {
+            Time = new DateTime(2026, 7, 8, 10, 0, 0),
+            Level = level,
+            Environment = env,
+            Company = company,
+            Logger = logger,
+            Message = message,
+        };
+
+    [Fact]
+    public void Query_composes_in_and_with_checkbox_facets()
+    {
+        var filter = new LogFilter { Query = LogQueryParser.Parse("level:ERROR AND disk").Root };
+        filter.Levels.Add("INFO");
+        Assert.False(filter.Matches(QueryEntry()));          // checkbox says INFO only
+
+        filter.Levels.Clear();
+        filter.Levels.Add("ERROR");
+        Assert.True(filter.Matches(QueryEntry()));
+    }
+
+    [Fact]
+    public void Text_and_query_both_apply()
+    {
+        var filter = new LogFilter
+        {
+            Text = "volume",
+            Query = LogQueryParser.Parse("level:ERROR").Root,
+        };
+        Assert.False(filter.Matches(QueryEntry(message: "disk full")));
+        Assert.True(filter.Matches(QueryEntry(message: "volume C full")));
+    }
+
+    [Fact]
+    public void Indexed_path_agrees_with_scanning_path_for_queries()
+    {
+        // Above MinEntriesForIndex so the facet indexes exist.
+        var entries = new List<LogEntry>(60_000);
+        var levels = new[] { "INFO", "WARN", "ERROR", "DEBUG" };
+        var envs = new[] { "PROD", "TEST", "DEV" };
+        var companies = new[] { "ACME", "GLOBEX", "INITECH" };
+        for (var i = 0; i < 60_000; i++)
+        {
+            entries.Add(QueryEntry(
+                message: i % 7 == 0 ? "disk full on volume" : $"routine line {i}",
+                level: levels[i % levels.Length],
+                env: envs[i % envs.Length],
+                company: companies[i % companies.Length],
+                logger: i % 5 == 0 ? "App.HealthCheck" : "App.Payments"));
+        }
+
+        var dataset = new LogDataset(entries, null, "synthetic");
+
+        string[] queries =
+        [
+            "level:ERROR AND disk",
+            "level:ERROR OR disk",
+            "env:PROD AND company:ACME AND NOT logger:HealthCheck",
+            "level:ERROR AND level:WARN",               // impossible, but must not under-report
+            "company:GLOBEX /routine line \\d+/",
+            "-level:DEBUG AND \"disk full\"",
+            "disk",                                     // no facet: full scan both ways
+        ];
+
+        foreach (var text in queries)
+        {
+            var parsed = LogQueryParser.Parse(text);
+            Assert.True(parsed.IsValid, parsed.Error);
+            var filter = new LogFilter { Query = parsed.Root };
+
+            var viaIndex = dataset.Candidates(filter).Where(filter.Matches).ToList();
+            var viaScan = entries.Where(filter.Matches).ToList();
+            Assert.Equal(viaScan, viaIndex);
+        }
+    }
+
+    [Fact]
+    public void Query_facet_actually_narrows_the_candidates()
+    {
+        var entries = new List<LogEntry>(60_000);
+        for (var i = 0; i < 60_000; i++)
+            entries.Add(QueryEntry(level: i % 100 == 0 ? "ERROR" : "INFO"));
+
+        var dataset = new LogDataset(entries, null, "synthetic");
+        var filter = new LogFilter { Query = LogQueryParser.Parse("level:ERROR AND disk").Root };
+
+        Assert.Equal(600, dataset.Candidates(filter).Count());
     }
 }

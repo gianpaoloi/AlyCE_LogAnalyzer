@@ -9,7 +9,50 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ## [Unreleased]
 
+### Changed
+
+- **include DEBUG is now ticked by default**, so a first load shows everything. Untick it to skip DEBUG lines and save memory; the large-load dialog also offers "Skip DEBUG lines" when a load is too big.
+
 ### Added
+
+- **Load less** in the large-load dialog: when a load is too big (or blocked), choose only the last hour/6 h/24 h/3/7/14/30 days (counted back from the newest entry in the files) and optionally skip DEBUG lines. The estimate is re-checked for what is left, and the load panel states which part was loaded.
+
+- **"i" button explains the search syntax.** It sits beside every box that understands the query language — the
+  Explorer search box, Live Watch and Network Watch — and next to each Advanced message filter row, where the popup
+  also says that a filter row is a literal or regular expression rather than an AND/OR query. Beside the search
+  boxes the popup also has **Ask AI to write the query**: describe what you want in plain words and, after the
+  usual review of what is sent, it proposes a query that is checked before you can use it.
+
+- **Large loads ask first, with numbers.** Before parsing, the app estimates the entry count and the RAM a
+  load will need (peak included) from the source sizes — ZIP entries by their decompressed length, appends
+  counting what is already loaded. Past a quarter of the available RAM it warns; past 40% it asks for
+  confirmation with the concrete figures; past 80% it refuses, because an out-of-memory crash would lose the
+  dataset already on screen too. The thresholds are configurable in `appsettings.json` under
+  `LogAnalyzer:Load` (`WarnFraction`, `ConfirmFraction`, `BlockFraction`, `AllowOverrideBlock`), and
+  "don't ask again this session" is offered in the dialog. A Grafana download, whose size is not known up
+  front, is checked while it streams: refusing stops the download and keeps what arrived.
+- **The Explorer search box understands a query language.** Plain text still searches the message as one
+  phrase, exactly as before. Adding syntax opts into operators: `AND`, `OR`, `NOT` (uppercase; lowercase
+  stays ordinary words), `-term`, parentheses, `"quoted phrases"`, `field:value` (`level`, `env`, `company`,
+  `logger`, `user`, `cid`, `thread`, `msg`, `source`; the first three match exactly, a trailing `*` makes
+  them a prefix) and `/regex/` with optional flags. Example:
+  `level:ERROR AND (timeout OR "connection reset") -logger:HealthCheck`. An invalid query keeps the previous
+  results and says which character is wrong instead of silently searching for something else. Regexes run on
+  the non-backtracking engine where possible, so a pathological pattern cannot hang the search; patterns
+  that need the classic engine (lookarounds, backreferences) get a 100 ms per-match timeout, timeouts are
+  counted and reported, and a pattern that times out too often is refused with an explanation rather than
+  under-reporting in silence. `level:`/`env:`/`company:` terms use the facet indexes, so they narrow the
+  scan the same way the checkboxes do.
+- **Long loads publish progressively.** While a multi-file load parses, the finished files are merged and
+  shown as a partial dataset (marked as such, with the estimated total), so the Explorer, Overview and
+  Triage are usable before the last file lands. Progress is now measured in bytes read against total source
+  bytes instead of files processed, which no longer lies when file sizes differ wildly.
+- **Search runs in parallel, off the UI thread, and typing debounces.** The Explorer scan is split across
+  cores and cancellable; editing the search boxes waits 300 ms and a newer query always wins over a slower
+  older one, so results never arrive out of order. Results read from a partial dataset say so.
+- **Live and Network search boxes speak the same query language** as the Explorer — operators, fields and
+  regex included — applied both to the incoming tail and to what is already buffered. An invalid query
+  keeps the previous filter in force and shows why it did not parse.
 
 - **Explorer logger tree selects several loggers.** Every node has a checkbox, and a checked node covers the loggers
   under it. Rows are kept when their logger falls under any checked node. Live Watch and Network Watch keep the
@@ -64,6 +107,11 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 - **The app opens maximized** (desktop app).
 
 ### Changed
+
+- **Cancelling a load keeps the partial result.** Once a progressive publish has put lines on screen,
+  cancelling leaves them there, marked partial, instead of discarding everything back to the previous
+  dataset. Cancelling before anything was published still leaves the previous dataset untouched. The same
+  applies to a cancelled Grafana download, which now also publishes as partial.
 
 - **Top bar regrouped.** Feedback and GitHub are one menu with icons, in the place the GitHub icon had. Quick Info, Changelog,
   Resources and AI stay single buttons, now in the same bordered style as the menus, with the current page highlighted in

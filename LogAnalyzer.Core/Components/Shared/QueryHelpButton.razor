@@ -1,0 +1,29 @@
+@* The "i" button that explains the search query language. Put it beside any box that parses it. *@
+@inject Localizer L
+@inject DialogService DialogService
+
+<RadzenButton Icon="info" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
+              title="@(L["qs.tooltip"])" Click="ShowAsync" />
+
+@code {
+    /// <summary>True beside an Advanced message rule: the popup then says how a rule differs from the search box.</summary>
+    [Parameter] public bool ForRules { get; set; }
+
+    /// <summary>Raised with the query the AI wrote when the user chooses to use it. Not raised beside a rule.</summary>
+    [Parameter] public EventCallback<string> OnUse { get; set; }
+
+    /// <summary>Raised with the rule text the AI wrote. Only beside a rule.</summary>
+    [Parameter] public EventCallback<AiRuleSuggestion> OnUseRule { get; set; }
+
+    private async Task ShowAsync()
+    {
+        var result = await DialogService.OpenAsync<QuerySyntaxHelp>(
+            L["qs.title"],
+            new Dictionary<string, object?> { ["ForRules"] = ForRules },
+            new DialogOptions { Width = "640px", Resizable = true, Draggable = true });
+
+        // The help popup holds the AI box too, and closes with the query when the user uses it.
+        if (result is string query && !string.IsNullOrWhiteSpace(query)) await OnUse.InvokeAsync(query);
+        else if (result is AiRuleSuggestion rule) await OnUseRule.InvokeAsync(rule);
+    }
+}

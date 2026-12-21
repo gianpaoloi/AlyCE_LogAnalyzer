@@ -1,0 +1,105 @@
+@* Confirmation shown by the size guardrail before a load that could exhaust RAM.
+   Closes with a LoadChoice: load everything, cancel, or load less (a time span, no DEBUG lines).
+   The "don't ask again" choice is reported through SessionState so it survives navigating between pages. *@
+@inject DialogService DialogService
+@inject SessionState State
+@inject Localizer L
+
+<RadzenStack Gap="0.8rem">
+    <RadzenText TextStyle="TextStyle.Body1" class="rz-m-0">
+        @L["load.guardrailBody",
+            LoadEstimate.FormatBytes(Estimate.SourceBytes),
+            Estimate.EstimatedEntries.ToString("N0"),
+            LoadEstimate.FormatBytes(Estimate.EstimatedRamBytes),
+            LoadEstimate.FormatBytes(Estimate.PeakRamBytes),
+            LoadEstimate.FormatBytes(Estimate.AvailableRamBytes)]
+    </RadzenText>
+    @if (Estimate.AlreadyLoadedEntries > 0)
+    {
+        <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0 rz-color-muted">
+            @L["load.guardrailAppend", Estimate.AlreadyLoadedEntries.ToString("N0")]
+        </RadzenText>
+    }
+    @if (!Context.CanLoadAnyway)
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false">
+            @L["load.guardrailBlocked"]
+        </RadzenAlert>
+    }
+    @if (Context.CanRestrict)
+    {
+        <RadzenStack Gap="0.4rem" class="rz-p-2" Style="border:1px solid var(--rz-base-600); border-radius:6px">
+            <RadzenText TextStyle="TextStyle.Subtitle2" class="rz-m-0">@L["load.guardrailLess"]</RadzenText>
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0 rz-color-muted">@L["load.guardrailLessHelp"]</RadzenText>
+            <RadzenDropDown TValue="int" Data="@_windows" TextProperty="Text" ValueProperty="Hours"
+                            @bind-Value="_windowHours" Name="guardrail-window" style="width:100%"
+                            aria-label="@(L["load.guardrailWindow"])" />
+            @if (Context.DebugIncluded)
+            {
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+                    <RadzenCheckBox @bind-Value="_skipDebug" Name="guardrail-skip-debug" />
+                    <RadzenLabel Text="@(L["load.guardrailSkipDebug"])" Component="guardrail-skip-debug" />
+                </RadzenStack>
+            }
+            <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End">
+                <RadzenButton Text="@(L["load.guardrailLoadLess"])" Icon="filter_alt" ButtonStyle="ButtonStyle.Primary"
+                              Disabled="@(_windowHours == 0 && !_skipDebug)" Click="LoadLess" />
+            </RadzenStack>
+        </RadzenStack>
+    }
+    @if (Context.CanLoadAnyway)
+    {
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenCheckBox @bind-Value="_dontAskAgain" Name="guardrail-dismiss" />
+            <RadzenLabel Text="@(L["load.guardrailDontAsk"])" Component="guardrail-dismiss" />
+        </RadzenStack>
+    }
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.6rem">
+        <RadzenButton Text="@(L["load.cancel"])" ButtonStyle="ButtonStyle.Light" Click="Cancel" />
+        @if (Context.CanLoadAnyway)
+        {
+            <RadzenButton Text="@(L["load.guardrailLoadAnyway"])" Icon="warning"
+                          ButtonStyle="ButtonStyle.Warning" Click="Confirm" />
+        }
+    </RadzenStack>
+</RadzenStack>
+
+@code {
+    [Parameter, EditorRequired] public LoadEstimate Estimate { get; set; } = default!;
+
+    /// <summary>What may be offered; defaults to the plain yes/no of an unrestricted, overridable load.</summary>
+    [Parameter] public LoadChoiceContext Context { get; set; } = new(CanRestrict: false, CanLoadAnyway: true, DebugIncluded: false);
+
+    private sealed record WindowOption(string Text, int Hours);
+
+    private bool _dontAskAgain;
+    private bool _skipDebug;
+    private int _windowHours;
+    private readonly List<WindowOption> _windows = new();
+
+    protected override void OnInitialized()
+    {
+        _windows.AddRange(new[]
+        {
+            new WindowOption(L["load.guardrailWindowAll"], 0),
+            new WindowOption(L["load.guardrailWin1h"], 1),
+            new WindowOption(L["load.guardrailWin6h"], 6),
+            new WindowOption(L["load.guardrailWin24h"], 24),
+            new WindowOption(L["load.guardrailWin3d"], 72),
+            new WindowOption(L["load.guardrailWin7d"], 168),
+            new WindowOption(L["load.guardrailWin14d"], 336),
+            new WindowOption(L["load.guardrailWin30d"], 720),
+        });
+    }
+
+    private void Confirm()
+    {
+        if (_dontAskAgain) State.LoadGuardrailDismissed = true;
+        DialogService.Close(LoadChoice.Proceed);
+    }
+
+    private void LoadLess() => DialogService.Close(LoadChoice.Restrict(new LoadRestriction(
+        _windowHours > 0 ? TimeSpan.FromHours(_windowHours) : null, _skipDebug)));
+
+    private void Cancel() => DialogService.Close(LoadChoice.Cancel);
+}

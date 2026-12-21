@@ -132,7 +132,7 @@ Nëse nuk shfaqet asgjë, kontrollo që porta të përputhet, që aplikacioni t�
 ### Ngarkimi
 
 - Shkruaj një shteg dosjeje dhe shtyp **Ngarko**, ose kliko kutinë bosh të shtegut për të zgjedhur një dosje të përdorur më parë. 12 shtegjet e fundit kujtohen mes sesioneve.
-- Zgjidh **include DEBUG** për të ngarkuar edhe rreshtat e debug-ut. Përdor shumë më tepër memorie.
+- **include DEBUG** është i zgjedhur si parazgjedhje, ndaj ngarkohen edhe rreshtat e debug-ut. Hiqe zgjedhjen për t'i kapërcyer dhe për të përdorur shumë më pak memorie.
 - Progresi tregon fazën aktuale, për shembull *parsing 7 / 31 files*, pastaj *sorting and computing statistics*.
 - Kliko titullin **Ngarko skedarë** për ta mbyllur panelin kur të kesh mbaruar.
 
@@ -152,6 +152,38 @@ Nëse nuk shfaqet asgjë, kontrollo që porta të përputhet, që aplikacioni t�
 ### Eksportimi
 
 Përdor **Shkarko** për të eksportuar rezultatet e filtruara si CSV ose si rreshta origjinalë `.log`.
+
+## Skedarë të mëdhenj dhe kërkimi
+
+### Mbrojtja për skedarë të mëdhenj (guardrails)
+
+- Para ngarkimit, aplikacioni vlerëson numrin e hyrjeve dhe memorien që do të nevojitet, dhe e krahason me memorien e disponueshme për aplikacionin.
+- Nëse ngarkimi duket shumë i madh, një dritare **Ky ngarkim është shumë i madh** tregon vlerësimin (hyrje, RAM, kulmi, RAM e disponueshme). Zgjidh **Anulo**, **Ngarko gjithsesi** ose **Ngarko më pak**. Shëno **Mos pyet më gjatë këtij seanci** për ta kapërcyer dritaren.
+- **Ngarko më pak** ngarkon vetëm orën e fundit, 6 orët, 24 orët, 3, 7, 14 ose 30 ditët e fundit, të numëruara prapa nga hyrja më e fundit e skedarëve (jo nga sot), dhe opsionalisht kalon rreshtat DEBUG. Vlerësimi kontrollohet përsëri për atë që mbetet. Kur një ngarkim është shumë i madh për t'u ngarkuar i plotë, kjo është rruga përpara. Paneli tregon pastaj cilën pjesë u ngarkua.
+- Ngarkimet e mëdha janë progresive: hyrjet e lexuara deri tani janë tashmë të kërkueshme ndërsa pjesa tjetër po përpunohet, dhe paneli tregon *N hyrje të ngarkuara deri tani*.
+- Nëse anulon një ngarkim, ruan atë që u lexua, e shënuar si **rezultat i pjesshëm**. Kliko **Ringarko** për të lexuar të njëjtët skedarë ose dosje përsëri.
+- **Burimet → Ky aplikacion → I vlerësuar** tregon, për ngarkimin e fundit, rreshtat dhe memorien e vlerësuar pranë atyre reale. I njëjti rresht shfaqet nën përmbledhjen *U ngarkuan…* në panelin e ngarkimit.
+
+### Gjuha e kërkimit (query)
+
+Shkruaj në kutinë e kërkimit të Eksploruesit (edhe në File dhe Network Live Watch):
+
+- Fjalët e thjeshta formojnë një frazë: `connection timeout`. Kombino me `AND`, `OR`, `NOT` (shkronja të mëdha), grupo me kllapa dhe mohoje me `-term`.
+- Kërko në një fushë me `fusha:vlera`. `level`, `env` dhe `company` përputhen saktësisht (shto `*` për parashtesë, p.sh. `level:ERR*`). `logger`, `user`, `cid`, `thread`, `source`, `file` dhe `msg` përputhen si nënvarg.
+- Shprehjet e rregullta shkruhen mes vijash të pjerrëta, me flamuj opsionalë `i m s x`: `msg:/timeout after \d+ ms/i`.
+- Shembull: `level:ERROR AND (logger:Db OR logger:Jobs) NOT "cache miss"`.
+- Kërkimi mbi të dhëna shumë të mëdha llogaritet në prapaskenë, mund të ndërpritet kur shkruan diçka tjetër (nisja bëhet pas një pauze të shkurtër) dhe nuk e bllokon faqen. Gabimet e sintaksës shfaqen pranë kutisë.
+- Një kërkim i pavlefshëm raportohet në vend që të mos shfaqë asgjë në heshtje.
+
+### Rregulla të avancuara (tekst ose regex)
+
+- Çdo rresht rregulli kërkon tekst fjalë për fjalë, ose një shprehje të rregullt kur **Regex** është i shënuar. Rreshtat e rregullave nuk përdorin gjuhën e kërkimit.
+- Një regex që zgjat shumë ndalohet pas 250 ms.
+
+### Ndihmë dhe AI për kërkimet
+
+- Kliko butonin **i** pranë një kutie kërkimi ose rregulli për të parë sintaksën me shembuj.
+- Kliko butonin e kuq me shkëndijë, ose **Kërkoji AI të shkruajë kërkimin** në dritaren e ndihmës, për të përshkruar me fjalë atë që dëshiron. AI propozon një kërkim (ose rregull); kontrollo dhe kliko **Përdor**. Propozimet e pavlefshme refuzohen. Kërkesa shfaqet më parë si pamje paraprake dhe anonimizohet si çdo thirrje tjetër AI.
 
 ## Importi nga Grafana Cloud
 

@@ -1,0 +1,57 @@
+@* Popup from the "i" button beside every search box that understands the query language. *@
+@inject Localizer L
+@inject DialogService DialogService
+
+<RadzenStack Gap="0.8rem">
+    @if (ForRules)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0">@((MarkupString)L["qs.rulesNote"])</RadzenText>
+    }
+
+    <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0">@((MarkupString)L["qs.intro"])</RadzenText>
+
+    <RadzenText TextStyle="TextStyle.Subtitle2" class="rz-m-0"><b>@L["qs.operatorsTitle"]</b></RadzenText>
+    <ul class="rz-m-0" style="padding-left:1.3rem">
+        <li>@((MarkupString)L["qs.and"])</li>
+        <li>@((MarkupString)L["qs.or"])</li>
+        <li>@((MarkupString)L["qs.not"])</li>
+        <li>@((MarkupString)L["qs.parens"])</li>
+        <li>@((MarkupString)L["qs.phrase"])</li>
+    </ul>
+
+    <RadzenText TextStyle="TextStyle.Subtitle2" class="rz-m-0"><b>@L["qs.fieldsTitle"]</b></RadzenText>
+    <ul class="rz-m-0" style="padding-left:1.3rem">
+        <li>@((MarkupString)L["qs.facets"])</li>
+        <li>@((MarkupString)L["qs.textFields"])</li>
+        <li>@((MarkupString)L["qs.msg"])</li>
+    </ul>
+
+    <RadzenText TextStyle="TextStyle.Subtitle2" class="rz-m-0"><b>@L["qs.regexTitle"]</b></RadzenText>
+    <ul class="rz-m-0" style="padding-left:1.3rem">
+        <li>@((MarkupString)L["qs.regex"])</li>
+        <li>@((MarkupString)L["qs.regexSafety"])</li>
+    </ul>
+
+    <RadzenText TextStyle="TextStyle.Subtitle2" class="rz-m-0"><b>@L["qs.examplesTitle"]</b></RadzenText>
+    <ul class="rz-m-0" style="padding-left:1.3rem">
+        <li><code>disk full</code> — @L["qs.ex1"]</li>
+        <li><code>timeout AND retry</code> — @L["qs.ex2"]</li>
+        <li><code>level:ERROR AND (timeout OR "connection reset") -logger:HealthCheck</code></li>
+        <li><code>company:ACME /ERR-\d{4}/</code></li>
+        <li><code>msg:/^Job executed/ AND ExecuteInternal</code></li>
+    </ul>
+
+    <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0 rz-color-muted">@((MarkupString)L["qs.notes"])</RadzenText>
+
+    <hr style="width:100%; opacity:.3" />
+    <QueryAiAssist ForRules="ForRules" />
+
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End">
+        <RadzenButton Text="@(L["signin.close"])" ButtonStyle="ButtonStyle.Primary" Click="() => DialogService.Close()" />
+    </RadzenStack>
+</RadzenStack>
+
+@code {
+    /// <summary>True when opened from an Advanced message rule, whose text is a literal or a regex rather than a query.</summary>
+    [Parameter] public bool ForRules { get; set; }
+}

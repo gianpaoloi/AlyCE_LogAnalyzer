@@ -13,3 +13,6 @@
 release-notes.md
 .claude/settings.local.json
 .example
+
+# Generated large log for manual load tests
+Example-Logs/large/

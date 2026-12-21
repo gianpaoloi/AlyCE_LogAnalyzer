@@ -46,6 +46,7 @@ builder.Services.AddRadzenComponents();
 //
 // NOTE: this host has no authentication, and both the file browser and the watcher will read any
 // path the machine can reach. Startup below rejects non-loopback binds.
+builder.Services.AddSingleton(LoadGuardrailOptions.FromConfiguration(builder.Configuration));
 builder.Services.AddScoped<LogStore>();
 builder.Services.AddScoped<LogWatcher>();
 // Receives NLogViewer events over UDP. Scoped for the same reason as the watcher — but note that

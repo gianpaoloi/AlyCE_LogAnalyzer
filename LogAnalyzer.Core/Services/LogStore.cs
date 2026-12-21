@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Text;
 using LogAnalyzer.Models;
+using LogAnalyzer.Models.Query;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -9,7 +10,9 @@ namespace LogAnalyzer.Services;
 
 /// <summary>
 /// In-memory store of parsed log entries. Holds one <see cref="LogDataset"/> at a time and
-/// replaces it wholesale when a load finishes, so queries never see half-loaded data.
+/// replaces it wholesale — at the end of a load, and progressively while a long one runs, each
+/// partial snapshot marked <see cref="LogDataset.IsPartial"/> — so a query always reads one
+/// consistent snapshot, never a list being mutated under it.
 /// <para>
 /// Registered per user session in the web host and as a singleton in the desktop app — see the
 /// service registrations for why.
@@ -18,15 +21,17 @@ namespace LogAnalyzer.Services;
 public sealed class LogStore
 {
     private readonly ILogger<LogStore> _log;
-
-    /// <summary>Writes to the app log through the standard logging pipeline. Null in tests, where nothing is written.</summary>
-    public LogStore(ILogger<LogStore>? logger = null) => _log = logger ?? NullLogger<LogStore>.Instance;
+    private readonly LoadGuardrailOptions _guardrail;
 
     /// <summary>
-    /// Rough bytes per log line, measured on the sample corpus. Used only to pre-size the entry
-    /// lists: the old fixed <c>capacity: 1_000_000</c> allocated an 8 MB array to hold 600 lines.
+    /// Writes to the app log through the standard logging pipeline. Null in tests, where nothing
+    /// is written. <paramref name="guardrail"/> defaults to the built-in thresholds.
     /// </summary>
-    private const int EstimatedBytesPerEntry = 250;
+    public LogStore(ILogger<LogStore>? logger = null, LoadGuardrailOptions? guardrail = null)
+    {
+        _log = logger ?? NullLogger<LogStore>.Instance;
+        _guardrail = guardrail ?? new LoadGuardrailOptions();
+    }
 
     private const int MaxEstimatedCapacity = 4_000_000;
 
@@ -49,22 +54,87 @@ public sealed class LogStore
     private int _filesProcessed;
     private volatile int _filesTotal;
     private long _entriesParsed;
+    private long _bytesRead;
+    private long _bytesTotal;   // via Volatile helpers, like _bytesRead
+    private long _datasetVersion;
+
+    /// <summary>
+    /// Floor between progressive publishes of a local load. Each publish merges the finished
+    /// sources and rebuilds stats and facet indexes, so publishing per file on a folder of
+    /// small files would cost more than the parse. Internal and settable so tests can observe
+    /// intermediate publishes without waiting out the real interval.
+    /// </summary>
+    internal TimeSpan PartialPublishInterval { get; set; } = TimeSpan.FromMilliseconds(StreamPublishIntervalMs);
 
     public IReadOnlyList<LogEntry> Entries => _data.Entries;
     public LogStats? Stats => _data.Stats;
     public string? LoadedPath => _data.LoadedPath;
     public bool IsLoaded => _data.Stats is not null;
-    public bool IncludeDebug { get; set; }
+    /// <summary>
+    /// Whether DEBUG lines are loaded. On by default so a first load shows everything; the size
+    /// guardrail offers "skip DEBUG" when that turns out to be too much.
+    /// </summary>
+    public bool IncludeDebug { get; set; } = true;
 
     // ---- progress state, observed by the UI while a load runs ----
     public bool IsLoading => Volatile.Read(ref _loading) == 1;
     public int FilesProcessed => Volatile.Read(ref _filesProcessed);
     public int FilesTotal => _filesTotal;
     public long EntriesParsed => Interlocked.Read(ref _entriesParsed);
+
+    /// <summary>Source bytes consumed by the running (or last) load, for byte-based progress.</summary>
+    public long BytesRead => Interlocked.Read(ref _bytesRead);
+
+    /// <summary>Total source bytes of the running (or last) load; 0 when unknown (Grafana).</summary>
+    public long BytesTotal => Volatile.Read(ref _bytesTotal);
+
+    /// <summary>Version of the currently published snapshot; grows with every publish.</summary>
+    public long DatasetVersion => _data.Version;
+
+    /// <summary>True when the published snapshot is a partial load (still running, or cancelled).</summary>
+    public bool IsPartial => _data.IsPartial;
+
     public string? LoadError { get; private set; }
 
     /// <summary>The most recent load, successful or not. Null until one has run.</summary>
     public LoadMetrics? LastLoad { get; private set; }
+
+    /// <summary>
+    /// The size estimate computed before the most recent load started. Null until one has run.
+    /// Kept after the load so the UI can show what was expected next to what arrived, and so
+    /// every real load is a free calibration point for <see cref="LoadEstimator.RamBytesPerEntry"/>.
+    /// </summary>
+    public LoadEstimate? LastLoadEstimate { get; private set; }
+
+    /// <summary>
+    /// Set when the most recent load was large enough to warn about but not to ask about
+    /// (<see cref="LoadRisk.Warn"/>). Null otherwise.
+    /// </summary>
+    public string? LoadWarning { get; private set; }
+
+    /// <summary>
+    /// Asked before a load whose estimate reaches <see cref="LoadRisk.Confirm"/> (or
+    /// <see cref="LoadRisk.Block"/> when the options allow overriding it). Return false to
+    /// refuse the load; the dataset already in place is left untouched. The host injects this
+    /// because only the UI can ask — <see cref="LogStore"/> owns <em>when</em> to ask, which
+    /// keeps every entry point (folder, drop, ZIP, upload, paste, Grafana) behind the same
+    /// guardrail. When null, Confirm loads proceed and Block loads are refused.
+    /// </summary>
+    public Func<LoadEstimate, Task<bool>>? ConfirmLargeLoad { get; set; }
+
+    /// <summary>
+    /// Richer form of <see cref="ConfirmLargeLoad"/>, and preferred over it when set: besides yes/no
+    /// the user can pick a smaller part to load (only the last N days, no DEBUG lines). This is also
+    /// the only way out of a load the guardrail blocks outright, which a plain yes/no can only refuse.
+    /// </summary>
+    public Func<LoadEstimate, LoadChoiceContext, Task<LoadChoice>>? ChooseLargeLoad { get; set; }
+
+    /// <summary>
+    /// What the user cut away when the guardrail was answered with a smaller part, e.g.
+    /// "last 7 days" — shown next to the result so a partial window is never mistaken for the whole input.
+    /// Null when everything was loaded.
+    /// </summary>
+    public string? LoadRestrictionNote { get; private set; }
 
     /// <summary>The most recent Grafana download, while it runs and after it ends. Null until one has run.</summary>
     public GrafanaDownloadMetrics? Grafana { get; private set; }
@@ -96,7 +166,11 @@ public sealed class LogStore
         ProgressChanged?.Invoke();
     }
 
-    /// <summary>Asks a running load to stop. The dataset already in place is left alone.</summary>
+    /// <summary>
+    /// Asks a running load to stop. If a partial snapshot was already published it stays, marked
+    /// partial — the user has seen those lines and cancelling must not take them away. Before
+    /// the first publish, the dataset already in place is left alone.
+    /// </summary>
     public void CancelLoad()
     {
         try { _loadCts?.Cancel(); } catch (ObjectDisposedException) { /* already finished */ }
@@ -128,9 +202,13 @@ public sealed class LogStore
         _reloadSource = null;
         _data = LogDataset.Empty;
         LoadError = null;
+        LoadWarning = null;
+        LoadRestrictionNote = null;
         _filesProcessed = 0;
         _filesTotal = 0;
         Interlocked.Exchange(ref _entriesParsed, 0);
+        Interlocked.Exchange(ref _bytesRead, 0);
+        Volatile.Write(ref _bytesTotal, 0);
         RaiseDataset();
     }
 
@@ -277,9 +355,13 @@ public sealed class LogStore
         var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _loadCts = cts;
         LoadError = null;
+        LoadWarning = null;
+        LoadRestrictionNote = null;
         _filesProcessed = 0;
         _filesTotal = 1;
         Interlocked.Exchange(ref _entriesParsed, 0);
+        Interlocked.Exchange(ref _bytesRead, 0);
+        Volatile.Write(ref _bytesTotal, 0);
         Interlocked.Exchange(ref _lastProgressAt, 0);
         _busyText = "Connecting to Grafana…";
         RaiseProgress(force: true);
@@ -295,6 +377,7 @@ public sealed class LogStore
         var entries = new List<LogEntry>();
         DateTime? newest = null;
         long lastPublish = 0;
+        var guardrailAsked = false;
 
         using var loki = new GrafanaLokiClient();
         try
@@ -321,6 +404,21 @@ public sealed class LogStore
 
                     if (entries.Count > 0) newest = entries[^1].Time;
 
+                    // A Grafana download has no size up front, so the guardrail watches the
+                    // running count instead: once the estimate reaches Confirm, ask once;
+                    // refusing stops the download and keeps what already arrived.
+                    if (!guardrailAsked)
+                    {
+                        var estimate = LoadEstimator.EstimateEntries(entries.Count, _guardrail);
+                        if (estimate.Risk >= LoadRisk.Confirm)
+                        {
+                            guardrailAsked = true;
+                            LastLoadEstimate = estimate;
+                            if ((await CheckGuardrailAsync(estimate, cts.Token)).Kind != LoadChoiceKind.Proceed)
+                                cts.Cancel();
+                        }
+                    }
+
                     var now = Environment.TickCount64;
                     if (now - lastPublish >= StreamPublishIntervalMs)
                     {
@@ -343,9 +441,10 @@ public sealed class LogStore
         }
 
         // Keeps every line that arrived, so a cancelled or failed load still shows what it had.
+        // A cancelled download publishes as partial: the range was not covered to the end.
         _busyText = null;
         _filesProcessed = 1;
-        await PublishStreamedAsync(entries, label);
+        await PublishStreamedAsync(entries, label, isPartial: LoadError is not null);
 
         var endedUtc = DateTime.UtcNow;
         Grafana = Grafana! with { EndedUtc = endedUtc, Bytes = loki.BytesReceived };
@@ -354,16 +453,95 @@ public sealed class LogStore
     }
 
     /// <summary>
+    /// Applies the size guardrail to one estimate. A refusal sets <see cref="LoadError"/> to a
+    /// message distinct from a user cancellation, so the UI and the metrics can tell "too big" apart
+    /// from "stopped". <see cref="LoadChoiceKind.Restrict"/> is only returned when
+    /// <paramref name="canRestrict"/> is true: the caller then loads a smaller part and asks again.
+    /// </summary>
+    private async Task<LoadChoice> CheckGuardrailAsync(
+        LoadEstimate estimate, CancellationToken ct, bool canRestrict = false, bool debugIncluded = false)
+    {
+        if (estimate.Risk == LoadRisk.None) return LoadChoice.Proceed;
+
+        var summary =
+            $"~{estimate.EstimatedEntries:N0} entries, estimated RAM " +
+            $"{LoadEstimate.FormatBytes(estimate.EstimatedRamBytes)} " +
+            $"(peak {LoadEstimate.FormatBytes(estimate.PeakRamBytes)}) of " +
+            $"{LoadEstimate.FormatBytes(estimate.AvailableRamBytes)} available";
+
+        if (estimate.Risk == LoadRisk.Warn)
+        {
+            LoadWarning = $"Large load: {summary}.";
+            _log.LogWarning($"Load guardrail warning: {summary}");
+            return LoadChoice.Proceed;
+        }
+
+        var canLoadAnyway = estimate.Risk != LoadRisk.Block || _guardrail.AllowOverrideBlock;
+        var canAsk = ChooseLargeLoad is not null && (canLoadAnyway || canRestrict);
+
+        if (!canLoadAnyway && !canAsk)
+        {
+            LoadError = $"Load refused by the size guardrail: {summary}. " +
+                        "Split the files, load a shorter range, or raise LogAnalyzer:Load:BlockFraction.";
+            _log.LogWarning($"Load guardrail blocked a load: {summary}");
+            return LoadChoice.Cancel;
+        }
+
+        if (ChooseLargeLoad is null && ConfirmLargeLoad is null)
+        {
+            // Nobody to ask (tests, headless host): Confirm proceeds, an overridable Block
+            // still refuses — overriding is a decision, not a default.
+            if (estimate.Risk == LoadRisk.Block)
+            {
+                LoadError = $"Load refused by the size guardrail: {summary}.";
+                return LoadChoice.Cancel;
+            }
+
+            _log.LogWarning($"Load guardrail: proceeding without confirmation: {summary}");
+            return LoadChoice.Proceed;
+        }
+
+        LoadChoice choice;
+        try
+        {
+            choice = ChooseLargeLoad is not null
+                ? await ChooseLargeLoad(estimate, new LoadChoiceContext(canRestrict, canLoadAnyway, debugIncluded))
+                : await ConfirmLargeLoad!(estimate) ? LoadChoice.Proceed : LoadChoice.Cancel;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // A broken confirmation dialog must not become a silent yes on a huge load.
+            _log.LogError(ex, "Load guardrail confirmation failed");
+            choice = LoadChoice.Cancel;
+        }
+
+        // A dialog that offers more than the load allows is answered as a refusal, not obeyed.
+        if (choice.Kind == LoadChoiceKind.Restrict && (!canRestrict || choice.Restriction is not { IsEmpty: false }))
+            choice = LoadChoice.Cancel;
+        if (choice.Kind == LoadChoiceKind.Proceed && !canLoadAnyway)
+            choice = LoadChoice.Cancel;
+
+        if (choice.Kind == LoadChoiceKind.Cancel)
+            LoadError = $"Load cancelled by user (size guardrail): {summary}.";
+
+        return choice;
+    }
+    /// <summary>
     /// Publishes the lines streamed so far as the dataset. The list is copied first, because the pages
     /// read the dataset while more lines keep arriving. Lines are kept in time order, as in a file load.
     /// </summary>
-    private async Task PublishStreamedAsync(List<LogEntry> entries, string label)
+    private async Task PublishStreamedAsync(List<LogEntry> entries, string label, bool isPartial = true)
     {
         if (entries.Count == 0) return;
 
         var snapshot = entries.ToList();
         var dataset = await Task.Run(() =>
-            BuildDataset(InTimeOrder(snapshot) as List<LogEntry> ?? snapshot.ToList(), fileCount: 1, label));
+            BuildDataset(InTimeOrder(snapshot) as List<LogEntry> ?? snapshot.ToList(), fileCount: 1, label,
+                         isPartial: isPartial));
 
         _data = dataset;
         Interlocked.Exchange(ref _entriesParsed, dataset.Entries.Count);
@@ -578,43 +756,175 @@ public sealed class LogStore
     {
         _loadCts = cts;
         LoadError = null;
+        LoadWarning = null;
+        LoadRestrictionNote = null;
         _filesProcessed = 0;
         _filesTotal = sources.Count;
         var previous = _data;
         Interlocked.Exchange(ref _entriesParsed, append ? previous.Entries.Count : 0);
+        Interlocked.Exchange(ref _bytesRead, 0);
+        Volatile.Write(ref _bytesTotal, sources.Sum(s => s.SizeHint));
         Interlocked.Exchange(ref _lastProgressAt, 0);
         RaiseProgress(force: true);
 
         var startedUtc = DateTime.UtcNow;
         var stopwatch = Stopwatch.StartNew();
         var bytes = sources.Sum(s => s.SizeHint);
+        long estimatedEntries = 0, estimatedRam = 0;
+        var heapBefore = GC.GetTotalMemory(forceFullCollection: false);
         _log.LogDebug($"Loading {sources.Count} source(s), {bytes:N0} bytes, append={append}: {string.Join(", ", sources.Select(s => s.Name))}");
 
         try
         {
+            // The guardrail runs before a single line is parsed: the sizes are already known
+            // here for every source kind (ZIP entries report their decompressed length, uploads
+            // have been spooled to temp files), and refusing now costs nothing.
+            var estimate = LoadEstimator.Estimate(
+                bytes, append ? previous.Entries.Count : 0, _guardrail);
+            LastLoadEstimate = estimate;
+            estimatedEntries = estimate.EstimatedEntries;
+            estimatedRam = estimate.EstimatedRamBytes;
             var token = cts.Token;
-            var dataset = await Task.Run(() =>
+
+            // Asked again after each "load less" answer, with the estimate of what is left: a
+            // window that still does not fit must not slip through just because the user chose one.
+            LoadRestriction? restriction = null;
+            DateTime? since = null;
+            SourceSpan[]? spans = null;
+            var candidates = sources;
+            for (var round = 0; ; round++)
             {
-                var parsed = ParseSources(sources, includeDebug, parallel, append ? previous.Entries.Count : 0, token);
-                token.ThrowIfCancellationRequested();
+                var choice = await CheckGuardrailAsync(estimate, token, canRestrict: true, debugIncluded: includeDebug);
+                if (choice.Kind == LoadChoiceKind.Cancel) return;
+                if (choice.Kind == LoadChoiceKind.Proceed) break;
 
-                // Both sides are already in time order, so appending is a merge rather than a
-                // re-sort of everything loaded so far.
-                var all = append && previous.Entries.Count > 0
-                    ? MergeInTimeOrder(new[] { previous.Entries, parsed })
-                    : parsed;
+                restriction = restriction is null ? choice.Restriction! : restriction.Combine(choice.Restriction!);
+                if (restriction.SkipDebug) includeDebug = false;
 
-                var fileCount = append ? (previous.Stats?.FileCount ?? 0) + sources.Count : sources.Count;
-                var path = append && !string.IsNullOrEmpty(previous.LoadedPath)
-                    ? $"{previous.LoadedPath} + {label}"
-                    : label;
+                // Skipping DEBUG has no size to measure, so it is taken on trust, not asked about again.
+                if (choice.Restriction!.Window is null || round >= 4) break;
 
-                return BuildDataset(all, fileCount, path);
-            }, token);
+                _filesTotal = sources.Count;
+                spans ??= await Task.Run(() => ScanSpans(candidates, token), token);
+                var newest = spans.Where(s => s.Last is not null).Select(s => s.Last!.Value).DefaultIfEmpty().Max();
+                if (newest == default)
+                {
+                    LoadError = "Cannot restrict the load: no timestamps were found in the sources.";
+                    return;
+                }
 
-            _data = dataset;
-            Interlocked.Exchange(ref _entriesParsed, dataset.Entries.Count);
-            _log.LogInformation($"Loaded {dataset.Entries.Count:N0} entries from {sources.Count} source(s) in {stopwatch.ElapsedMilliseconds:N0} ms");
+                since = newest - restriction.Window!.Value;
+                var kept = new List<LoadSource>();
+                double keptBytes = 0;
+                for (var i = 0; i < candidates.Count; i++)
+                {
+                    var fraction = FractionWithin(spans[i], since.Value);
+                    if (fraction <= 0) continue;
+                    kept.Add(candidates[i]);
+                    keptBytes += candidates[i].SizeHint * fraction;
+                }
+
+                if (kept.Count == 0)
+                {
+                    LoadError = $"Nothing to load: no entries fall in the {restriction.Describe()}.";
+                    return;
+                }
+
+                sources = kept;
+                estimate = LoadEstimator.Estimate((long)keptBytes, append ? previous.Entries.Count : 0, _guardrail);
+                LastLoadEstimate = estimate;
+            }
+
+            if (restriction is not null)
+            {
+                LoadRestrictionNote = since is { } from
+                    ? $"{restriction.Describe()} (from {from:yyyy-MM-dd HH:mm})"
+                    : restriction.Describe();
+                _log.LogInformation($"Load restricted by the user: {LoadRestrictionNote}; ~{estimate.EstimatedEntries:N0} entries expected");
+                estimatedEntries = estimate.EstimatedEntries;
+                estimatedRam = estimate.EstimatedRamBytes;
+                _filesTotal = sources.Count;
+                Volatile.Write(ref _bytesTotal, sources.Sum(s => s.SizeHint));
+            }
+
+            var fileCount = append ? (previous.Stats?.FileCount ?? 0) + sources.Count : sources.Count;
+            var path = append && !string.IsNullOrEmpty(previous.LoadedPath)
+                ? $"{previous.LoadedPath} + {label}"
+                : label;
+            var expected = (append ? previous.Entries.Count : 0) + estimate.EstimatedEntries;
+
+            // Progressive publishing, per completed source: while the rest still parses, the
+            // finished sources are merged (with the previous dataset, when appending) and
+            // published as a partial snapshot, throttled so the merge + stats + index rebuild
+            // cannot dominate the parse. A fast load never reaches the first interval and
+            // publishes exactly once, as before.
+            var publishGate = new object();
+            var completed = new IReadOnlyList<LogEntry>?[sources.Count];
+            var completedCount = 0;
+            long publishedEntries = 0;
+            var lastPublishAt = stopwatch.Elapsed;
+            var publishedPartial = false;
+
+            void OnSourceCompleted(int index, IReadOnlyList<LogEntry> entries)
+            {
+                lock (publishGate)
+                {
+                    completed[index] = entries;
+                    completedCount++;
+                    if (completedCount >= sources.Count) return;   // the final publish covers it
+
+                    var soFar = completed.Sum(r => r?.Count ?? 0);
+                    var grown = soFar - publishedEntries;
+                    var due = stopwatch.Elapsed - lastPublishAt >= PartialPublishInterval;
+                    // Publish only on a meaningful step: at least 5% of the estimate or 50k
+                    // entries since the last publish, whichever comes first.
+                    var meaningful = grown >= Math.Min(50_000, Math.Max(1, estimate.EstimatedEntries / 20));
+                    if (!due || !meaningful) return;
+
+                    var runs = new List<IReadOnlyList<LogEntry>>();
+                    if (append && previous.Entries.Count > 0) runs.Add(previous.Entries);
+                    runs.AddRange(completed.Where(r => r is not null).Cast<IReadOnlyList<LogEntry>>());
+                    var partial = BuildDataset(MergeInTimeOrder(runs), fileCount, path,
+                                               isPartial: true, expectedEntries: expected);
+                    _data = partial;
+                    publishedEntries = soFar;
+                    lastPublishAt = stopwatch.Elapsed;
+                    publishedPartial = true;
+                }
+                RaiseDataset();
+            }
+
+            try
+            {
+                var dataset = await Task.Run(() =>
+                {
+                    var parsed = ParseSources(sources, includeDebug, parallel,
+                                              append ? previous.Entries.Count : 0, token, OnSourceCompleted, since);
+                    token.ThrowIfCancellationRequested();
+
+                    // Both sides are already in time order, so appending is a merge rather than a
+                    // re-sort of everything loaded so far.
+                    var all = append && previous.Entries.Count > 0
+                        ? MergeInTimeOrder(new[] { previous.Entries, parsed })
+                        : parsed;
+
+                    return BuildDataset(all, fileCount, path, expectedEntries: expected);
+                }, token);
+
+                _data = dataset;
+                Interlocked.Exchange(ref _entriesParsed, dataset.Entries.Count);
+                Interlocked.Exchange(ref _bytesRead, BytesTotal);
+                _log.LogInformation($"Loaded {dataset.Entries.Count:N0} entries from {sources.Count} source(s) in {stopwatch.ElapsedMilliseconds:N0} ms");
+            }
+            catch (OperationCanceledException)
+            {
+                // Cancel keeps the partial: what was already published stays on screen, marked
+                // partial. Before the first publish nothing was shown, so the previous dataset
+                // is still the one in place.
+                LoadError = publishedPartial
+                    ? "Load cancelled — showing the partial result."
+                    : "Load cancelled.";
+            }
         }
         catch (OperationCanceledException)
         {
@@ -627,7 +937,11 @@ public sealed class LogStore
         }
         finally
         {
-            LastLoad = new LoadMetrics(label, startedUtc, stopwatch.Elapsed, Entries.Count, bytes, LoadError is null);
+            var heapDelta = GC.GetTotalMemory(forceFullCollection: false) - heapBefore;
+            LastLoad = new LoadMetrics(label, startedUtc, stopwatch.Elapsed, Entries.Count, bytes, LoadError is null,
+                                       estimatedEntries, heapDelta, estimatedRam);
+            if (LastLoad.EstimateAccuracy is { } accuracy && LastLoad.HeapBytesPerEntry is { } perEntry)
+                _log.LogInformation($"Load calibration: {Entries.Count:N0} entries vs ~{estimatedEntries:N0} estimated (x{accuracy:F2}), heap delta {perEntry:N0} B/entry");
             ReleaseLoad(cts);
         }
     }
@@ -636,13 +950,15 @@ public sealed class LogStore
     /// Builds the dataset and its statistics from lines already in time order. Statistics and the facet
     /// indexes are independent passes over the list, so they run side by side.
     /// </summary>
-    private static LogDataset BuildDataset(List<LogEntry> all, int fileCount, string path)
+    private LogDataset BuildDataset(List<LogEntry> all, int fileCount, string path,
+                                    bool isPartial = false, long? expectedEntries = null)
     {
         LogStats? stats = null;
         LogDataset? built = null;
+        var version = Interlocked.Increment(ref _datasetVersion);
         Parallel.Invoke(
             () => stats = ComputeStats(all, fileCount),
-            () => built = new LogDataset(all, null, path));
+            () => built = new LogDataset(all, null, path, isPartial, expectedEntries, version));
 
         built!.AttachStats(stats!);
         return built;
@@ -664,17 +980,20 @@ public sealed class LogStore
     /// pool inside one is not thread-safe.
     /// </summary>
     private List<LogEntry> ParseSources(
-        List<LoadSource> sources, bool includeDebug, bool parallel, long alreadyCounted, CancellationToken ct)
+        List<LoadSource> sources, bool includeDebug, bool parallel, long alreadyCounted, CancellationToken ct,
+        Action<int, IReadOnlyList<LogEntry>>? onSourceCompleted = null, DateTime? since = null)
     {
         var perSource = new IReadOnlyList<LogEntry>[sources.Count];
         var parsed = alreadyCounted;
 
         void ParseOne(int index, LogParser parser)
         {
-            perSource[index] = ParseSource(sources[index], parser, includeDebug, ct);
+            perSource[index] = ParseSource(sources[index], parser, includeDebug, ct,
+                bytes => Interlocked.Add(ref _bytesRead, bytes), since);
             Interlocked.Increment(ref _filesProcessed);
             Interlocked.Exchange(ref _entriesParsed, Interlocked.Add(ref parsed, perSource[index].Count));
             RaiseProgress();
+            onSourceCompleted?.Invoke(index, perSource[index]);
         }
 
         if (parallel && sources.Count > 1)
@@ -704,7 +1023,8 @@ public sealed class LogStore
     }
 
     private static IReadOnlyList<LogEntry> ParseSource(
-        LoadSource source, LogParser parser, bool includeDebug, CancellationToken ct)
+        LoadSource source, LogParser parser, bool includeDebug, CancellationToken ct,
+        Action<long>? onBytesConsumed = null, DateTime? since = null)
     {
         var list = new List<LogEntry>(EstimateCapacity(source.SizeHint));
 
@@ -712,26 +1032,148 @@ public sealed class LogStore
         using var lines = new Utf8LineReader(stream);
 
         var sinceCheck = 0;
+        long reportedBytes = 0;
         while (lines.TryReadLine(out var line))
         {
             if (++sinceCheck >= 4096)
             {
                 sinceCheck = 0;
                 ct.ThrowIfCancellationRequested();
+                // Byte progress rides the same checkpoint: reporting per line would contend
+                // on the shared counter from every worker.
+                var consumed = lines.BytesConsumed;
+                if (consumed > reportedBytes)
+                {
+                    onBytesConsumed?.Invoke(consumed - reportedBytes);
+                    reportedBytes = consumed;
+                }
             }
 
             var entry = parser.TryParse(line, source.Name);
             if (entry is null) continue;
             if (!includeDebug && LogLevels.IsDebug(entry.Level)) continue;
+            if (since is { } cutoff && entry.Time < cutoff) continue;
             list.Add(entry);
         }
+
+        var totalConsumed = lines.BytesConsumed;
+        if (totalConsumed > reportedBytes) onBytesConsumed?.Invoke(totalConsumed - reportedBytes);
 
         return InTimeOrder(list);
     }
 
+    /// <summary>Oldest and newest timestamp found near the two ends of one source; null when none was readable.</summary>
+    private sealed record SourceSpan(DateTime? First, DateTime? Last);
+
+    /// <summary>Share of a source that falls at or after <paramref name="since"/>, assuming entries are spread evenly over its span.</summary>
+    private static double FractionWithin(SourceSpan span, DateTime since)
+    {
+        if (span.First is not { } first || span.Last is not { } last) return 1;   // unknown: keep it, parse decides
+        if (last < since) return 0;
+        if (first >= since || last <= first) return 1;
+        return (last - since).TotalSeconds / (last - first).TotalSeconds;
+    }
+
+    private static SourceSpan[] ScanSpans(List<LoadSource> sources, CancellationToken ct)
+    {
+        var spans = new SourceSpan[sources.Count];
+        var options = new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount) };
+        Parallel.For(0, sources.Count, options, () => new LogParser(),
+            (index, _, parser) => { spans[index] = ScanSpan(sources[index], parser, ct); return parser; },
+            _ => { });
+        return spans;
+    }
+
+    /// <summary>
+    /// Reads only the first and last 256 KB of a source (a seekable file jumps to its end; a ZIP
+    /// entry has to be inflated through, keeping a ring of the tail), which is enough to know the
+    /// time range a "last N days" window is measured against without parsing the whole input.
+    /// </summary>
+    private static SourceSpan ScanSpan(LoadSource source, LogParser parser, CancellationToken ct)
+    {
+        const int Edge = 256 * 1024;
+        using var stream = source.Open();
+
+        var head = new byte[Edge];
+        var headLength = ReadBlock(stream, head);
+        var tail = head;
+        var tailLength = headLength;
+
+        if (headLength == Edge)
+        {
+            if (stream.CanSeek)
+            {
+                stream.Seek(Math.Max(Edge, stream.Length - Edge), SeekOrigin.Begin);
+                tail = new byte[Edge];
+                tailLength = ReadBlock(stream, tail);
+            }
+            else
+            {
+                var ring = new byte[Edge];
+                var chunk = new byte[64 * 1024];
+                long total = 0;
+                int read;
+                while ((read = stream.Read(chunk, 0, chunk.Length)) > 0)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var position = (int)(total % Edge);
+                    var first = Math.Min(read, Edge - position);
+                    Buffer.BlockCopy(chunk, 0, ring, position, first);
+                    if (read > first) Buffer.BlockCopy(chunk, first, ring, 0, read - first);
+                    total += read;
+                }
+
+                if (total > 0)
+                {
+                    tailLength = (int)Math.Min(total, Edge);
+                    if (total <= Edge)
+                    {
+                        tail = ring;
+                    }
+                    else
+                    {
+                        var start = (int)(total % Edge);
+                        tail = new byte[Edge];
+                        Buffer.BlockCopy(ring, start, tail, 0, Edge - start);
+                        Buffer.BlockCopy(ring, 0, tail, Edge - start, start);
+                    }
+                }
+            }
+        }
+
+        var (oldest, _) = TimeRange(head, headLength, parser);
+        var (_, newest) = ReferenceEquals(tail, head) ? TimeRange(head, headLength, parser) : TimeRange(tail, tailLength, parser);
+        return new SourceSpan(oldest, newest);
+    }
+
+    private static int ReadBlock(Stream stream, byte[] buffer)
+    {
+        var filled = 0;
+        int read;
+        while (filled < buffer.Length && (read = stream.Read(buffer, filled, buffer.Length - filled)) > 0)
+            filled += read;
+        return filled;
+    }
+
+    private static (DateTime? Min, DateTime? Max) TimeRange(byte[] buffer, int length, LogParser parser)
+    {
+        DateTime? min = null, max = null;
+        using var lines = new Utf8LineReader(new MemoryStream(buffer, 0, length, writable: false));
+        while (lines.TryReadLine(out var line))
+        {
+            // The edge of a window cuts a line in half; that fragment simply does not parse.
+            var entry = parser.TryParse(line, string.Empty);
+            if (entry is null) continue;
+            if (min is null || entry.Time < min) min = entry.Time;
+            if (max is null || entry.Time > max) max = entry.Time;
+        }
+
+        return (min, max);
+    }
+
     private static int EstimateCapacity(long sizeHint) => sizeHint <= 0
         ? 1024
-        : (int)Math.Clamp(sizeHint / EstimatedBytesPerEntry, 1024, MaxEstimatedCapacity);
+        : (int)Math.Clamp(sizeHint / LoadEstimator.SourceBytesPerEntry, 1024, MaxEstimatedCapacity);
 
     /// <summary>
     /// A log file is append-only, so it is nearly always already in time order — checking is O(n)
@@ -905,6 +1347,66 @@ public sealed class LogStore
     {
         var data = _data;
         return data.Candidates(filter).Where(filter.Matches);
+    }
+
+    /// <summary>Below this many candidates the serial scan wins; partitioning would cost more than it saves.</summary>
+    private const int MinCandidatesForParallelQuery = 50_000;
+
+    /// <summary>
+    /// The Explorer query: candidates narrowed by the facet indexes, then tested in parallel
+    /// chunks off the UI thread, cancellable, with the result tagged by the snapshot version it
+    /// ran against. Chunk results concatenate in order, so the output is chronological and
+    /// identical to the serial <see cref="Query"/>.
+    /// </summary>
+    /// <exception cref="QueryTooSlowException">The regex timed out too often; simplify the pattern.</exception>
+    public async Task<QueryResult> QueryAsync(LogFilter filter, CancellationToken ct)
+    {
+        var data = _data;
+        var stats = new QueryEvaluationStats();
+        var entries = await Task.Run(() => ScanCandidates(data.CandidateList(filter), filter, stats, ct), ct);
+        return new QueryResult(entries, data.Version, data.IsPartial, stats.RegexTimeouts);
+    }
+
+    private static List<LogEntry> ScanCandidates(
+        IReadOnlyList<LogEntry> candidates, LogFilter filter, QueryEvaluationStats stats, CancellationToken ct)
+    {
+        List<LogEntry> ScanRange(int from, int to)
+        {
+            var hits = new List<LogEntry>();
+            for (var i = from; i < to; i++)
+            {
+                if ((i - from) % 4096 == 4095)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    stats.ThrowIfTooSlow();
+                }
+                if (filter.Matches(candidates[i], stats)) hits.Add(candidates[i]);
+            }
+            return hits;
+        }
+
+        if (candidates.Count < MinCandidatesForParallelQuery || Environment.ProcessorCount == 1)
+        {
+            var serial = ScanRange(0, candidates.Count);
+            stats.ThrowIfTooSlow();
+            return serial;
+        }
+
+        var chunks = Math.Min(Environment.ProcessorCount, candidates.Count);
+        var perChunk = new List<LogEntry>[chunks];
+        var options = new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = chunks };
+        Parallel.For(0, chunks, options, chunk =>
+        {
+            var from = (int)((long)candidates.Count * chunk / chunks);
+            var to = (int)((long)candidates.Count * (chunk + 1) / chunks);
+            perChunk[chunk] = ScanRange(from, to);
+        });
+        stats.ThrowIfTooSlow();
+
+        var total = perChunk.Sum(c => c.Count);
+        var result = new List<LogEntry>(total);
+        foreach (var chunk in perChunk) result.AddRange(chunk);
+        return result;
     }
 
     public IReadOnlyList<string> DistinctLevels() =>

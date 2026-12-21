@@ -39,6 +39,14 @@ public sealed class Utf8LineReader : IDisposable
     /// <summary>Lines dropped for exceeding <see cref="MaxLineBytes"/>.</summary>
     public int OversizedLinesSkipped { get; private set; }
 
+    private long _totalRead;
+
+    /// <summary>
+    /// Bytes consumed so far, for byte-based load progress: everything read from the stream
+    /// minus what is still sitting unconsumed in the buffer.
+    /// </summary>
+    public long BytesConsumed => _totalRead - (_end - _start);
+
     public Utf8LineReader(Stream stream, bool ownsStream = false, int bufferSize = DefaultBufferSize)
     {
         _stream = stream;
@@ -135,6 +143,7 @@ public sealed class Utf8LineReader : IDisposable
         }
 
         _end += read;
+        _totalRead += read;
         StripBom();
     }
 

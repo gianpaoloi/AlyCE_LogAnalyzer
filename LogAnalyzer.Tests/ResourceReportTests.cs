@@ -19,6 +19,20 @@ public class ResourceReportTests
         Listening: true, Endpoint: "192.168.1.5:9999", NetworkRows: 3, NetworkBytes: 900, NetworkIgnored: 1);
 
     [Fact]
+    public void App_panel_shows_estimated_next_to_real_for_the_last_load()
+    {
+        var load = new LoadMetrics("x", DateTime.UtcNow, TimeSpan.FromSeconds(2), 90, 1000, true,
+                                   EstimatedEntries: 100, HeapDeltaBytes: 40_000, EstimatedRamBytes: 51_200);
+        var input = Input() with { LastLoad = load };
+
+        var lines = ResourceReport.AppPanel(input).Lines.ToDictionary(l => l.Label, l => l.Value);
+
+        Assert.Contains("estimated ~100, real 90", lines["Estimated rows (last load)"]);
+        Assert.StartsWith("estimated ", lines["Estimated memory (last load)"]);
+        Assert.DoesNotContain(ResourceReport.AppPanel(Input()).Lines, l => l.Label.StartsWith("Estimated"));
+    }
+
+    [Fact]
     public void Feedback_text_leaves_out_the_computer_name_and_paths()
     {
         var text = ResourceReport.ToMarkdown(ResourceReport.Panels(Input(), locations: false));

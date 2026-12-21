@@ -32,5 +32,6 @@
   "live.resume": { "en": "Resume", "it": "Riprendi", "sq": "Vazhdo" },
   "live.resumeTitle": { "en": "Turn auto-scroll back on and catch up with the tail", "it": "Riattiva lo scorrimento automatico e recupera il monitoraggio", "sq": "Riaktivizo lëvizjen automatike dhe kthehu te rreshtat e fundit" },
   "live.clickRow": { "en": "click a row for detail", "it": "clicca una riga per i dettagli", "sq": "kliko një rresht për detaje" },
-  "live.selectFile": { "en": "Select the log file to watch", "it": "Seleziona il file di log da monitorare", "sq": "Zgjidh skedarin log për ta ndjekur" }
+  "live.selectFile": { "en": "Select the log file to watch", "it": "Seleziona il file di log da monitorare", "sq": "Zgjidh skedarin log për ta ndjekur" },
+  "live.queryError": { "en": "Invalid search query: {0}. The previous filter stays in force.", "it": "Query di ricerca non valida: {0}. Resta in vigore il filtro precedente.", "sq": "Kërkesë kërkimi e pavlefshme: {0}. Filtri i mëparshëm mbetet në fuqi." }
 }

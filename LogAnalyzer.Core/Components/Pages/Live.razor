@@ -73,12 +73,18 @@
             @* Applies to the buffered lines as well as to the tail, so editing it changes what is
                on screen straight away instead of only affecting lines read after the change. *@
             <RadzenTextBox @bind-Value="State.LiveText" @bind-Value:after="OnTextFilterChanged"
-                           Placeholder="@(L["live.textFilter"])" style="flex:1; min-width:220px" />
+                           Placeholder="@(L["live.textFilter"])" title="@(L["explorer.searchSyntax"])" style="flex:1; min-width:220px" />
+            <QueryHelpButton OnUse="UseAiQuery" />
+            <QueryAiButton OnUse="UseAiQuery" />
             <RadzenDropDown @bind-Value="State.LiveColumns" Multiple="true" AllowClear="true" Chips="true"
                             Placeholder="@(L["live.addColumns"])" Data="@LogColumns.Optional"
                             TextProperty="Title" ValueProperty="Key" TValue="IEnumerable<string>" Style="width:300px" />
             <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["live.filterHint"]</RadzenText>
         </RadzenStack>
+        @if (_buffer.QueryError is not null)
+        {
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-text-danger">@L["live.queryError", _buffer.QueryError]</RadzenText>
+        }
     </RadzenStack>
     </div>
 </RadzenCard>
@@ -355,6 +361,12 @@
     /// The text box gates the tail as well as the display, so the buffer has to be told before it is
     /// re-filtered against the new value.
     /// </summary>
+    private void UseAiQuery(string query)
+    {
+        State.LiveText = query;
+        OnTextFilterChanged();
+    }
+
     private void OnTextFilterChanged()
     {
         _buffer.TextFilter = State.LiveText;

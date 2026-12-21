@@ -24,6 +24,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Tests set the progressive-publish interval instead of waiting out the real one. -->
+    <InternalsVisibleTo Include="LogAnalyzer.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- UI translations: one file per area, each key with its English, Italian and Albanian text. -->
     <EmbeddedResource Include="Localization/*.json" />
   </ItemGroup>

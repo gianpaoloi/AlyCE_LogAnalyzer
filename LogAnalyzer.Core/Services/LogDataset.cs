@@ -1,4 +1,5 @@
 using LogAnalyzer.Models;
+using LogAnalyzer.Models.Query;
 
 namespace LogAnalyzer.Services;
 
@@ -30,11 +31,31 @@ public sealed class LogDataset
     public LogStats? Stats { get; private set; }
     public string? LoadedPath { get; }
 
-    public LogDataset(IReadOnlyList<LogEntry> entries, LogStats? stats, string? loadedPath)
+    /// <summary>
+    /// True while this snapshot is a progressive publish of a load still running (or one the
+    /// user cancelled after the first publish): more entries were expected, and the counts on
+    /// screen will change — or, after a cancel, are knowingly incomplete.
+    /// </summary>
+    public bool IsPartial { get; }
+
+    /// <summary>Entries the finished load was estimated to hold, when known (the A1 estimate).</summary>
+    public long? ExpectedEntries { get; }
+
+    /// <summary>
+    /// Monotonic snapshot number, assigned by <see cref="LogStore"/> at publish time. A query
+    /// that finishes against an older version knows its results are already superseded.
+    /// </summary>
+    public long Version { get; }
+
+    public LogDataset(IReadOnlyList<LogEntry> entries, LogStats? stats, string? loadedPath,
+                      bool isPartial = false, long? expectedEntries = null, long version = 0)
     {
         Entries = entries;
         Stats = stats;
         LoadedPath = loadedPath;
+        IsPartial = isPartial;
+        ExpectedEntries = expectedEntries;
+        Version = version;
 
         if (entries.Count < MinEntriesForIndex) return;
 
@@ -73,6 +94,20 @@ public sealed class LogDataset
         return Project(best);
     }
 
+    /// <summary>
+    /// The candidates as a list, for the parallel query scan: contiguous chunks of it can be
+    /// tested on several cores and concatenated back in chronological order.
+    /// </summary>
+    public IReadOnlyList<LogEntry> CandidateList(LogFilter filter)
+    {
+        var best = Narrowest(filter);
+        if (best is null || best.Length >= Entries.Count) return Entries;
+
+        var list = new List<LogEntry>(best.Length);
+        foreach (var i in best) list.Add(Entries[i]);
+        return list;
+    }
+
     private IEnumerable<LogEntry> Project(int[] positions)
     {
         foreach (var i in positions) yield return Entries[i];
@@ -95,6 +130,26 @@ public sealed class LogDataset
 
         var companies = Postings(_byCompany, filter.Companies);
         if (Smaller(companies, best)) best = companies;
+
+        // Facet terms the query requires (level:ERROR on the positive AND spine) narrow the
+        // same way the checkboxes do. Each value is a candidate on its own: the posting list
+        // is a superset of the matches and LogFilter.Matches still decides.
+        var (levels, environments2, companies2) = QueryEvaluator.ExtractFacetConstraints(filter.Query);
+        foreach (var level in levels)
+        {
+            var postings = Postings(_byLevel, new[] { level });
+            if (Smaller(postings, best)) best = postings;
+        }
+        foreach (var environment in environments2)
+        {
+            var postings = Postings(_byEnvironment, new[] { environment });
+            if (Smaller(postings, best)) best = postings;
+        }
+        foreach (var company in companies2)
+        {
+            var postings = Postings(_byCompany, new[] { company });
+            if (Smaller(postings, best)) best = postings;
+        }
 
         return best;
     }

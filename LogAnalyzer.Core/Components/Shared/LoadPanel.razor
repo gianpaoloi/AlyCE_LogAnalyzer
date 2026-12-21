@@ -92,8 +92,16 @@
 
     @if (Store.IsLoading)
     {
-        var pct = Store.FilesTotal > 0 ? (Store.FilesProcessed * 100.0 / Store.FilesTotal) : 0;
+        @* Byte-based: a per-file percentage lies when the files differ wildly in size. *@
+        var pct = Store.BytesTotal > 0 ? Math.Min(100.0, Store.BytesRead * 100.0 / Store.BytesTotal)
+                  : Store.FilesTotal > 0 ? Store.FilesProcessed * 100.0 / Store.FilesTotal : 0;
         <RadzenProgressBar Value="@pct" ShowValue="false" class="rz-mt-2" />
+        @if (Store.IsPartial)
+        {
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-mt-1">
+                @L["load.partialSoFar", Store.Entries.Count.ToString("N0")]
+            </RadzenText>
+        }
     }
     else if (!string.IsNullOrEmpty(Store.LoadError))
     {
@@ -102,9 +110,35 @@
     }
     else if (Store.IsLoaded)
     {
+        @if (Store.IsPartial)
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter"
+                         AllowClose="false" class="rz-mt-2">@L["load.partialResult"]</RadzenAlert>
+        }
+        @if (!string.IsNullOrEmpty(Store.LoadWarning))
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter"
+                         AllowClose="false" class="rz-mt-2">@Store.LoadWarning</RadzenAlert>
+        }
+        @if (!string.IsNullOrEmpty(Store.LoadRestrictionNote))
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Info" Variant="Variant.Flat" Shade="Shade.Lighter"
+                         AllowClose="false" class="rz-mt-2">@L["load.restrictionNote", Store.LoadRestrictionNote]</RadzenAlert>
+        }
         <RadzenText TextStyle="TextStyle.Body2" class="rz-mt-2 rz-color-success">
             @((MarkupString)L["load.loadedSummary", Store.Stats!.TotalEntries.ToString("N0"), Store.Stats.FileCount, System.Net.WebUtility.HtmlEncode(Store.LoadedPath)])
         </RadzenText>
+        @if (Store.LastLoad is { EstimatedEntries: > 0 } load)
+        {
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-mt-1" title="@(L["resources.estimatedTip"])">
+                <b>@L["resources.estimated"]</b> ·
+                @L["resources.estimatedRows"]: @L["resources.estimatedVsReal", load.EstimatedEntries.ToString("N0"), load.Rows.ToString("N0")]
+                @if (load.HeapDeltaBytes is { } heap)
+                {
+                    <text> · @L["resources.estimatedMemory"]: @L["resources.estimatedVsReal", LoadEstimate.FormatBytes(load.EstimatedRamBytes), LoadEstimate.FormatBytes(Math.Max(0, heap))]</text>
+                }
+            </RadzenText>
+        }
     }
     </div>
 </RadzenCard>
@@ -124,6 +158,9 @@
 
     protected override void OnInitialized()
     {
+        // The store decides when a load is big enough to ask about; only the UI can ask.
+        // Every panel registers the same callback, so whichever page is open answers.
+        Store.ChooseLargeLoad = ChooseLargeLoadAsync;
         Store.DatasetChanged += OnChanged;
         // The panel is the one thing that shows progress, so it is also the only subscriber that
         // needs the (throttled) progress event.
@@ -154,6 +191,29 @@
     }
 
     private void Cancel() => Store.CancelLoad();
+
+    /// <summary>
+    /// Size-guardrail confirmation, invoked by <see cref="LogStore"/> before a load whose
+    /// estimated peak RAM crosses the confirm threshold. May be called off the UI thread
+    /// (the Grafana stream checks while downloading), hence the InvokeAsync.
+    /// </summary>
+    private async Task<LoadChoice> ChooseLargeLoadAsync(LoadEstimate estimate, LoadChoiceContext context)
+    {
+        if (State.LoadGuardrailDismissed && context.CanLoadAnyway && estimate.Risk < LoadRisk.Block)
+            return LoadChoice.Proceed;
+
+        object? answer = null;
+        await InvokeAsync(async () => answer = await Dialogs.OpenAsync<LoadGuardrailDialog>(
+            L["load.guardrailTitle"],
+            new Dictionary<string, object?>
+            {
+                { nameof(LoadGuardrailDialog.Estimate), estimate },
+                { nameof(LoadGuardrailDialog.Context), context },
+            },
+            new DialogOptions { Width = "520px", Height = "auto", Resizable = false, Draggable = true, Icon = "warning" }));
+
+        return answer as LoadChoice ?? LoadChoice.Cancel;
+    }
 
     private void Clear()
     {
