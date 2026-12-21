@@ -2,8 +2,18 @@ namespace LogAnalyzer.Services;
 
 /// <summary>How the last load went: where it came from, how long it took and how much it read.</summary>
 /// <param name="Bytes">Size of the source files; null when the source has no size (a Grafana download).</param>
-public sealed record LoadMetrics(string Source, DateTime StartedUtc, TimeSpan Duration, long Rows, long? Bytes, bool Succeeded)
+/// <param name="EstimatedEntries">What the guardrail predicted for this load (0 when it made no estimate).</param>
+/// <param name="EstimatedRamBytes">Steady-state RAM the guardrail predicted for the loaded dataset (0 when it made no estimate).</param>
+/// <param name="HeapDeltaBytes">Managed heap growth across the load, a cheap RAM-per-entry calibration point (null when not measured).</param>
+public sealed record LoadMetrics(string Source, DateTime StartedUtc, TimeSpan Duration, long Rows, long? Bytes, bool Succeeded,
+                                 long EstimatedEntries = 0, long? HeapDeltaBytes = null, long EstimatedRamBytes = 0)
 {
+    /// <summary>Actual rows over estimated rows; null without an estimate. Near 1 means <see cref="LoadEstimator.SourceBytesPerEntry"/> is well calibrated.</summary>
+    public double? EstimateAccuracy => EstimatedEntries > 0 ? (double)Rows / EstimatedEntries : null;
+
+    /// <summary>Observed heap bytes per entry (includes garbage not yet collected, so an upper-ish bound).</summary>
+    public double? HeapBytesPerEntry => HeapDeltaBytes is { } d && Rows > 0 ? (double)d / Rows : null;
+
     /// <summary>Rows per second over the whole load (0 for an instant load).</summary>
     public double RowsPerSecond => Duration.TotalSeconds > 0 ? Rows / Duration.TotalSeconds : 0;
 }

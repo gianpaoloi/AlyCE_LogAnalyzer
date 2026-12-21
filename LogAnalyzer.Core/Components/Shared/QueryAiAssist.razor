@@ -1,0 +1,102 @@
+@* Asks the AI to write a search query, or an Advanced message rule, from a plain-language request.
+   Lives inside a dialog: "Use" closes that dialog with the result (a string, or an AiRuleSuggestion for a rule). *@
+@inject Localizer L
+@inject DialogService DialogService
+@inject LogStore Store
+@inject AiSettingsStore AiStore
+@inject AiUsageStore UsageStore
+@inject SessionState State
+
+<RadzenStack Gap="0.6rem">
+    <RadzenText TextStyle="TextStyle.Subtitle2" class="rz-m-0"><b>@L[ForRules ? "qs.aiRuleTitle" : "qs.aiTitle"]</b></RadzenText>
+    <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0 rz-color-muted">@L[ForRules ? "qs.aiRuleHint" : "qs.aiHint"]</RadzenText>
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
+        <RadzenTextBox @bind-Value="_request" Placeholder="@(L["qs.aiPlaceholder"])" style="flex:1; min-width:260px" />
+        <AiReviewToggle />
+        <RadzenButton Text="@(L[ForRules ? "qs.aiRuleButton" : "qs.aiButton"])" Icon="auto_awesome" ButtonStyle="ButtonStyle.Primary"
+                      Size="ButtonSize.Small" Click="RunAsync" Disabled="@(!_aiReady || _ai?.Busy == true)" />
+    </RadzenStack>
+    @if (!_aiReady)
+    {
+        <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["ai.notConfigured"]</RadzenText>
+    }
+    @if (_ai is not null)
+    {
+        <AiExplainPanel Settings="@_ai.Settings" Preview="@_ai.Preview" Result="@_ai.Result" Response="@_ai.Response"
+                        Error="@_ai.Error" Busy="@_ai.Busy" OnSend="SendAsync" OnCancel="@(() => _ai = null)" />
+        @if (_proposed is not null)
+        {
+            <RadzenButton Text="@(L[ForRules ? "qs.aiUseRule" : "qs.aiUse"])" Icon="check" ButtonStyle="ButtonStyle.Success"
+                          Size="ButtonSize.Small" Click="@(() => DialogService.Close(_proposed))" />
+        }
+    }
+</RadzenStack>
+
+@code {
+    /// <summary>True for an Advanced message rule: the answer is a literal or a regex, not a query.</summary>
+    [Parameter] public bool ForRules { get; set; }
+
+    private string _request = "";
+    private AiPanelState? _ai;
+    private object? _proposed;
+    private bool _aiReady;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Browser storage is reachable only once the component is interactive.
+        if (!firstRender) return;
+        _aiReady = await AiStore.HasUsableProviderAsync();
+        StateHasChanged();
+    }
+
+    private async Task RunAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_request)) return;
+        var request = _request;
+        var levels = Store.DistinctLevels();
+        var environments = Store.DistinctEnvironments().ToList();
+
+        _proposed = null;
+        var settings = (await AiStore.GetActiveAsync())?.Settings;
+        _ai = AiPanelState.Prepare(settings, L["ai.notConfigured"],
+            () => ForRules
+                ? AiFeatures.BuildSearchRulePreview(request)
+                : AiFeatures.BuildSearchQueryPreview(request, levels, environments));
+
+        // With Review off the request goes out as soon as it is built.
+        if (!State.AiReview && _ai.Preview is { } preview) await SendAsync(preview.User);
+    }
+
+    private async Task SendAsync(string text)
+    {
+        if (_ai is null) return;
+        var sending = _ai.SendAsync(UsageStore, text);
+        StateHasChanged();
+        await sending;
+
+        if (_ai.Result is { } reply)
+        {
+            try
+            {
+                if (ForRules)
+                {
+                    var rule = AiFeatures.ParseSearchRule(reply);
+                    _proposed = rule;
+                    _ai.Result = rule.Regex ? $"/{rule.Text}/" : rule.Text;
+                }
+                else
+                {
+                    var query = AiFeatures.ParseSearchQuery(reply);
+                    _proposed = query;
+                    _ai.Result = query;
+                }
+            }
+            catch (AiException e)
+            {
+                _ai.Result = null;
+                _ai.Error = e.Message;
+            }
+        }
+        StateHasChanged();
+    }
+}

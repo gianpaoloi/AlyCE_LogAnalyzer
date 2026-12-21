@@ -34,6 +34,8 @@ public static class MauiProgram
 
 			// Same log-analysis services as the server app, but singletons here: the desktop app is
 			// one user with one window, and the loaded dataset should survive a WebView reload.
+			builder.Services.AddSingleton(sp =>
+				LoadGuardrailOptions.FromConfiguration(sp.GetService<IConfiguration>()));
 			builder.Services.AddSingleton<LogStore>();
 			builder.Services.AddSingleton<LogWatcher>();
 			// Receives NLogViewer events over UDP; singleton so a capture survives a WebView reload,

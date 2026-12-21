@@ -102,7 +102,7 @@ public sealed class BuiltInTextTests : IDisposable
     [Fact]
     public void Every_built_in_prompt_has_a_name_and_text()
     {
-        Assert.Equal(8, AiPrompts.Defaults.Count);
+        Assert.Equal(10, AiPrompts.Defaults.Count);
         Assert.All(AiPrompts.Defaults, p => Assert.False(string.IsNullOrWhiteSpace(p.Value)));
         Assert.Equal(AiPrompts.Defaults.Count, AiPrompts.DefaultRows().Count);
     }

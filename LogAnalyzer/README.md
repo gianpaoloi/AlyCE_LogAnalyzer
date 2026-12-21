@@ -309,8 +309,8 @@ independent filter state.
 
 ## Notes
 
-- **DEBUG lines** are excluded by default on load (they are ~90% of volume). Tick *include DEBUG* to load
-  everything — uses much more memory.
+- **DEBUG lines** are loaded by default (they are ~90% of volume). Untick *include DEBUG* to skip them and
+  save memory; the large-load dialog also offers to skip them.
 - Low-cardinality strings are interned during load to keep memory reasonable.
 - Stack traces are stored inline in `message` with `\CRLF` markers; the UI renders them as real newlines.
 - The live watcher polls the file (default 750 ms) rather than using `FileSystemWatcher`, so it works over

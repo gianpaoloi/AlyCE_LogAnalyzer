@@ -132,7 +132,7 @@ Se non compare nulla, controlla che la porta coincida, che l'applicazione sia st
 ### Caricamento
 
 - Scrivi un percorso di cartella e premi **Carica**, oppure clicca nella casella del percorso vuota per scegliere una cartella già usata. Gli ultimi 12 percorsi vengono ricordati tra una sessione e l'altra.
-- Seleziona **include DEBUG** per caricare anche le righe di debug. Usa molta più memoria.
+- **include DEBUG** è selezionato per impostazione predefinita, quindi vengono caricate anche le righe di debug. Deselezionalo per saltarle e usare molta meno memoria.
 - L'avanzamento mostra la fase corrente, per esempio *parsing 7 / 31 files*, poi *sorting and computing statistics*.
 - Clicca l'intestazione **Carica file** per chiudere il pannello quando hai finito.
 
@@ -152,6 +152,38 @@ Se non compare nulla, controlla che la porta coincida, che l'applicazione sia st
 ### Esportazione
 
 Usa **Scarica** per esportare i risultati filtrati come CSV o come righe `.log` originali.
+
+## File grandi e ricerca
+
+### Protezione per file grandi (guardrail)
+
+- Prima del caricamento, l'app stima il numero di voci e la memoria necessaria, e li confronta con la memoria disponibile per l'app.
+- Se il caricamento sembra troppo grande, una finestra **Questo caricamento è molto grande** mostra la stima (voci, RAM, picco, RAM disponibile). Scegli **Annulla**, **Carica comunque** oppure **Carica meno**. Spunta **Non chiedere più in questa sessione** per saltare la finestra.
+- **Carica meno** carica solo l'ultima ora, 6 ore, 24 ore, 3, 7, 14 o 30 giorni, contati a ritroso dalla voce più recente dei file (non da oggi), e se vuoi salta le righe DEBUG. La stima viene ricontrollata su ciò che resta. Se un caricamento è troppo grande per essere caricato per intero, è la strada da seguire. Il pannello indica poi quale parte è stata caricata.
+- I caricamenti grandi sono progressivi: le voci lette finora sono già ricercabili mentre il resto è ancora in elaborazione, e il pannello mostra *N voci caricate finora*.
+- Se annulli un caricamento, mantieni quanto letto, indicato come **risultato parziale**. Clicca **Ricarica** per rileggere gli stessi file o la stessa cartella.
+- **Risorse → Questa app → Stimato** mostra, per l'ultimo caricamento, righe e memoria stimate accanto a quelle reali. La stessa riga compare sotto il riepilogo *Caricate…* nel pannello di caricamento.
+
+### Linguaggio di query
+
+Digita nella casella di ricerca di Esplora (anche in File e Network Live Watch):
+
+- Le parole semplici formano una frase: `connection timeout`. Combina con `AND`, `OR`, `NOT` (maiuscolo), raggruppa con le parentesi e nega con `-termine`.
+- Cerca in un campo con `campo:valore`. `level`, `env` e `company` corrispondono esattamente (aggiungi `*` per un prefisso, ad esempio `level:ERR*`). `logger`, `user`, `cid`, `thread`, `source`, `file` e `msg` corrispondono come sottostringa.
+- Le espressioni regolari vanno tra barre, con flag opzionali `i m s x`: `msg:/timeout after \d+ ms/i`.
+- Esempio: `level:ERROR AND (logger:Db OR logger:Jobs) NOT "cache miss"`.
+- Il risultato di una ricerca su dati molto grandi si calcola in background, può essere interrotto digitando altro (la ricerca parte dopo una breve pausa) e non blocca la pagina. Gli errori di sintassi compaiono accanto alla casella.
+- Una query non valida viene segnalata invece di non mostrare nulla in silenzio.
+
+### Regole avanzate (testo o regex)
+
+- Ogni riga di regola cerca un testo letterale, oppure un'espressione regolare se **Regex** è spuntato. Le righe di regola non usano il linguaggio di query.
+- Una regex che impiega troppo tempo viene interrotta dopo 250 ms.
+
+### Aiuto e AI per le query
+
+- Clicca il pulsante **i** accanto a una casella di ricerca o a una regola per vedere la sintassi con esempi.
+- Clicca il pulsante rosso con la scintilla, oppure **Chiedi all'AI di scrivere la query** nel popup di aiuto, per descrivere a parole ciò che vuoi. L'AI propone una query (o una regola); controllala e clicca **Usa**. Le proposte non valide vengono rifiutate. La richiesta viene prima mostrata in anteprima e resa anonima come ogni altra chiamata AI.
 
 ## Import da Grafana Cloud
 

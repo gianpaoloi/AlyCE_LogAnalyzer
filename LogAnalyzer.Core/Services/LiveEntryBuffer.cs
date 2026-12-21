@@ -1,4 +1,5 @@
 using LogAnalyzer.Models;
+using LogAnalyzer.Models.Query;
 
 namespace LogAnalyzer.Services;
 
@@ -76,7 +77,11 @@ public sealed class LiveEntryBuffer
         new Dictionary<string, int>(StringComparer.Ordinal);
 
     // The text filter as the producer thread sees it. Read there, written on the renderer.
+    // Parsed once when set — the same query grammar as the Explorer search box, so plain text
+    // stays a phrase and AND/OR/NOT, field:value and /regex/ work on the tail too.
     private volatile string? _text;
+    private volatile QueryNode? _query;
+    private volatile string? _queryError;
 
     private int _dirty;         // a redraw is due
     private int _bufferDirty;   // the snapshot no longer matches the ring
@@ -109,12 +114,37 @@ public sealed class LiveEntryBuffer
 
     /// <summary>
     /// The free-text filter. The only filter applied at ingest as well as at display time, so the
-    /// buffer itself holds nothing that does not match it.
+    /// buffer itself holds nothing that does not match it. Parsed with the Explorer query
+    /// grammar; an invalid query keeps the previous one in force and reports itself in
+    /// <see cref="QueryError"/> instead of silently filtering on something else.
     /// </summary>
     public string? TextFilter
     {
         get => _text;
-        set => _text = value;
+        set
+        {
+            _text = value;
+            var parsed = LogQueryParser.Parse(value);
+            if (parsed.IsValid)
+            {
+                _query = parsed.Root;
+                _queryError = null;
+            }
+            else
+            {
+                _queryError = $"{parsed.Error} (character {parsed.ErrorPosition + 1})";
+            }
+        }
+    }
+
+    /// <summary>Why the current <see cref="TextFilter"/> did not parse, or null when it did.</summary>
+    public string? QueryError => _queryError;
+
+    /// <summary>True when <paramref name="entry"/> passes the text query (or there is none).</summary>
+    private bool MatchesText(LogEntry entry)
+    {
+        var query = _query;
+        return query is null || QueryEvaluator.Matches(query, entry);
     }
 
     /// <summary>Entries currently in the ring. Approximate by nature — the producer keeps appending.</summary>
@@ -171,14 +201,13 @@ public sealed class LiveEntryBuffer
         // newest-first and cut off at MaxKept, because only the newest MaxKept can survive the ring
         // anyway: pushing the rest just to have each one evict its predecessor is work thrown away
         // by definition, and it used to be done holding the lock the renderer needs.
-        var text = _text;
-        var filtering = !string.IsNullOrWhiteSpace(text);
+        var filtering = _query is not null;
         var matched = 0;
         _keep.Clear();
         for (var i = entries.Count - 1; i >= 0; i--)
         {
             var e = entries[i];
-            if (filtering && e.Message.IndexOf(text!, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            if (filtering && !MatchesText(e)) continue;
             matched++;
             if (_keep.Count < MaxKept) _keep.Add(e);
         }
@@ -222,10 +251,13 @@ public sealed class LiveEntryBuffer
     /// </summary>
     public void Rebuild(LiveDisplayFilter filter)
     {
+        // The page normally sets TextFilter first, but Rebuild honours the text it is handed:
+        // a different value re-parses (and an invalid one keeps the previous query, as in the setter).
+        if (!string.Equals(filter.Text, _text, StringComparison.Ordinal)) TextFilter = filter.Text;
+
         var levels = AsCollection(filter.Levels);
         var envs = AsCollection(filter.Environments);
         var companies = AsCollection(filter.Companies);
-        var text = filter.Text;
 
         IEnumerable<LogEntry> q = _frozen ?? SnapshotBuffer();
         if (levels.Count > 0) q = q.Where(e => levels.Contains(e.Level));
@@ -234,9 +266,10 @@ public sealed class LiveEntryBuffer
         if (!string.IsNullOrEmpty(filter.LoggerPrefix))
             q = q.Where(e => LogFilter.MatchesPrefix(e.Logger, filter.LoggerPrefix));
         // Also applied here, not just at ingest, so narrowing the box drops the entries already
-        // buffered under the previous one instead of leaving them on screen.
-        if (!string.IsNullOrWhiteSpace(text))
-            q = q.Where(e => e.Message.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0);
+        // buffered under the previous one instead of leaving them on screen. The parsed query
+        // comes from TextFilter, which the page sets before rebuilding.
+        if (_query is not null)
+            q = q.Where(MatchesText);
         // The Message and Time column headers. Display-only: unlike the text box they do not gate
         // the tail, so widening them brings back what is still buffered.
         var message = filter.Message;

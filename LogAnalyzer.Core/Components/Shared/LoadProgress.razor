@@ -28,6 +28,10 @@
             if (Store.BusyText is { } busy) return busy;
             if (Store.FilesTotal == 0) return L["loadprogress.lookingForFiles"];
             if (Store.FilesProcessed >= Store.FilesTotal) return L["loadprogress.sorting"];
+            if (!Compact && Store.BytesTotal > 0)
+                return L["loadprogress.parsingBytes",
+                    LoadEstimate.FormatBytes(Store.BytesRead), LoadEstimate.FormatBytes(Store.BytesTotal),
+                    Store.EntriesParsed.ToString("N0")];
             return Compact
                 ? L["loadprogress.loadingCompact", Store.FilesProcessed, Store.FilesTotal]
                 : L["loadprogress.parsing", Store.FilesProcessed, Store.FilesTotal, Store.EntriesParsed.ToString("N0")];

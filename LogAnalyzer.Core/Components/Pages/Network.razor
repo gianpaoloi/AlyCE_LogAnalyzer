@@ -64,12 +64,18 @@
             @* Applies to the buffered events as well as to the incoming ones, so editing it changes
                what is on screen straight away instead of only affecting what arrives next. *@
             <RadzenTextBox @bind-Value="State.NetworkText" @bind-Value:after="OnTextFilterChanged"
-                           Placeholder="@(L["network.textFilter"])" style="flex:1; min-width:220px" />
+                           Placeholder="@(L["network.textFilter"])" title="@(L["explorer.searchSyntax"])" style="flex:1; min-width:220px" />
+            <QueryHelpButton OnUse="UseAiQuery" />
+            <QueryAiButton OnUse="UseAiQuery" />
             <RadzenDropDown @bind-Value="State.NetworkColumns" Multiple="true" AllowClear="true" Chips="true"
                             Placeholder="@(L["network.addColumns"])" Data="@LogColumns.Network"
                             TextProperty="Title" ValueProperty="Key" TValue="IEnumerable<string>" Style="width:300px" />
             <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["network.filterHint"]</RadzenText>
         </RadzenStack>
+        @if (_buffer.QueryError is not null)
+        {
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-text-danger">@L["live.queryError", _buffer.QueryError]</RadzenText>
+        }
 
         @* The sender's half of the setup. Shown here rather than only in the README because a page
            that is listening correctly and a page nobody is sending to look exactly the same. *@
@@ -241,6 +247,12 @@
     /// The text box gates the ingest as well as the display, so the buffer has to be told before it
     /// is re-filtered against the new value.
     /// </summary>
+    private void UseAiQuery(string query)
+    {
+        State.NetworkText = query;
+        OnTextFilterChanged();
+    }
+
     private void OnTextFilterChanged()
     {
         _buffer.TextFilter = State.NetworkText;

@@ -25,6 +25,12 @@ public sealed class SessionState
     public bool LoadPanelSyncedOnce { get; set; }
 
     /// <summary>
+    /// The user ticked "don't ask again this session" on the size-guardrail dialog. Only the
+    /// confirmation is skipped: a load past the block threshold is still refused.
+    /// </summary>
+    public bool LoadGuardrailDismissed { get; set; }
+
+    /// <summary>
     /// Backing store for the multi-select filters below, which are never null.
     /// <para>
     /// Clicking a Radzen dropdown's clear (×) writes <c>default(TValue)</c> back through

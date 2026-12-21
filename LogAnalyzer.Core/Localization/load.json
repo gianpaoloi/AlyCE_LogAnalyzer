@@ -1,26 +1,204 @@
 {
-  "load.expand": { "en": "Expand load files", "it": "Espandi il caricamento dei file", "sq": "Zgjero ngarkimin e skedarëve" },
-  "load.collapse": { "en": "Collapse load files", "it": "Comprimi il caricamento dei file", "sq": "Palos ngarkimin e skedarëve" },
-  "load.heading": { "en": "Load files", "it": "Carica file", "sq": "Ngarko skedarë" },
-  "load.summary": { "en": "{0} entries · {1} files · {2}", "it": "{0} voci · {1} file · {2}", "sq": "{0} rreshta · {1} skedarë · {2}" },
-  "load.nothingLoaded": { "en": "nothing loaded", "it": "nessun file caricato", "sq": "asnjë skedar i ngarkuar" },
-  "load.includeDebug": { "en": "include DEBUG", "it": "includi DEBUG", "sq": "përfshi DEBUG" },
-  "load.includeDebugTip": { "en": "Including DEBUG uses much more memory", "it": "Includere DEBUG usa molta più memoria", "sq": "Përfshirja e DEBUG përdor shumë më tepër memorie" },
-  "load.cancel": { "en": "Cancel", "it": "Annulla", "sq": "Anulo" },
-  "load.paste": { "en": "Paste", "it": "Incolla", "sq": "Ngjit" },
-  "load.pasteTip": { "en": "Load log lines copied to the clipboard (or press Ctrl+V anywhere on the page)", "it": "Carica le righe di log copiate negli appunti (oppure premi Ctrl+V in un punto qualsiasi della pagina)", "sq": "Ngarko rreshtat e log-ut të kopjuara në clipboard (ose shtyp Ctrl+V kudo në faqe)" },
-  "load.grafanaTip": { "en": "Load log lines from a Grafana Cloud Loki query", "it": "Carica le righe di log da una query Loki di Grafana Cloud", "sq": "Ngarko rreshtat e log-ut nga një kërkesë Loki e Grafana Cloud" },
-  "load.clear": { "en": "Clear", "it": "Svuota", "sq": "Pastro" },
-  "load.reload": { "en": "Reload", "it": "Ricarica", "sq": "Ringarko" },
-  "load.reloadTip": { "en": "Clear the loaded data and read the same files or folder from disk again", "it": "Svuota i dati caricati e rileggi di nuovo gli stessi file o la stessa cartella dal disco", "sq": "Pastro të dhënat e ngarkuara dhe lexo prapë të njëjtat skedarë ose dosje nga disku" },
-  "load.reloadDisabledTip": { "en": "Only data loaded from files or a folder on disk can be reloaded. Load it again instead.", "it": "Si possono ricaricare solo i dati caricati da file o cartelle sul disco. Caricali di nuovo.", "sq": "Vetëm të dhënat e ngarkuara nga skedarë ose dosje në disk mund të ringarkohen. Ngarkoji përsëri." },
-  "load.dropHint": { "en": "Click to load log files, a zip or a Grafana .json export, or drop them here.", "it": "Clicca per caricare file di log, un file zip o un export .json di Grafana, oppure trascinali qui.", "sq": "Kliko për të ngarkuar skedarë log-u, një zip ose një eksport Grafana .json, ose lësho ata këtu." },
-  "load.loadingLogs": { "en": "Loading logs…", "it": "Caricamento dei log…", "sq": "Po ngarkohen log-et…" },
-  "load.clipboardBlocked": { "en": "Clipboard access is blocked here — press Ctrl+V on the page instead.", "it": "L'accesso agli appunti è bloccato qui: premi invece Ctrl+V nella pagina.", "sq": "Qasja te clipboard-i është bllokuar këtu — shtyp Ctrl+V në faqe." },
-  "load.clipboardEmpty": { "en": "The clipboard is empty.", "it": "Gli appunti sono vuoti.", "sq": "Clipboard-i është bosh." },
-  "load.tooManyFiles": { "en": "Too many files at once — drop at most {0}.", "it": "Troppi file insieme: trascinane al massimo {0}.", "sq": "Shumë skedarë njëherësh — lësho jo më shumë se {0}." },
-  "load.mixedTypes": { "en": "Use one ZIP file or one/more LOG or JSON files, not both together.", "it": "Usa un solo file ZIP oppure uno o più file LOG o JSON, non entrambi insieme.", "sq": "Përdor një skedar ZIP ose një apo më shumë skedarë LOG ose JSON, jo të dyja së bashku." },
-  "load.unsupported": { "en": "Only .zip, .log and .json files are supported.", "it": "Sono supportati solo i file .zip, .log e .json.", "sq": "Mbështeten vetëm skedarët .zip, .log dhe .json." },
-  "load.loadedSummary": { "en": "Loaded <b>{0}</b> entries from <b>{1}</b> files · {2}", "it": "Caricate <b>{0}</b> voci da <b>{1}</b> file · {2}", "sq": "U ngarkuan <b>{0}</b> rreshta nga <b>{1}</b> skedarë · {2}" },
-  "load.grafanaDialogTitle": { "en": "Import from Grafana", "it": "Importa da Grafana", "sq": "Importo nga Grafana" }
+  "load.expand": {
+    "en": "Expand load files",
+    "it": "Espandi il caricamento dei file",
+    "sq": "Zgjero ngarkimin e skedarëve"
+  },
+  "load.collapse": {
+    "en": "Collapse load files",
+    "it": "Comprimi il caricamento dei file",
+    "sq": "Palos ngarkimin e skedarëve"
+  },
+  "load.heading": {
+    "en": "Load files",
+    "it": "Carica file",
+    "sq": "Ngarko skedarë"
+  },
+  "load.summary": {
+    "en": "{0} entries · {1} files · {2}",
+    "it": "{0} voci · {1} file · {2}",
+    "sq": "{0} rreshta · {1} skedarë · {2}"
+  },
+  "load.nothingLoaded": {
+    "en": "nothing loaded",
+    "it": "nessun file caricato",
+    "sq": "asnjë skedar i ngarkuar"
+  },
+  "load.includeDebug": {
+    "en": "include DEBUG",
+    "it": "includi DEBUG",
+    "sq": "përfshi DEBUG"
+  },
+  "load.includeDebugTip": {
+    "en": "Including DEBUG uses much more memory",
+    "it": "Includere DEBUG usa molta più memoria",
+    "sq": "Përfshirja e DEBUG përdor shumë më tepër memorie"
+  },
+  "load.cancel": {
+    "en": "Cancel",
+    "it": "Annulla",
+    "sq": "Anulo"
+  },
+  "load.paste": {
+    "en": "Paste",
+    "it": "Incolla",
+    "sq": "Ngjit"
+  },
+  "load.pasteTip": {
+    "en": "Load log lines copied to the clipboard (or press Ctrl+V anywhere on the page)",
+    "it": "Carica le righe di log copiate negli appunti (oppure premi Ctrl+V in un punto qualsiasi della pagina)",
+    "sq": "Ngarko rreshtat e log-ut të kopjuara në clipboard (ose shtyp Ctrl+V kudo në faqe)"
+  },
+  "load.grafanaTip": {
+    "en": "Load log lines from a Grafana Cloud Loki query",
+    "it": "Carica le righe di log da una query Loki di Grafana Cloud",
+    "sq": "Ngarko rreshtat e log-ut nga një kërkesë Loki e Grafana Cloud"
+  },
+  "load.clear": {
+    "en": "Clear",
+    "it": "Svuota",
+    "sq": "Pastro"
+  },
+  "load.dropHint": {
+    "en": "Click to load log files, a zip or a Grafana .json export, or drop them here.",
+    "it": "Clicca per caricare file di log, un file zip o un export .json di Grafana, oppure trascinali qui.",
+    "sq": "Kliko për të ngarkuar skedarë log-u, një zip ose një eksport Grafana .json, ose lësho ata këtu."
+  },
+  "load.loadingLogs": {
+    "en": "Loading logs…",
+    "it": "Caricamento dei log…",
+    "sq": "Po ngarkohen log-et…"
+  },
+  "load.clipboardBlocked": {
+    "en": "Clipboard access is blocked here — press Ctrl+V on the page instead.",
+    "it": "L'accesso agli appunti è bloccato qui: premi invece Ctrl+V nella pagina.",
+    "sq": "Qasja te clipboard-i është bllokuar këtu — shtyp Ctrl+V në faqe."
+  },
+  "load.clipboardEmpty": {
+    "en": "The clipboard is empty.",
+    "it": "Gli appunti sono vuoti.",
+    "sq": "Clipboard-i është bosh."
+  },
+  "load.tooManyFiles": {
+    "en": "Too many files at once — drop at most {0}.",
+    "it": "Troppi file insieme: trascinane al massimo {0}.",
+    "sq": "Shumë skedarë njëherësh — lësho jo më shumë se {0}."
+  },
+  "load.mixedTypes": {
+    "en": "Use one ZIP file or one/more LOG or JSON files, not both together.",
+    "it": "Usa un solo file ZIP oppure uno o più file LOG o JSON, non entrambi insieme.",
+    "sq": "Përdor një skedar ZIP ose një apo më shumë skedarë LOG ose JSON, jo të dyja së bashku."
+  },
+  "load.unsupported": {
+    "en": "Only .zip, .log and .json files are supported.",
+    "it": "Sono supportati solo i file .zip, .log e .json.",
+    "sq": "Mbështeten vetëm skedarët .zip, .log dhe .json."
+  },
+  "load.loadedSummary": {
+    "en": "Loaded <b>{0}</b> entries from <b>{1}</b> files · {2}",
+    "it": "Caricate <b>{0}</b> voci da <b>{1}</b> file · {2}",
+    "sq": "U ngarkuan <b>{0}</b> rreshta nga <b>{1}</b> skedarë · {2}"
+  },
+  "load.grafanaDialogTitle": {
+    "en": "Import from Grafana",
+    "it": "Importa da Grafana",
+    "sq": "Importo nga Grafana"
+  },
+  "load.guardrailTitle": {
+    "en": "This load is very large",
+    "it": "Questo caricamento è molto grande",
+    "sq": "Ky ngarkim është shumë i madh"
+  },
+  "load.guardrailBody": {
+    "en": "Source: {0} · ~{1} entries estimated · estimated RAM {2} (peak {3}) of {4} available. Loading it may slow the app down or run it out of memory.",
+    "it": "Sorgente: {0} · ~{1} voci stimate · RAM stimata {2} (picco {3}) su {4} disponibili. Il caricamento potrebbe rallentare l'app o esaurire la memoria.",
+    "sq": "Burimi: {0} · ~{1} rreshta të vlerësuar · RAM e vlerësuar {2} (piku {3}) nga {4} në dispozicion. Ngarkimi mund ta ngadalësojë aplikacionin ose të mbarojë memorien."
+  },
+  "load.guardrailAppend": {
+    "en": "Includes the {0} entries already loaded, which stay in memory.",
+    "it": "Include le {0} voci già caricate, che restano in memoria.",
+    "sq": "Përfshin {0} rreshtat e ngarkuar tashmë, që mbeten në memorie."
+  },
+  "load.guardrailDontAsk": {
+    "en": "Don't ask again this session",
+    "it": "Non chiedere più in questa sessione",
+    "sq": "Mos pyet përsëri në këtë sesion"
+  },
+  "load.guardrailLoadAnyway": {
+    "en": "Load anyway",
+    "it": "Carica comunque",
+    "sq": "Ngarko gjithsesi"
+  },
+  "load.guardrailBlocked": {
+    "en": "This is too large to load in full on this machine. Pick a smaller part to load instead.",
+    "it": "È troppo grande per essere caricato per intero su questo computer. Scegli invece una parte più piccola da caricare.",
+    "sq": "Është shumë i madh për t'u ngarkuar i plotë në këtë kompjuter. Zgjidh në vend të kësaj një pjesë më të vogël për ta ngarkuar."
+  },
+  "load.guardrailLess": {
+    "en": "Or load less",
+    "it": "Oppure carica meno",
+    "sq": "Ose ngarko më pak"
+  },
+  "load.guardrailLessHelp": {
+    "en": "Only the entries within the chosen span before the newest entry are loaded. The estimate is checked again for what is left.",
+    "it": "Vengono caricate solo le voci comprese nell'intervallo scelto prima della voce più recente. La stima viene ricontrollata su ciò che resta.",
+    "sq": "Ngarkohen vetëm hyrjet brenda intervalit të zgjedhur para hyrjes më të fundit. Vlerësimi kontrollohet përsëri për atë që mbetet."
+  },
+  "load.guardrailWindow": {
+    "en": "Time span",
+    "it": "Intervallo",
+    "sq": "Intervali"
+  },
+  "load.guardrailWindowAll": {
+    "en": "Whole input",
+    "it": "Tutto l'input",
+    "sq": "I gjithë burimi"
+  },
+  "load.guardrailWin1h": { "en": "Last hour", "it": "Ultima ora", "sq": "Ora e fundit" },
+  "load.guardrailWin6h": { "en": "Last 6 hours", "it": "Ultime 6 ore", "sq": "6 orët e fundit" },
+  "load.guardrailWin24h": { "en": "Last 24 hours", "it": "Ultime 24 ore", "sq": "24 orët e fundit" },
+  "load.guardrailWin3d": { "en": "Last 3 days", "it": "Ultimi 3 giorni", "sq": "3 ditët e fundit" },
+  "load.guardrailWin7d": { "en": "Last 7 days", "it": "Ultimi 7 giorni", "sq": "7 ditët e fundit" },
+  "load.guardrailWin14d": { "en": "Last 14 days", "it": "Ultimi 14 giorni", "sq": "14 ditët e fundit" },
+  "load.guardrailWin30d": { "en": "Last 30 days", "it": "Ultimi 30 giorni", "sq": "30 ditët e fundit" },
+  "load.guardrailSkipDebug": {
+    "en": "Skip DEBUG lines",
+    "it": "Salta le righe DEBUG",
+    "sq": "Kapërce rreshtat DEBUG"
+  },
+  "load.guardrailLoadLess": {
+    "en": "Load less",
+    "it": "Carica meno",
+    "sq": "Ngarko më pak"
+  },
+  "load.restrictionNote": {
+    "en": "Only part of the input was loaded: {0}. Load again to choose a different part.",
+    "it": "È stata caricata solo una parte dell'input: {0}. Ricarica per scegliere un'altra parte.",
+    "sq": "U ngarkua vetëm një pjesë e burimit: {0}. Ringarko për të zgjedhur një pjesë tjetër."
+  },
+  "load.partialSoFar": {
+    "en": "{0} entries loaded so far — already searchable while the rest parses.",
+    "it": "{0} righe caricate finora — già ricercabili mentre il resto viene analizzato.",
+    "sq": "{0} rreshta të ngarkuar deri tani — tashmë të kërkueshëm ndërsa pjesa tjetër analizohet."
+  },
+  "load.partialResult": {
+    "en": "Partial result: the load was cancelled, so this is not the whole input. Load again to get everything.",
+    "it": "Risultato parziale: il caricamento è stato annullato, quindi non è tutto l'input. Ricarica per avere tutto.",
+    "sq": "Rezultat i pjesshëm: ngarkimi u anulua, prandaj kjo nuk është e gjithë hyrja. Ngarko përsëri për të marrë gjithçka."
+  },
+  "load.reload": {
+    "en": "Reload",
+    "it": "Ricarica",
+    "sq": "Ringarko"
+  },
+  "load.reloadTip": {
+    "en": "Clear the loaded data and read the same files or folder from disk again",
+    "it": "Svuota i dati caricati e rileggi di nuovo gli stessi file o la stessa cartella dal disco",
+    "sq": "Pastro të dhënat e ngarkuara dhe lexo prapë të njëjtat skedarë ose dosje nga disku"
+  },
+  "load.reloadDisabledTip": {
+    "en": "Only data loaded from files or a folder on disk can be reloaded. Load it again instead.",
+    "it": "Si possono ricaricare solo i dati caricati da file o cartelle sul disco. Caricali di nuovo.",
+    "sq": "Vetëm të dhënat e ngarkuara nga skedarë ose dosje në disk mund të ringarkohen. Ngarkoji përsëri."
+  }
 }

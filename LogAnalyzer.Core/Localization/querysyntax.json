@@ -1,0 +1,93 @@
+{
+  "qs.tooltip": { "en": "How the search syntax works", "it": "Come funziona la sintassi di ricerca", "sq": "Si funksionon sintaksa e kërkimit" },
+  "qs.title": { "en": "Search syntax", "it": "Sintassi di ricerca", "sq": "Sintaksa e kërkimit" },
+  "qs.rulesNote": {
+    "en": "<b>Advanced message filters:</b> the text of a filter row is searched literally in the message, or as a regular expression when <b>.*</b> is on; <b>AND</b>/<b>OR</b> are not interpreted there. To combine terms, use the search box of the toolbar, which understands everything below. Several filter rows already combine: all <i>Include</i> rows must match and no <i>Exclude</i> row may match.",
+    "it": "<b>Filtri avanzati sul messaggio:</b> il testo di una riga di filtro viene cercato alla lettera nel messaggio, oppure come espressione regolare se <b>.*</b> è attivo; <b>AND</b>/<b>OR</b> non vengono interpretati qui. Per combinare più termini usa la casella di ricerca della barra, che capisce tutto quanto segue. Più righe di filtro si combinano già tra loro: tutte le righe <i>Include</i> devono corrispondere e nessuna riga <i>Exclude</i> deve corrispondere.",
+    "sq": "<b>Filtrat e avancuar të mesazhit:</b> teksti i një rreshti filtri kërkohet fjalë për fjalë në mesazh, ose si shprehje e rregullt kur <b>.*</b> është aktiv; <b>AND</b>/<b>OR</b> nuk interpretohen këtu. Për të kombinuar terma përdor kutinë e kërkimit të shiritit, që kupton gjithçka më poshtë. Disa rreshta filtri kombinohen tashmë: të gjithë rreshtat <i>Include</i> duhet të përputhen dhe asnjë rresht <i>Exclude</i> nuk duhet të përputhet."
+  },
+  "qs.intro": {
+    "en": "Plain text is searched in the message as one phrase, case-insensitively. As soon as you use any syntax below, the whole text is read as a query and words side by side are combined with AND. The query also combines with the checkboxes and column filters: <code>level:ERROR</code> with only INFO selected finds nothing.",
+    "it": "Il testo semplice viene cercato nel messaggio come un'unica frase, senza distinguere maiuscole e minuscole. Appena usi una delle sintassi seguenti, tutto il testo è letto come query e le parole affiancate sono combinate con AND. La query si combina anche con le caselle e i filtri delle colonne: <code>level:ERROR</code> con solo INFO selezionato non trova nulla.",
+    "sq": "Teksti i thjeshtë kërkohet në mesazh si një frazë e vetme, pa dallim shkronjash të mëdha e të vogla. Sapo përdor ndonjë sintaksë më poshtë, i gjithë teksti lexohet si kërkesë dhe fjalët krah për krah kombinohen me AND. Kërkesa kombinohet edhe me kutitë dhe filtrat e kolonave: <code>level:ERROR</code> me vetëm INFO të zgjedhur nuk gjen asgjë."
+  },
+  "qs.operatorsTitle": { "en": "Operators", "it": "Operatori", "sq": "Operatorët" },
+  "qs.and": {
+    "en": "<code>a AND b</code> — both must match (words side by side mean the same).",
+    "it": "<code>a AND b</code> — devono corrispondere entrambi (anche le parole affiancate hanno lo stesso significato).",
+    "sq": "<code>a AND b</code> — duhet të përputhen të dy (fjalët krah për krah kanë të njëjtin kuptim)."
+  },
+  "qs.or": {
+    "en": "<code>a OR b</code> — either one matches.",
+    "it": "<code>a OR b</code> — ne basta uno.",
+    "sq": "<code>a OR b</code> — mjafton njëri."
+  },
+  "qs.not": {
+    "en": "<code>NOT a</code> or <code>-a</code> — excludes what matches. AND, OR and NOT must be uppercase; lowercase words are ordinary text.",
+    "it": "<code>NOT a</code> oppure <code>-a</code> — esclude ciò che corrisponde. AND, OR e NOT vanno in maiuscolo; le parole minuscole sono testo normale.",
+    "sq": "<code>NOT a</code> ose <code>-a</code> — përjashton atë që përputhet. AND, OR dhe NOT duhen me shkronja të mëdha; fjalët me shkronja të vogla janë tekst i zakonshëm."
+  },
+  "qs.parens": {
+    "en": "<code>( … )</code> — groups terms. NOT binds tighter than AND, and AND tighter than OR.",
+    "it": "<code>( … )</code> — raggruppa i termini. NOT lega più di AND, e AND più di OR.",
+    "sq": "<code>( … )</code> — grupon termat. NOT lidh më fort se AND, dhe AND më fort se OR."
+  },
+  "qs.phrase": {
+    "en": "<code>\"disk full\"</code> — an exact phrase, spaces included.",
+    "it": "<code>\"disk full\"</code> — una frase esatta, spazi inclusi.",
+    "sq": "<code>\"disk full\"</code> — një frazë e saktë, me hapësira."
+  },
+  "qs.fieldsTitle": { "en": "Fields", "it": "Campi", "sq": "Fushat" },
+  "qs.facets": {
+    "en": "<code>level:</code> <code>env:</code> <code>company:</code> — exact match, case-insensitive; a trailing <code>*</code> makes it a prefix (<code>company:AC*</code>). They use the facet indexes, so they are the fastest terms.",
+    "it": "<code>level:</code> <code>env:</code> <code>company:</code> — corrispondenza esatta, senza distinzione di maiuscole; un <code>*</code> finale la rende un prefisso (<code>company:AC*</code>). Usano gli indici, quindi sono i termini più veloci.",
+    "sq": "<code>level:</code> <code>env:</code> <code>company:</code> — përputhje e saktë, pa dallim shkronjash; një <code>*</code> në fund e bën parashtesë (<code>company:AC*</code>). Përdorin indekset, prandaj janë termat më të shpejtë."
+  },
+  "qs.textFields": {
+    "en": "<code>logger:</code> <code>user:</code> <code>cid:</code> <code>thread:</code> <code>source:</code> — the text appears anywhere in that field.",
+    "it": "<code>logger:</code> <code>user:</code> <code>cid:</code> <code>thread:</code> <code>source:</code> — il testo compare in un punto qualsiasi del campo.",
+    "sq": "<code>logger:</code> <code>user:</code> <code>cid:</code> <code>thread:</code> <code>source:</code> — teksti shfaqet kudo në atë fushë."
+  },
+  "qs.msg": {
+    "en": "<code>msg:</code> — the message (the default when no field is given). An unknown field name is an error, not a silent text search.",
+    "it": "<code>msg:</code> — il messaggio (il predefinito quando non si indica un campo). Un nome di campo sconosciuto è un errore, non una ricerca testuale silenziosa.",
+    "sq": "<code>msg:</code> — mesazhi (parazgjedhja kur nuk jepet fushë). Një emër fushe i panjohur është gabim, jo kërkim i heshtur teksti."
+  },
+  "qs.regexTitle": { "en": "Regular expressions", "it": "Espressioni regolari", "sq": "Shprehjet e rregullta" },
+  "qs.regex": {
+    "en": "<code>/pattern/</code> or <code>field:/pattern/</code> — optional flags after the closing slash: <code>i</code> <code>m</code> <code>s</code> <code>x</code>. Case-insensitive by default. A <code>/</code> inside a word such as a path is plain text.",
+    "it": "<code>/pattern/</code> oppure <code>campo:/pattern/</code> — flag facoltativi dopo la barra di chiusura: <code>i</code> <code>m</code> <code>s</code> <code>x</code>. Per impostazione predefinita non distingue le maiuscole. Una <code>/</code> dentro una parola, come in un percorso, è testo normale.",
+    "sq": "<code>/pattern/</code> ose <code>fusha:/pattern/</code> — flamuj opsionalë pas vijës së mbylljes: <code>i</code> <code>m</code> <code>s</code> <code>x</code>. Pa dallim shkronjash si parazgjedhje. Një <code>/</code> brenda një fjale, si në një rrugë, është tekst i zakonshëm."
+  },
+  "qs.regexSafety": {
+    "en": "Patterns run on a non-backtracking engine where possible, so they cannot hang the search. Lookarounds and backreferences use the classic engine with a 100 ms limit per row; if too many rows time out the search is refused rather than giving incomplete results.",
+    "it": "Dove possibile i pattern usano un motore senza backtracking, quindi non possono bloccare la ricerca. Lookaround e backreference usano il motore classico con un limite di 100 ms per riga; se troppe righe vanno in timeout la ricerca viene rifiutata invece di dare risultati incompleti.",
+    "sq": "Ku është e mundur, modelet ekzekutohen me motor pa backtracking, prandaj nuk mund ta bllokojnë kërkimin. Lookaround dhe backreference përdorin motorin klasik me kufi 100 ms për rresht; nëse shumë rreshta skadojnë, kërkimi refuzohet në vend që të jepen rezultate të paplota."
+  },
+  "qs.examplesTitle": { "en": "Examples", "it": "Esempi", "sq": "Shembuj" },
+  "qs.ex1": { "en": "plain text: the phrase as written", "it": "testo semplice: la frase così com'è", "sq": "tekst i thjeshtë: fraza siç është shkruar" },
+  "qs.ex2": { "en": "both words anywhere in the message", "it": "entrambe le parole in un punto qualsiasi del messaggio", "sq": "të dy fjalët kudo në mesazh" },
+  "qs.notes": {
+    "en": "An invalid query keeps the previous results and says which character is wrong. Queries are limited to 2,000 characters, 32 levels of parentheses and 100 terms.",
+    "it": "Una query non valida mantiene i risultati precedenti e indica quale carattere è sbagliato. Le query sono limitate a 2.000 caratteri, 32 livelli di parentesi e 100 termini.",
+    "sq": "Një kërkesë e pavlefshme i mban rezultatet e mëparshme dhe tregon cili karakter është i gabuar. Kërkesat kufizohen në 2.000 karaktere, 32 nivele kllapash dhe 100 terma."
+  },
+  "qs.aiTitle": { "en": "Ask AI to write the query", "it": "Chiedi all'AI di scrivere la query", "sq": "Kërkoji AI-së të shkruajë kërkesën" },
+  "qs.aiHint": {
+    "en": "Describe what you are looking for in plain words. Only your request and the level and environment names of this file are sent, after you review them. The query is checked before it is offered.",
+    "it": "Descrivi con parole semplici cosa cerchi. Vengono inviati solo la tua richiesta e i nomi di livelli e ambienti di questo file, dopo la tua revisione. La query viene verificata prima di essere proposta.",
+    "sq": "Përshkruaj me fjalë të thjeshta çfarë kërkon. Dërgohen vetëm kërkesa jote dhe emrat e niveleve dhe mjediseve të këtij skedari, pasi i shqyrton. Kërkesa kontrollohet para se të propozohet."
+  },
+  "qs.aiPlaceholder": { "en": "e.g. payment errors in production, excluding health checks", "it": "es. errori di pagamento in produzione, senza gli health check", "sq": "p.sh. gabime pagesash në prodhim, pa health check" },
+  "qs.aiButton": { "en": "Write query", "it": "Scrivi query", "sq": "Shkruaj kërkesën" },
+  "qs.aiProposed": { "en": "Proposed query", "it": "Query proposta", "sq": "Kërkesa e propozuar" },
+  "qs.aiUse": { "en": "Use this query", "it": "Usa questa query", "sq": "Përdor këtë kërkesë" },
+  "qs.aiRuleTitle": { "en": "Ask AI to write the filter", "it": "Chiedi all'AI di scrivere il filtro", "sq": "Kërkoji AI-së të shkruajë filtrin" },
+  "qs.aiRuleHint": {
+    "en": "Describe the messages to match in plain words. The AI writes the rule text, as plain text or as a regular expression, and you can check it before using it. Only your request is sent, after you review it.",
+    "it": "Descrivi a parole i messaggi da trovare. L'AI scrive il testo della regola, come testo semplice o come espressione regolare, e puoi controllarlo prima di usarlo. Viene inviata solo la tua richiesta, dopo la tua revisione.",
+    "sq": "Përshkruaj me fjalë mesazhet që do të gjenden. AI shkruan tekstin e rregullit, si tekst i thjeshtë ose si shprehje e rregullt, dhe mund ta kontrollosh para përdorimit. Dërgohet vetëm kërkesa jote, pasi e shqyrton."
+  },
+  "qs.aiRuleButton": { "en": "Write filter", "it": "Scrivi filtro", "sq": "Shkruaj filtrin" },
+  "qs.aiUseRule": { "en": "Use in this filter", "it": "Usa in questo filtro", "sq": "Përdor në këtë filtër" }
+}

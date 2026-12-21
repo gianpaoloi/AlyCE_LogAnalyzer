@@ -85,6 +85,15 @@ public static class ResourceReport
         });
     }
 
+    /// <summary>"estimated ~X, real Y" for the rows of the last load.</summary>
+    public static string EstimatedRows(LoadMetrics load) =>
+        $"estimated ~{load.EstimatedEntries:N0}, real {load.Rows:N0}" +
+        (load.EstimateAccuracy is { } a ? $" (real = {a:P0} of estimated)" : "");
+
+    /// <summary>"estimated X, real Y" for the memory of the last load; real is the managed heap growth, garbage included.</summary>
+    public static string EstimatedMemory(LoadMetrics load) =>
+        $"estimated {Format(load.EstimatedRamBytes)}, real {Format(Math.Max(0, load.HeapDeltaBytes ?? 0))}";
+
     public static ResourcePanel AppPanel(ResourceReportInput input, bool locations = true)
     {
         var s = input.Snapshot;
@@ -114,6 +123,12 @@ public static class ResourceReport
             lines.Add(new("Rows per second", load.RowsPerSecond.ToString("N0", CultureInfo.InvariantCulture)));
             lines.Add(new("Bytes read", load.Bytes is long bytes ? Format(bytes) : "not known"));
             lines.Add(new("Last load result", load.Succeeded ? "ok" : "failed or cancelled"));
+            if (load.EstimatedEntries > 0)
+            {
+                lines.Add(new("Estimated rows (last load)", EstimatedRows(load)));
+                if (load.HeapDeltaBytes is not null)
+                    lines.Add(new("Estimated memory (last load)", EstimatedMemory(load)));
+            }
         }
 
         if (input.Grafana is { } download)

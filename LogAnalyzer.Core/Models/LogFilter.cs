@@ -1,3 +1,5 @@
+using LogAnalyzer.Models.Query;
+
 namespace LogAnalyzer.Models;
 
 /// <summary>Criteria used to filter log entries in the explorer and the live view.</summary>
@@ -13,6 +15,13 @@ public sealed class LogFilter
     public HashSet<string> Companies { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public string? Text { get; set; }
+
+    /// <summary>
+    /// Parsed search-box query (operators, fields, regex). Composes in AND with everything
+    /// else here, checkbox facets included: <c>level:ERROR</c> in the query with only INFO
+    /// ticked matches nothing, which is correct and visible as a zero count.
+    /// </summary>
+    public QueryNode? Query { get; set; }
 
     /// <summary>
     /// Line filters on the message, combined with AND: an entry must match every active include and
@@ -32,7 +41,10 @@ public sealed class LogFilter
     public DateTime? From { get; set; }
     public DateTime? To { get; set; }
 
-    public bool Matches(LogEntry e)
+    public bool Matches(LogEntry e) => Matches(e, null);
+
+    /// <summary>As <see cref="Matches(LogEntry)"/>, counting regex timeouts into <paramref name="stats"/>.</summary>
+    public bool Matches(LogEntry e, QueryEvaluationStats? stats)
     {
         if (Levels.Count > 0 && !Levels.Contains(e.Level)) return false;
         if (From is { } f && e.Time < f) return false;
@@ -62,6 +74,8 @@ public sealed class LogFilter
             e.Message.IndexOf(Text, StringComparison.OrdinalIgnoreCase) < 0)
             return false;
 
+        if (Query is not null && !QueryEvaluator.Matches(Query, e, stats))
+            return false;
         foreach (var rule in MessageRules)
         {
             if (!rule.IsActive) continue;
