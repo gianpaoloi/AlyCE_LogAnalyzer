@@ -345,7 +345,7 @@ page on GitHub. The glyph beside it copies the full version including the commit
 (`1.2.3+fe12a13c…`), which is what to paste into a bug report.
 
 That value is read from the assembly at runtime, so it cannot go stale. A **local development build**
-has no tag to take a version from and will show `1.2.9` (the `ApplicationDisplayVersion` fallback in
+has no tag to take a version from and will show `1.2.10` (the `ApplicationDisplayVersion` fallback in
 `LogAnalyzer.Maui.csproj`) with the commit you built from — which is exactly how you can tell a dev
 build from a released one.
 
@@ -401,7 +401,9 @@ The fallbacks and the winget manifests are the part a tag cannot reach, so
 | `-WhatIf` | Lists every change and writes nothing. Worth running first. |
 | `-Date 2026-09-30` | Dates the changelog heading something other than today. |
 | `-NoChangelog` | Version numbers only — leaves `CHANGELOG.md` alone. |
-| `-Tag` | Creates the annotated tag `v1.2.3` locally. Never pushes. |
+| `-PullRequest` | After the edits: creates branch `release/v1.2.3`, commits, pushes it and opens a PR into `main` with `gh`. Needs a clean tree. |
+| `-BaseBranch main` | The PR target, and the branch `-Tag` must be run on. |
+| `-Tag` | Creates the annotated tag `v1.2.3` locally, only on an up-to-date `main` that carries the bump. Never pushes. |
 | `-Force` | Turns "pattern not found" into a warning, and allows a second section for a version that already has one. |
 
 It takes `1.2.3`, `v1.2.3` or `1.3.0-rc1`, and rejects what the workflow would also reject — `1.2`,
@@ -413,8 +415,9 @@ Two behaviours worth knowing:
 - **Nothing is written unless every edit applies.** Each file is matched and patched in memory first;
   if a pattern misses because a file was reworded, the script reports every miss and exits having
   touched nothing — a half-applied version bump is worse than none.
-- **`-Tag` refuses to run on a dirty tree**, because the tag has to point at a commit that already
-  contains the bump. The order is bump, commit, then tag.
+- **`-Tag` only runs on `main`, after the release PR is merged and pulled.** The release workflow
+  rejects tags that are not on `main`, and a squash merge creates a new commit, so tagging the branch
+  commit would fail. The order is bump PR, merge, pull, then tag.
 
 It also warns when *Unreleased* is empty, since that section becomes the release notes and an empty
 one publishes a blank release page.
@@ -447,10 +450,10 @@ in-file versions the tag cannot reach:
 
 ```powershell
 ./set-version.ps1 1.2.3 -WhatIf    # see what it would change
-./set-version.ps1 1.2.3
-git add -A
-git commit -m "Set version 1.2.3"
+./set-version.ps1 1.2.3 -PullRequest   # branch release/v1.2.3, commit, push, open PR into main
 ```
+
+Wait for CI, then merge the PR before tagging.
 
 That changelog section *becomes* the release notes, so it is what decides what users read on the
 release page. The script moves your entries under the new heading; **writing them is still yours** —
@@ -467,16 +470,11 @@ a tidy release page, not a failed build.
 
 ### 2. Tag and push
 
-```bash
-git tag v1.2.3
-git push origin v1.2.3
-```
-
-Or let the script tag the commit you just made, which checks the tree is clean first:
+After the release PR is merged:
 
 ```powershell
-./set-version.ps1 1.2.3 -Tag
-git push
+git checkout main; git pull
+./set-version.ps1 1.2.3 -Tag      # checks: on main, up to date, clean, carries 1.2.3
 git push origin v1.2.3
 ```
 

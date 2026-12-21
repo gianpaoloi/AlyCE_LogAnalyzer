@@ -9,6 +9,10 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [1.2.10] — 2026-12-21
+
 ### Changed
 
 - **include DEBUG is now ticked by default**, so a first load shows everything. Untick it to skip DEBUG lines and save memory; the large-load dialog also offers "Skip DEBUG lines" when a load is too big.

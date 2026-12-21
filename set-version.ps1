@@ -24,7 +24,12 @@
     verified in memory first; if any pattern does not match, the script reports all of them and
     exits without touching a single file. A half-applied version bump is worse than none.
 
-    The script never pushes, and never creates a tag unless asked. See -Tag.
+    The script never pushes and never creates a tag unless asked. See -PullRequest and -Tag.
+
+    The release workflow only publishes a tag that is an ancestor of main, so the intended flow is:
+    bump on a release branch (-PullRequest: branch, commit, push, open the pull request), merge the PR, then
+    run -Tag on an up-to-date main. Tagging the branch commit would not work: a squash merge
+    creates a different commit on main, and the workflow would reject the tag.
 
 .PARAMETER Version
     The new version, with or without a leading "v": 1.2.3, v1.2.3, or 1.3.0-rc1.
@@ -37,10 +42,22 @@
 .PARAMETER NoChangelog
     Leave CHANGELOG.md alone and only update the version numbers.
 
+.PARAMETER PullRequest
+    After the edits, create the branch release/v<version>, commit the changed files, push the branch
+    and open a pull request into main with the GitHub CLI (gh). Requires a clean working tree and an
+    authenticated gh. Nothing is created if any edit fails to apply. Pushes only that branch, never
+    a tag. Combine with -WhatIf to preview.
+
+.PARAMETER BaseBranch
+    The branch the pull request targets, and the branch -Tag expects to be on. Defaults to main,
+    which is what the release workflow checks tags against.
+
 .PARAMETER Tag
     Tag-only mode: create the annotated git tag v<version> on HEAD. Edits nothing, so run it after
-    the bump has been committed. Refuses to run if the working tree is dirty, if the tag already
-    exists, or if HEAD does not carry this version (checked against the winget manifest).
+    the release PR has been merged and BaseBranch checked out and pulled. Refuses to run if the
+    working tree is dirty, if the current branch is not BaseBranch, if HEAD is not an ancestor of
+    origin/<BaseBranch> (the release workflow's own rule), if the tag already exists, or if HEAD
+    does not carry this version (checked against the winget manifest).
     Never pushes - the push command is printed for you to run.
 
 .PARAMETER Force
@@ -56,10 +73,12 @@
     Shows every file that would change, and what it would become, without writing anything.
 
 .EXAMPLE
-    ./set-version.ps1 1.1.0
-    git add -A; git commit -m "Set version 1.1.0"
+    ./set-version.ps1 1.1.0 -PullRequest
+    # merge the pull request, then:
+    git checkout main; git pull
     ./set-version.ps1 1.1.0 -Tag
-    Bump, commit, then tag the commit that contains the bump.
+    git push origin v1.1.0
+    Bump on a release branch, open the PR, and once merged tag the commit on main.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
@@ -69,6 +88,10 @@ param(
     [string] $Date = (Get-Date).ToString('yyyy-MM-dd'),
 
     [switch] $NoChangelog,
+
+    [switch] $PullRequest,
+
+    [string] $BaseBranch = 'main',
 
     [switch] $Tag,
 
@@ -141,9 +164,31 @@ function Save-RepoFile($File, [string] $Text) {
 # ---------------------------------------------------------------------------------------------
 
 if ($Tag) {
+    if ($PullRequest) { throw "-Tag and -PullRequest are separate steps: open the PR first, tag after it is merged." }
+
     $dirty = @(git status --porcelain)
     if ($dirty.Count -gt 0) {
-        throw "Not tagging: the working tree has uncommitted changes. Commit the version bump first."
+        throw "Not tagging: the working tree has uncommitted changes."
+    }
+
+    # The release workflow rejects a tag that is not on main. A squash or rebase merge makes a new
+    # commit, so the tag has to go on that commit - which only exists on the updated base branch.
+    $current = (git rev-parse --abbrev-ref HEAD).Trim()
+    if ($current -ne $BaseBranch) {
+        throw "Not tagging: on '$current', not '$BaseBranch'. Merge the release PR, then 'git checkout $BaseBranch; git pull'."
+    }
+
+    git fetch --no-tags origin "+refs/heads/${BaseBranch}:refs/remotes/origin/$BaseBranch" 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not fetch origin/$BaseBranch to check HEAD against." }
+
+    git merge-base --is-ancestor HEAD "origin/$BaseBranch"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Not tagging: HEAD has commits that are not on origin/$BaseBranch (push or merge them first)."
+    }
+
+    $behind = [int] (git rev-list --count "HEAD..origin/$BaseBranch")
+    if ($behind -gt 0) {
+        throw "Not tagging: $BaseBranch is $behind commit(s) behind origin/$BaseBranch. Run 'git pull' so the tag lands on the merged release commit."
     }
 
     git rev-parse -q --verify "refs/tags/v$full" 2>$null | Out-Null
@@ -151,7 +196,7 @@ if ($Tag) {
 
     $manifestCheck = Get-RepoFile 'winget/manifests/TeamSystem.AlyCELogAnalyzer.yaml'
     if ($manifestCheck.Text -notmatch "(?m)^PackageVersion:[ \t]*$([regex]::Escape($full))[ \t]*\r?$") {
-        throw "HEAD does not carry version $full (winget PackageVersion differs). Bump and commit first."
+        throw "HEAD does not carry version $full (winget PackageVersion differs). Has the release PR been merged and pulled?"
     }
 
     if ($PSCmdlet.ShouldProcess("v$full", 'create annotated git tag')) {
@@ -162,8 +207,24 @@ if ($Tag) {
 
     Write-Host ''
     Write-Host 'Next step:' -ForegroundColor Cyan
-    Write-Host "  git push; git push origin v$full    # this publishes the release"
+    Write-Host "  git push origin v$full    # this publishes the release"
     return
+}
+
+# Checked before any edit, so a -PullRequest run that cannot finish leaves the tree untouched.
+$prBranch = "release/v$full"
+if ($PullRequest) {
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+        throw "-PullRequest needs the GitHub CLI (gh) on PATH."
+    }
+    $dirtyBefore = @(git status --porcelain)
+    if ($dirtyBefore.Count -gt 0) {
+        throw "-PullRequest needs a clean working tree so the commit holds only the version bump. Commit or stash first."
+    }
+    git rev-parse -q --verify "refs/heads/$prBranch" 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) { throw "Branch $prBranch already exists locally." }
+    git ls-remote --exit-code --heads origin $prBranch 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) { throw "Branch $prBranch already exists on origin." }
 }
 
 # Every planned change lands here first; nothing is written until all of them are known good.
@@ -346,6 +407,17 @@ $planned | Format-Table -AutoSize File, Setting, Was, Now | Out-String | Write-H
 $files = @($csproj, $iss) + $manifests + @($readme)
 if ($changelog) { $files += $changelog }
 
+$branched = $false
+if ($PullRequest -and $PSCmdlet.ShouldProcess($prBranch, "create branch and open pull request into $BaseBranch")) {
+    $startBranch = (git rev-parse --abbrev-ref HEAD).Trim()
+    if ($startBranch -ne $BaseBranch) {
+        Write-Warning "Branching from '$startBranch', not '$BaseBranch': its commits will be part of the pull request."
+    }
+    git switch -c $prBranch
+    if ($LASTEXITCODE -ne 0) { throw "Could not create branch $prBranch." }
+    $branched = $true
+}
+
 $written = 0
 foreach ($file in $files) {
     if ($PSCmdlet.ShouldProcess($file.Relative, "set version to $full")) {
@@ -366,6 +438,35 @@ if ($notesWarning) {
     Write-Warning $notesWarning
 }
 
+if ($branched) {
+    $paths = $files | ForEach-Object { $_.Relative }
+    git add -- $paths
+    if ($LASTEXITCODE -ne 0) { throw "git add failed." }
+    git commit -m "Set version $full" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+    if ($LASTEXITCODE -ne 0) { throw "git commit failed." }
+    git push -u origin $prBranch
+    if ($LASTEXITCODE -ne 0) { throw "git push of $prBranch failed. The commit is local on $prBranch." }
+
+    $bodyFile = [System.IO.Path]::GetTempFileName()
+    try {
+        $prBody = "Version bump to $full (display $core, build number $build).`n`n" +
+                  "After merging, tag the merge commit on $BaseBranch to publish the release:`n`n" +
+                  "``````powershell`ngit checkout $BaseBranch; git pull`n./set-version.ps1 $full -Tag`ngit push origin v$full`n``````"
+        [System.IO.File]::WriteAllText($bodyFile, $prBody, [System.Text.UTF8Encoding]::new($false))
+        gh pr create --base $BaseBranch --head $prBranch --title "Set version $full" --body-file $bodyFile
+        if ($LASTEXITCODE -ne 0) { throw "gh pr create failed. The branch $prBranch is pushed; open the PR by hand." }
+    }
+    finally { Remove-Item -LiteralPath $bodyFile -ErrorAction SilentlyContinue }
+
+    Write-Host ''
+    Write-Host 'Next steps:' -ForegroundColor Cyan
+    Write-Host '  1. Wait for CI, review and merge the pull request.'
+    Write-Host "  2. git checkout $BaseBranch; git pull"
+    Write-Host "  3. ./set-version.ps1 $full -Tag          # tags the merged commit, edits nothing"
+    Write-Host "  4. git push origin v$full                # this publishes the release"
+    return
+}
+
 Write-Host ''
 Write-Host 'Next steps:' -ForegroundColor Cyan
 if (-not $NoChangelog) {
@@ -373,9 +474,9 @@ if (-not $NoChangelog) {
 }
 Write-Host '  2. dotnet test LogAnalyzer.Tests/LogAnalyzer.Tests.csproj -c Release'
 Write-Host "  3. dotnet msbuild LogAnalyzer.Maui/LogAnalyzer.Maui.csproj -getProperty:ApplicationDisplayVersion -getProperty:ApplicationVersion"
-Write-Host "  4. git add -A; git commit -m `"Set version $full`""
-Write-Host "  5. ./set-version.ps1 $full -Tag          # tags the commit from step 4, edits nothing"
-Write-Host "  6. git push; git push origin v$full      # this publishes the release"
+Write-Host "  4. Branch, commit and open a PR (or re-run with -PullRequest on a clean tree); merge it into $BaseBranch"
+Write-Host "  5. git checkout $BaseBranch; git pull; ./set-version.ps1 $full -Tag   # tags the merged commit"
+Write-Host "  6. git push origin v$full                # this publishes the release"
 Write-Host ''
 Write-Host 'The winget manifests still carry {{INSTALLER_URL}} and {{SHA256}} placeholders; those are' -ForegroundColor DarkGray
 Write-Host 'filled in from the release notes after the workflow has published the installer.' -ForegroundColor DarkGray
