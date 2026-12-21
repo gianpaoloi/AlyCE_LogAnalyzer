@@ -9,7 +9,15 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ## [Unreleased]
 
-_Nothing yet._
+### Added
+
+- **`set-version.ps1 -Winget` automates the winget publication step.** After a release is
+  published, `./set-version.ps1 <version> -Winget` downloads the installer asset, computes its
+  SHA256 (cross-checked against the release notes), fills `InstallerUrl`/`InstallerSha256` in
+  the winget installer manifest, validates the manifests with `winget validate` when available,
+  and opens a pull request with the filled manifests (`-NoPullRequest` to only edit the files,
+  `-WhatIf` to preview). Adding `-Submit` also opens the pull request against
+  microsoft/winget-pkgs. See `winget-readme.md`.
 
 ## [1.2.10] — 2026-12-21
 
