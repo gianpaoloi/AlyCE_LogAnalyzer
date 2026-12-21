@@ -84,6 +84,8 @@ jobs:
             }
           }
 
+          # [ref] needs the variables to exist already.
+          $major = 0; $minor = 0; $patch = 0
           if (-not [int]::TryParse($m.Groups[1].Value, [ref]$major) -or
               -not [int]::TryParse($m.Groups[2].Value, [ref]$minor) -or
               -not [int]::TryParse($m.Groups[3].Value, [ref]$patch)) {
