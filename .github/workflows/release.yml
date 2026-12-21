@@ -185,8 +185,18 @@ jobs:
       # ---------------------------------------------------------------
       # 9. Install Inno Setup
       # ---------------------------------------------------------------
+      # The runner image already ships Inno Setup (a newer one than the pin), and choco refuses to
+      # downgrade it, so only install when it is missing.
       - name: Install Inno Setup
-        run: choco install innosetup --version=6.4.3 --no-progress -y
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (Test-Path -LiteralPath $iscc) {
+            Write-Host "Inno Setup already installed: $iscc"
+          } else {
+            choco install innosetup --version=6.4.3 --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup install failed" }
+          }
 
       # ---------------------------------------------------------------
       # 10. Compile installer

@@ -426,30 +426,51 @@ one publishes a blank release page.
 
 ## Publishing a New Release
 
+### The whole release at a glance
+
+`main` is protected, and the release workflow **refuses a tag that is not an ancestor of `main`**, so a
+release is always: *bump in a PR → merge → tag the merged commit on `main`*.
+
+| # | Where | Command | What happens |
+|---|---|---|---|
+| 1 | `main`, clean tree | `git checkout main; git pull` | Start from the latest `main`. |
+| 2 | — | write the user-facing entries under `## [Unreleased]` in `CHANGELOG.md` (merge that first if it is not already on `main`) | These become the release notes. |
+| 3 | `main` | `./set-version.ps1 1.2.3 -WhatIf` | Preview every change; nothing is written. |
+| 4 | `main` | `./set-version.ps1 1.2.3 -PullRequest` | Creates `release/v1.2.3`, writes the version everywhere, commits, pushes the branch and opens a PR into `main`. |
+| 5 | GitHub | wait for CI (`test`), review, **merge the PR** | The bump is now a commit on `main`. Squash is fine. |
+| 6 | `main` | `git checkout main; git pull` | Get the merge commit locally. |
+| 7 | `main` | `./set-version.ps1 1.2.3 -Tag` | Checks you are on an up-to-date, clean `main` that carries 1.2.3, then creates the annotated tag `v1.2.3`. |
+| 8 | `main` | `git push origin v1.2.3` | **This starts the release workflow.** |
+| 9 | GitHub Actions | watch *Release* | Tests, build, installer + ZIP, GitHub Release (step 3 below). |
+| 10 | winget | update the manifests | Manual, see step 4 below. |
+
+Requirements: PowerShell 7, `git`, and the GitHub CLI (`gh`, logged in to github.com) for `-PullRequest`.
+Without `gh`, use `./set-version.ps1 1.2.3`, then branch, commit, push and open the PR yourself.
+
+Things that will stop you, on purpose:
+
+- `-PullRequest` refuses a dirty tree, or an existing `release/v1.2.3` branch.
+- `-Tag` refuses a dirty tree, any branch but `main`, a `main` that is behind or ahead of `origin/main`,
+  an existing tag, or a `HEAD` whose winget `PackageVersion` is not 1.2.3 (the PR is not merged/pulled yet).
+- **Release tags are protected** by a repository ruleset: a pushed `v*` tag cannot be deleted or moved.
+  Check the version number before step 8; if a tag was pushed wrongly, use the next patch version
+  (or an admin must lift the rule temporarily).
+
 ### 1. Get the code onto `main`
 
-```bash
-git checkout main
-git pull
-```
-
-Everything you want in the release must be merged. The workflow **refuses to release a tag that is
-not an ancestor of `main`** — a tag trigger fires wherever the tag was placed, so without that check
-a version tag pushed from a feature branch would publish a release built from unmerged code.
-
-Before tagging, it is worth running the gate locally so you don't discover a failure after the tag
-exists:
+Everything you want in the release must be merged. Before the bump, it is worth running the gate
+locally so you don't discover a failure after the tag exists:
 
 ```bash
 dotnet test LogAnalyzer.Tests/LogAnalyzer.Tests.csproj
 ```
 
-**Set the version and commit it.** [`set-version.ps1`](#setting-the-version) moves everything under
+**Set the version in a pull request.** [`set-version.ps1`](#setting-the-version) moves everything under
 *Unreleased* in [`CHANGELOG.md`](CHANGELOG.md) under a heading for the new version, and updates the
 in-file versions the tag cannot reach:
 
 ```powershell
-./set-version.ps1 1.2.3 -WhatIf    # see what it would change
+./set-version.ps1 1.2.3 -WhatIf        # see what it would change
 ./set-version.ps1 1.2.3 -PullRequest   # branch release/v1.2.3, commit, push, open PR into main
 ```
 
