@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using LogAnalyzer.Models;
+using LogAnalyzer.Models.Query;
 using Xunit;
 
 namespace LogAnalyzer.Tests;
@@ -135,5 +137,109 @@ public class LogFilterMessageRulesTests
         Assert.True(filter.Matches(new LogEntry { Logger = "A.Biz" }));
         Assert.False(filter.Matches(new LogEntry { Logger = "A.Services.Cache" }));
         Assert.False(filter.Matches(new LogEntry { Logger = "A.BizExtra" }));
+    }
+}
+
+public class CompiledMessageRuleTests
+{
+    [Fact]
+    public void A_pathological_regex_runs_on_the_non_backtracking_engine_and_does_not_hang()
+    {
+        // (a+)+$ on a near-miss is catastrophic on the classic engine; NonBacktracking
+        // answers in linear time, so no timeout is counted either.
+        var rule = new MessageRule { Text = "(a+)+$", UseRegex = true };
+        var compiled = rule.Compile();
+        var stats = new QueryEvaluationStats();
+        var message = new string('a', 40) + "b";
+
+        var stopwatch = Stopwatch.StartNew();
+        Assert.False(compiled.Matches(message, stats));
+        stopwatch.Stop();
+
+        Assert.False(compiled.UsedFallbackEngine);
+        Assert.Equal(0, stats.RegexTimeouts);
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(5),
+                    $"took {stopwatch.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public void A_fallback_regex_timeout_is_counted_not_silent()
+    {
+        // The lookahead forces the classic engine, where the per-match timeout bounds the
+        // catastrophic pattern — and the timeout is reported through the stats, exactly
+        // like a query-language regex, instead of silently reading as a non-match.
+        var rule = new MessageRule { Text = "(?=a)(a+)+$", UseRegex = true };
+        var compiled = rule.Compile();
+        var stats = new QueryEvaluationStats();
+
+        Assert.True(compiled.UsedFallbackEngine);
+        Assert.False(compiled.Matches(new string('a', 40) + "b", stats));
+        Assert.Equal(1, stats.RegexTimeouts);
+    }
+
+    [Fact]
+    public void Editing_a_rule_does_not_change_a_snapshot_already_captured()
+    {
+        var rule = new MessageRule { Text = "timeout", Mode = MessageFilterMode.Exclude };
+        var snapshot = rule.Compile();
+
+        rule.Text = "heartbeat";
+        rule.Mode = MessageFilterMode.Include;
+
+        // The snapshot still describes the rule as the scan captured it…
+        Assert.Equal("timeout", snapshot.Text);
+        Assert.Equal(MessageFilterMode.Exclude, snapshot.Mode);
+        Assert.True(snapshot.Matches("connection timeout"));
+        Assert.False(snapshot.Matches("heartbeat ok"));
+
+        // …while the rule itself follows the edit, recompiling once.
+        Assert.True(rule.Matches("heartbeat ok"));
+        Assert.NotSame(snapshot, rule.Compile());
+        Assert.Same(rule.Compile(), rule.Compile());
+    }
+
+    [Fact]
+    public void A_filter_snapshot_ignores_later_rule_edits()
+    {
+        var rule = new MessageRule { Text = "timeout" };
+        var filter = new LogFilter();
+        filter.MessageRules.Add(rule);
+        var snapshot = filter.Snapshot();
+
+        rule.Text = "heartbeat";
+        filter.MessageRules.Add(new MessageRule { Text = "payment" });
+
+        var entry = new LogEntry { Level = "INFO", Message = "connection timeout" };
+        Assert.True(snapshot.Matches(entry));
+        Assert.False(filter.Matches(entry));
+    }
+
+    [Fact]
+    public async Task Concurrent_evaluation_survives_concurrent_rule_edits()
+    {
+        var rule = new MessageRule { Text = "timeout|heartbeat", UseRegex = true };
+        var filter = new LogFilter();
+        filter.MessageRules.Add(rule);
+        var snapshot = filter.Snapshot();
+        var entry = new LogEntry { Level = "INFO", Message = "connection timeout after 30s" };
+
+        // Parallel scan chunks evaluating the snapshot while the "UI" keeps editing the
+        // live rule: no crash, no torn pattern, and the snapshot's answer never changes.
+        var editing = Task.Run(() =>
+        {
+            for (var i = 0; i < 2_000; i++)
+            {
+                rule.Text = i % 2 == 0 ? "heartbeat" : "timeout|heartbeat";
+                rule.CaseSensitive = i % 3 == 0;
+                rule.Mode = i % 2 == 0 ? MessageFilterMode.Exclude : MessageFilterMode.Include;
+            }
+        });
+        var scanning = Task.Run(() =>
+        {
+            for (var i = 0; i < 2_000; i++)
+                Assert.True(snapshot.Matches(entry));
+        });
+
+        await Task.WhenAll(editing, scanning);
     }
 }

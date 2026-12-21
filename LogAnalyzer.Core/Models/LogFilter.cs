@@ -41,6 +41,40 @@ public sealed class LogFilter
     public DateTime? From { get; set; }
     public DateTime? To { get; set; }
 
+    /// <summary>
+    /// The message rules as compiled when this filter was snapshotted for a scan; null on a
+    /// filter the caller is still editing, where each rule compiles (cached) on use.
+    /// </summary>
+    private IReadOnlyList<CompiledMessageRule>? _ruleSnapshot;
+
+    /// <summary>
+    /// An immutable copy for one scan: facet sets and prefix lists are copied and the message
+    /// rules are captured as compiled snapshots, so editing the original filter or its rules
+    /// while the scan runs — the Explorer does exactly that on the next keystroke — cannot
+    /// change what the in-flight scan matches, or corrupt it.
+    /// </summary>
+    internal LogFilter Snapshot()
+    {
+        var copy = new LogFilter
+        {
+            Text = Text,
+            Query = Query,
+            Logger = Logger,
+            LoggerPrefix = LoggerPrefix,
+            Environment = Environment,
+            From = From,
+            To = To,
+            _ruleSnapshot = MessageRules.Select(rule => rule.Compile())
+                                         .Where(rule => rule.IsActive)
+                                         .ToArray(),
+        };
+        copy.Levels.UnionWith(Levels);
+        copy.Environments.UnionWith(Environments);
+        copy.Companies.UnionWith(Companies);
+        copy.LoggerPrefixes.AddRange(LoggerPrefixes);
+        return copy;
+    }
+
     public bool Matches(LogEntry e) => Matches(e, null);
 
     /// <summary>As <see cref="Matches(LogEntry)"/>, counting regex timeouts into <paramref name="stats"/>.</summary>
@@ -76,11 +110,26 @@ public sealed class LogFilter
 
         if (Query is not null && !QueryEvaluator.Matches(Query, e, stats))
             return false;
-        foreach (var rule in MessageRules)
+        // Snapshotted filters evaluate the compiled rules captured for the scan; a filter
+        // still being edited compiles each rule on use (cached inside the rule), which keeps
+        // direct Matches calls behaving exactly as before.
+        if (_ruleSnapshot is not null)
         {
-            if (!rule.IsActive) continue;
-            var hit = rule.Matches(e.Message);
-            if (rule.Mode == MessageFilterMode.Include ? !hit : hit) return false;
+            foreach (var rule in _ruleSnapshot)
+            {
+                var hit = rule.Matches(e.Message, stats);
+                if (rule.Mode == MessageFilterMode.Include ? !hit : hit) return false;
+            }
+        }
+        else
+        {
+            foreach (var rule in MessageRules)
+            {
+                var compiled = rule.Compile();
+                if (!compiled.IsActive) continue;
+                var hit = compiled.Matches(e.Message, stats);
+                if (compiled.Mode == MessageFilterMode.Include ? !hit : hit) return false;
+            }
         }
 
         return true;

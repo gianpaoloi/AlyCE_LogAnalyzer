@@ -1342,11 +1342,22 @@ public sealed class LogStore
 
     // ---------------------------------------------------------------- querying
 
-    /// <summary>Filtered entries (chronological), narrowed by the dataset's facet indexes first.</summary>
+    /// <summary>
+    /// Filtered entries (chronological), narrowed by the dataset's facet indexes first. The
+    /// filter is snapshotted up front, so editing it (or its message rules) while the result
+    /// is being enumerated cannot change what matches mid-scan.
+    /// </summary>
+    /// <exception cref="QueryTooSlowException">A regex timed out too often; simplify the pattern.</exception>
     public IEnumerable<LogEntry> Query(LogFilter filter)
     {
         var data = _data;
-        return data.Candidates(filter).Where(filter.Matches);
+        var snapshot = filter.Snapshot();
+        var stats = new QueryEvaluationStats();
+        foreach (var entry in data.Candidates(snapshot))
+        {
+            if (snapshot.Matches(entry, stats)) yield return entry;
+            stats.ThrowIfTooSlow();
+        }
     }
 
     /// <summary>Below this many candidates the serial scan wins; partitioning would cost more than it saves.</summary>
@@ -1362,8 +1373,11 @@ public sealed class LogStore
     public async Task<QueryResult> QueryAsync(LogFilter filter, CancellationToken ct)
     {
         var data = _data;
+        // Snapshot before leaving the caller's thread: the parallel chunks evaluate the
+        // compiled message rules captured here, whatever the UI edits in the meantime.
+        var snapshot = filter.Snapshot();
         var stats = new QueryEvaluationStats();
-        var entries = await Task.Run(() => ScanCandidates(data.CandidateList(filter), filter, stats, ct), ct);
+        var entries = await Task.Run(() => ScanCandidates(data.CandidateList(snapshot), snapshot, stats, ct), ct);
         return new QueryResult(entries, data.Version, data.IsPartial, stats.RegexTimeouts);
     }
 
