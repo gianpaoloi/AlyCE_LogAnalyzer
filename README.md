@@ -387,7 +387,9 @@ The fallbacks and the winget manifests are the part a tag cannot reach, so
 ./set-version.ps1 1.2.3
 ```
 
-| It updates | To |
+By default this is the whole bump: it creates the branch `release/v1.2.3`, edits the files below,
+commits, pushes the branch and **opens a pull request into `main`** (needs `gh`, a clean working tree).
+Use `-NoPullRequest` to only edit the files in your working tree. | To |
 |---|---|
 | `LogAnalyzer.Maui.csproj` — `ApplicationDisplayVersion` | `1.2.3` — always three parts, any suffix dropped |
 | `LogAnalyzer.Maui.csproj` — `ApplicationVersion` | `10203` — `major*10000 + minor*100 + patch` |
@@ -401,7 +403,7 @@ The fallbacks and the winget manifests are the part a tag cannot reach, so
 | `-WhatIf` | Lists every change and writes nothing. Worth running first. |
 | `-Date 2026-09-30` | Dates the changelog heading something other than today. |
 | `-NoChangelog` | Version numbers only — leaves `CHANGELOG.md` alone. |
-| `-PullRequest` | After the edits: creates branch `release/v1.2.3`, commits, pushes it and opens a PR into `main` with `gh`. Needs a clean tree. |
+| `-NoPullRequest` | Only edit the files: no branch, commit, push or PR. Use without `gh`, or to review the diff first. |
 | `-BaseBranch main` | The PR target, and the branch `-Tag` must be run on. |
 | `-Tag` | Creates the annotated tag `v1.2.3` locally, only on an up-to-date `main` that carries the bump. Never pushes. |
 | `-Force` | Turns "pattern not found" into a warning, and allows a second section for a version that already has one. |
@@ -436,7 +438,7 @@ release is always: *bump in a PR → merge → tag the merged commit on `main`*.
 | 1 | `main`, clean tree | `git checkout main; git pull` | Start from the latest `main`. |
 | 2 | — | write the user-facing entries under `## [Unreleased]` in `CHANGELOG.md` (merge that first if it is not already on `main`) | These become the release notes. |
 | 3 | `main` | `./set-version.ps1 1.2.3 -WhatIf` | Preview every change; nothing is written. |
-| 4 | `main` | `./set-version.ps1 1.2.3 -PullRequest` | Creates `release/v1.2.3`, writes the version everywhere, commits, pushes the branch and opens a PR into `main`. |
+| 4 | `main` | `./set-version.ps1 1.2.3` | Creates `release/v1.2.3`, writes the version everywhere, commits, pushes the branch and opens a PR into `main`. |
 | 5 | GitHub | wait for CI (`test`), review, **merge the PR** | The bump is now a commit on `main`. Squash is fine. |
 | 6 | `main` | `git checkout main; git pull` | Get the merge commit locally. |
 | 7 | `main` | `./set-version.ps1 1.2.3 -Tag` | Checks you are on an up-to-date, clean `main` that carries 1.2.3, then creates the annotated tag `v1.2.3`. |
@@ -444,12 +446,12 @@ release is always: *bump in a PR → merge → tag the merged commit on `main`*.
 | 9 | GitHub Actions | watch *Release* | Tests, build, installer + ZIP, GitHub Release (step 3 below). |
 | 10 | winget | update the manifests | Manual, see step 4 below. |
 
-Requirements: PowerShell 7, `git`, and the GitHub CLI (`gh`, logged in to github.com) for `-PullRequest`.
-Without `gh`, use `./set-version.ps1 1.2.3`, then branch, commit, push and open the PR yourself.
+Requirements: PowerShell 7, `git`, and the GitHub CLI (`gh`, logged in to github.com) for the pull request.
+Without `gh`, use `./set-version.ps1 1.2.3 -NoPullRequest`, then branch, commit, push and open the PR yourself.
 
 Things that will stop you, on purpose:
 
-- `-PullRequest` refuses a dirty tree, or an existing `release/v1.2.3` branch.
+- The default (pull request) run refuses a dirty tree, a missing `gh`, or an existing `release/v1.2.3` branch.
 - `-Tag` refuses a dirty tree, any branch but `main`, a `main` that is behind or ahead of `origin/main`,
   an existing tag, or a `HEAD` whose winget `PackageVersion` is not 1.2.3 (the PR is not merged/pulled yet).
 - **Release tags are protected** by a repository ruleset: a pushed `v*` tag cannot be deleted or moved.
@@ -470,8 +472,8 @@ dotnet test LogAnalyzer.Tests/LogAnalyzer.Tests.csproj
 in-file versions the tag cannot reach:
 
 ```powershell
-./set-version.ps1 1.2.3 -WhatIf        # see what it would change
-./set-version.ps1 1.2.3 -PullRequest   # branch release/v1.2.3, commit, push, open PR into main
+./set-version.ps1 1.2.3 -WhatIf   # see what it would change
+./set-version.ps1 1.2.3           # branch release/v1.2.3, commit, push, open PR into main
 ```
 
 Wait for CI, then merge the PR before tagging.

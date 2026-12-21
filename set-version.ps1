@@ -24,10 +24,11 @@
     verified in memory first; if any pattern does not match, the script reports all of them and
     exits without touching a single file. A half-applied version bump is worse than none.
 
-    The script never pushes and never creates a tag unless asked. See -PullRequest and -Tag.
+    The script never creates a tag unless asked (-Tag), and never pushes anything but the release
+    branch. By default it opens a pull request; see -NoPullRequest to only edit the files.
 
-    The release workflow only publishes a tag that is an ancestor of main, so the intended flow is:
-    bump on a release branch (-PullRequest: branch, commit, push, open the pull request), merge the PR, then
+    The release workflow only publishes a tag that is an ancestor of main, so the flow is:
+    run this script (branch, commit, push, open the pull request), merge the PR, then
     run -Tag on an up-to-date main. Tagging the branch commit would not work: a squash merge
     creates a different commit on main, and the workflow would reject the tag.
 
@@ -42,11 +43,12 @@
 .PARAMETER NoChangelog
     Leave CHANGELOG.md alone and only update the version numbers.
 
-.PARAMETER PullRequest
-    After the edits, create the branch release/v<version>, commit the changed files, push the branch
-    and open a pull request into main with the GitHub CLI (gh). Requires a clean working tree and an
-    authenticated gh. Nothing is created if any edit fails to apply. Pushes only that branch, never
-    a tag. Combine with -WhatIf to preview.
+.PARAMETER NoPullRequest
+    Only edit the files in the working tree: no branch, commit, push or pull request.
+    Without this switch the script creates the branch release/v<version>, commits the changed
+    files, pushes the branch and opens a pull request into BaseBranch with the GitHub CLI (gh).
+    That default requires a clean working tree and an authenticated gh, and nothing is created if
+    any edit fails to apply. It never pushes a tag. Combine with -WhatIf to preview.
 
 .PARAMETER BaseBranch
     The branch the pull request targets, and the branch -Tag expects to be on. Defaults to main,
@@ -67,18 +69,22 @@
 
 .EXAMPLE
     ./set-version.ps1 1.0.2
+    Branch release/v1.0.2, bump everything, commit, push and open the pull request.
 
 .EXAMPLE
     ./set-version.ps1 v1.1.0 -WhatIf
     Shows every file that would change, and what it would become, without writing anything.
 
 .EXAMPLE
-    ./set-version.ps1 1.1.0 -PullRequest
-    # merge the pull request, then:
+    ./set-version.ps1 1.0.2 -NoPullRequest
+    Edits the files in the working tree only.
+
+.EXAMPLE
+    # after the pull request from the first example is merged:
     git checkout main; git pull
-    ./set-version.ps1 1.1.0 -Tag
-    git push origin v1.1.0
-    Bump on a release branch, open the PR, and once merged tag the commit on main.
+    ./set-version.ps1 1.0.2 -Tag
+    git push origin v1.0.2
+    Tag the merge commit on main, which starts the release workflow.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
@@ -89,7 +95,7 @@ param(
 
     [switch] $NoChangelog,
 
-    [switch] $PullRequest,
+    [switch] $NoPullRequest,
 
     [string] $BaseBranch = 'main',
 
@@ -100,6 +106,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+
+# The pull request is the default; -Tag is its own step and never opens one.
+$PullRequest = -not $NoPullRequest -and -not $Tag
 
 # Written as a code point rather than a literal so this script's own encoding cannot corrupt the
 # heading it produces - CHANGELOG.md uses an em dash, and the workflow parses those headings.
@@ -164,8 +173,6 @@ function Save-RepoFile($File, [string] $Text) {
 # ---------------------------------------------------------------------------------------------
 
 if ($Tag) {
-    if ($PullRequest) { throw "-Tag and -PullRequest are separate steps: open the PR first, tag after it is merged." }
-
     $dirty = @(git status --porcelain)
     if ($dirty.Count -gt 0) {
         throw "Not tagging: the working tree has uncommitted changes."
@@ -211,15 +218,15 @@ if ($Tag) {
     return
 }
 
-# Checked before any edit, so a -PullRequest run that cannot finish leaves the tree untouched.
+# Checked before any edit, so a pull-request run that cannot finish leaves the tree untouched.
 $prBranch = "release/v$full"
 if ($PullRequest) {
     if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-        throw "-PullRequest needs the GitHub CLI (gh) on PATH."
+    throw "Opening a pull request needs the GitHub CLI (gh) on PATH. Install it, or use -NoPullRequest."
     }
     $dirtyBefore = @(git status --porcelain)
     if ($dirtyBefore.Count -gt 0) {
-        throw "-PullRequest needs a clean working tree so the commit holds only the version bump. Commit or stash first."
+        throw "Opening a pull request needs a clean working tree so the commit holds only the version bump. Commit or stash first, or use -NoPullRequest."
     }
     git rev-parse -q --verify "refs/heads/$prBranch" 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) { throw "Branch $prBranch already exists locally." }
@@ -474,7 +481,7 @@ if (-not $NoChangelog) {
 }
 Write-Host '  2. dotnet test LogAnalyzer.Tests/LogAnalyzer.Tests.csproj -c Release'
 Write-Host "  3. dotnet msbuild LogAnalyzer.Maui/LogAnalyzer.Maui.csproj -getProperty:ApplicationDisplayVersion -getProperty:ApplicationVersion"
-Write-Host "  4. Branch, commit and open a PR (or re-run with -PullRequest on a clean tree); merge it into $BaseBranch"
+Write-Host "  4. Branch, commit, push and open a PR into $BaseBranch (or re-run without -NoPullRequest on a clean tree); merge it"
 Write-Host "  5. git checkout $BaseBranch; git pull; ./set-version.ps1 $full -Tag   # tags the merged commit"
 Write-Host "  6. git push origin v$full                # this publishes the release"
 Write-Host ''
