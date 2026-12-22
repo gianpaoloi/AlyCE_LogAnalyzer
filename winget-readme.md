@@ -1,126 +1,340 @@
-# Publishing AlyCE Log Analyzer to Winget
+# Publishing AlyCE Log Analyzer to Winget — step by step
 
-This document describes how to publish and update the **AlyCE Log Analyzer** package in the [Windows Package Manager Community Repository](https://github.com/microsoft/winget-pkgs).
+This guide walks through publishing **AlyCE Log Analyzer** to the
+[Windows Package Manager Community Repository](https://github.com/microsoft/winget-pkgs),
+from a GitHub Release in this repository to a merged pull request that makes
+the package installable with:
 
-**Package ID:** `TeamSystem.AlyCELogAnalyzer`  
-**Install command:** `winget install TeamSystem.AlyCELogAnalyzer`
+```powershell
+winget install TeamSystem.AlyCELogAnalyzer
+```
+
+**Package ID:** `TeamSystem.AlyCELogAnalyzer`
+**Manifests in this repo:** `winget/manifests/` (kept filled in for the latest release)
+
+> **Current state (v1.2.10):** the release is published and the three manifests in
+> `winget/manifests/` are already filled in with the v1.2.10 installer URL and SHA256.
+> The package does **not** exist in winget-pkgs yet, so the first submission is still
+> to do: start from [Step 4](#step-4--validate-the-manifests-locally) (validation) and continue
+> to [Step 8](#step-8--verify-after-the-merge). Steps 1–3 describe how the manifests
+> got filled in and are what you repeat for every new version. With the automation in
+> `set-version.ps1`, the first submission is one command after this branch is merged:
+> `./set-version.ps1 1.2.10 -Winget -Submit`.
+
+---
+
+## How winget publishing works (30 seconds)
+
+- winget does not host installers. It hosts **manifests**: three YAML files per
+  package version that tell winget where to download the installer, its SHA256,
+  how to run it silently, and how to display the package.
+- Manifests live in `microsoft/winget-pkgs` under
+  `manifests/<first-letter>/<Publisher>/<Package>/<version>/`, for us:
+  `manifests/t/TeamSystem/AlyCELogAnalyzer/1.2.10/`.
+- You contribute by **forking** winget-pkgs, adding the three files on a branch,
+  and opening a **pull request**. An automated validation pipeline
+  (`@wingetbot`) downloads the installer, checks the hash, installs it silently
+  in a sandbox, and verifies the result. A human moderator merges after the
+  checks pass.
+- Every new version is a new folder + a new PR. Old versions stay available
+  (`winget install --version 1.2.10 ...`).
 
 ---
 
 ## Prerequisites
 
-- The GitHub repository must be **public**
-- [Inno Setup **6.1** or later](https://jrsoftware.org/isinfo.php) (for local builds only — CI installs it
-  automatically). 6.1 is the floor because `setup.iss` uses `DownloadTemporaryFile` to fetch the WebView2
-  Runtime bootstrapper.
-- A GitHub account to submit PRs to `microsoft/winget-pkgs`
+- A GitHub account (the fork and the PR are made under your account).
+- Git and PowerShell on Windows.
+- `winget` itself (App Installer from the Microsoft Store) for local validation:
+  check with `winget --version`.
+- Optional but recommended: [wingetcreate](https://github.com/microsoft/winget-create)
+  (`winget install Microsoft.WingetCreate`) — Microsoft's tool to generate/update
+  manifests and even open the PR for you. The manual flow below does not need it.
 
 ---
 
-## Step-by-step: Publishing a New Version
+## Step 1 — Publish the GitHub Release in this repo
 
-### 1 — Push a version tag
+Winget needs a **stable, public, direct download URL** for the installer, so the
+release must exist before the manifest can point to it.
 
-The GitHub Actions release workflow (`release.yml`) triggers automatically on tags matching `v*.*.*`.
+1. Set the new version and merge to `main` (see `set-version.ps1`).
+2. Tag and push:
+
+   ```powershell
+   git tag v1.2.10
+   git push origin v1.2.10
+   ```
+
+3. The `release.yml` workflow runs automatically on `v*.*.*` tags. It:
+   - runs the test suite,
+   - publishes the MAUI app self-contained for `win-x64`,
+   - compiles the Inno Setup installer `AlyCE-LogAnalyzer-Setup-<version>.exe`,
+   - computes its SHA256,
+   - creates the GitHub Release with the installer (and the portable ZIP) as
+     assets and the SHA256 printed in the release notes.
+
+Wait for the workflow to finish green before continuing. If it fails, fix and
+re-tag — never point a manifest at an installer you might replace later,
+because the hash would no longer match.
+
+## Step 2 — Collect the installer URL and SHA256
+
+> **Automated:** Steps 2–4 are done by `./set-version.ps1 <version> -Winget` (download the
+> installer asset, compute and cross-check the SHA256, fill the manifests, `winget validate`
+> when available, open the PR with the filled manifests), and Steps 5–6 by adding `-Submit`
+> (fork, sparse clone, copy manifests, open the winget-pkgs PR). The manual steps below remain
+> the reference for what the script does and the fallback if it cannot.
+
+From the release page you need exactly two values:
+
+| Value | Example (v1.2.10) |
+|---|---|
+| Installer URL | `https://github.com/gianpaoloi/AlyCE_LogAnalyzer/releases/download/v1.2.10/AlyCE-LogAnalyzer-Setup-1.2.10.exe` |
+| Installer SHA256 | `9C5F2960D7D84F8A469232F5FC3B4B005A84406B5E86D4761BFC78641AA42C32` |
+
+Double-check the hash yourself instead of trusting the notes blindly:
 
 ```powershell
-git tag v1.0.0
-git push origin v1.0.0
+Invoke-WebRequest "https://github.com/gianpaoloi/AlyCE_LogAnalyzer/releases/download/v1.2.10/AlyCE-LogAnalyzer-Setup-1.2.10.exe" -OutFile "$env:TEMP\setup.exe"
+(Get-FileHash "$env:TEMP\setup.exe" -Algorithm SHA256).Hash
 ```
 
-The workflow will:
-1. Build the MAUI app (`dotnet publish`, self-contained, win-x64, Release)
-2. Compile the Inno Setup installer → `AlyCE-LogAnalyzer-Setup-{version}.exe`
-3. Compute the SHA256 hash of the installer
-4. Create a **GitHub Release** with:
-   - The installer `.exe` as a downloadable asset
-   - The SHA256 hash printed in the Release notes
+It must match the release notes character for character. A mismatch here is the
+number one cause of winget validation failures.
 
-### 2 — Note the installer URL and SHA256
+## Step 3 — Fill in the manifests in this repo
 
-After the GitHub Release is created, collect these two values from the Release page:
+The three manifests live in `winget/manifests/`:
 
-| Value | Where to find it |
+| File | Type | What to update per version |
+|---|---|---|
+| `TeamSystem.AlyCELogAnalyzer.yaml` | `version` | `PackageVersion` |
+| `TeamSystem.AlyCELogAnalyzer.installer.yaml` | `installer` | `PackageVersion`, `InstallerUrl`, `InstallerSha256` |
+| `TeamSystem.AlyCELogAnalyzer.locale.en-US.yaml` | `defaultLocale` | `PackageVersion` (and description/tags if they changed) |
+
+Rules that matter:
+
+- `PackageVersion` must be **identical** in all three files and match the
+  release version (without the leading `v`).
+- `InstallerUrl` must be the direct asset URL from Step 2 — no redirects to
+  HTML pages, no expiring links.
+- `InstallerSha256` uppercase hex, exactly as computed.
+- Keep `ManifestVersion` and the schema comment URLs as they are unless you are
+  deliberately upgrading the schema.
+- Commit the filled manifests in this repo (a `chore(winget): ...` commit), so
+  the repo always shows what was submitted.
+
+> Shortcut for future versions: `wingetcreate update TeamSystem.AlyCELogAnalyzer
+> --version <x.y.z> --urls <installer-url>` regenerates the manifests from the
+> previous version. Still review the diff before submitting.
+
+## Step 4 — Validate the manifests locally
+
+Never open the PR blind: two local checks catch almost everything the bot would.
+
+1. **Schema validation:**
+
+   ```powershell
+   winget validate --manifest .\winget\manifests
+   ```
+
+   Expected output: `Manifest validation succeeded.`
+
+2. **Real install from the local manifest** (this is what the bot does):
+
+   ```powershell
+   # One-time: allow installing from local manifest files
+   winget settings --enable LocalManifestFiles
+
+   winget install --manifest .\winget\manifests
+   ```
+
+   Verify that:
+   - the installer runs **silently** (no UI, no UAC prompt — install is per-user
+     to `%LOCALAPPDATA%\TeamSystem\AlyCE Log Analyzer`),
+   - the app starts afterwards (WebView2 runtime is declared as a package
+     dependency and also bootstrapped by the installer itself),
+   - `winget list TeamSystem.AlyCELogAnalyzer` shows version 1.2.10,
+   - `winget uninstall TeamSystem.AlyCELogAnalyzer` removes it cleanly.
+
+If the silent install shows UI or hangs, the switches in the installer manifest
+are wrong — for Inno Setup they must be
+`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-`.
+
+## Step 5 — Fork winget-pkgs and add the manifests
+
+`microsoft/winget-pkgs` is huge; do **not** clone it in full. Use a sparse,
+shallow clone of your fork:
+
+1. Fork https://github.com/microsoft/winget-pkgs on GitHub (button **Fork**,
+   keep the name `winget-pkgs`).
+2. Clone only the part you need:
+
+   ```powershell
+   git clone --filter=blob:none --sparse https://github.com/<your-account>/winget-pkgs.git
+   cd winget-pkgs
+   git sparse-checkout set manifests/t/TeamSystem
+   ```
+
+3. Create a branch. Convention: `TeamSystem.AlyCELogAnalyzer-<version>`:
+
+   ```powershell
+   git checkout -b TeamSystem.AlyCELogAnalyzer-1.2.10
+   ```
+
+4. Create the version folder and copy the three manifests into it:
+
+   ```powershell
+   New-Item -ItemType Directory -Force manifests\t\TeamSystem\AlyCELogAnalyzer\1.2.10
+   Copy-Item <path-to-this-repo>\winget\manifests\*.yaml manifests\t\TeamSystem\AlyCELogAnalyzer\1.2.10\
+   ```
+
+   The folder must contain **exactly** these three files, nothing else:
+
+   ```
+   manifests/t/TeamSystem/AlyCELogAnalyzer/1.2.10/
+   ├── TeamSystem.AlyCELogAnalyzer.yaml
+   ├── TeamSystem.AlyCELogAnalyzer.installer.yaml
+   └── TeamSystem.AlyCELogAnalyzer.locale.en-US.yaml
+   ```
+
+5. Re-validate the copied files in place:
+
+   ```powershell
+   winget validate --manifest manifests\t\TeamSystem\AlyCELogAnalyzer\1.2.10
+   ```
+
+6. Commit and push to your fork. Commit message convention in winget-pkgs:
+
+   ```powershell
+   git add manifests/t/TeamSystem/AlyCELogAnalyzer/1.2.10
+   git commit -m "New package: TeamSystem.AlyCELogAnalyzer version 1.2.10"
+   git push origin TeamSystem.AlyCELogAnalyzer-1.2.10
+   ```
+
+   For later versions the message is
+   `Update: TeamSystem.AlyCELogAnalyzer version <x.y.z>`.
+
+## Step 6 — Open the pull request
+
+1. On GitHub, open a PR from your fork branch to `microsoft/winget-pkgs:master`.
+2. Title, same convention as the commit:
+
+   ```
+   New package: TeamSystem.AlyCELogAnalyzer version 1.2.10
+   ```
+
+3. Fill in the PR template checklist honestly (you did run `winget validate`
+   and a local install in Step 4 — say so). Link the GitHub Release of this
+   repo as the source of the installer.
+4. Submit. Do not edit the manifests in the PR branch afterwards unless the
+   validation asks for a fix — every push restarts the pipeline.
+
+> Alternative: `wingetcreate submit --token <github-token> <manifest-folder>`
+> forks, branches, commits and opens the PR for you. The result is the same;
+> the manual flow above is easier to debug the first time.
+
+## Step 7 — Follow the validation bot
+
+Within minutes `@wingetbot` comments on the PR and labels track the pipeline:
+
+- **Validation checks** — schema, URL reachable, hash matches the downloaded
+  installer, silent install succeeds in the sandbox, the installed app matches
+  the manifest (name/version in Add/Remove Programs), uninstall works.
+- If a check fails, the bot comment links the logs. Fix the manifest **in the
+  same PR branch**, push, and comment `@wingetbot run` if it does not re-run
+  automatically.
+- After automated checks pass, a moderator reviews and merges. First
+  submissions can take a few days; updates are usually faster.
+
+Common failure causes, in order of frequency:
+
+| Symptom | Cause / fix |
 |---|---|
-| **Installer URL** | Direct link to the `.exe` asset, e.g. `https://github.com/<org>/AlyCE_LogAnalyzer/releases/download/v1.0.0/AlyCE-LogAnalyzer-Setup-1.0.0.exe` |
-| **SHA256** | Printed in the Release notes body |
+| Hash mismatch | Installer was replaced after the hash was taken, or hash copied wrong. Recompute from the published asset (Step 2) — never rebuild the installer. |
+| Installer not silent / timeout | Wrong switches. Inno Setup needs `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-`. |
+| Version mismatch in ARP | `PackageVersion` differs from what the installer registers. Align version in `set-version.ps1`, installer and manifests. |
+| URL not reachable | Release is draft/private, or URL points to the release page instead of the asset. |
+| Schema errors | `ManifestVersion` vs fields mismatch. Run `winget validate` locally and fix before pushing. |
 
-### 3 — Update the winget manifest files
+## Step 8 — Verify after the merge
 
-Edit `winget/manifests/TeamSystem.AlyCELogAnalyzer.installer.yaml`:
+A few hours after merge, the package is in the public index:
 
-- Replace `{{INSTALLER_URL}}` with the direct download URL of the `.exe`
-- Replace `{{SHA256}}` with the SHA256 hash from the Release notes
+```powershell
+winget search AlyCELogAnalyzer
+winget show TeamSystem.AlyCELogAnalyzer
+winget install TeamSystem.AlyCELogAnalyzer
+```
 
-Also update `PackageVersion` in all three manifest files if this is a new version:
-
-- `winget/manifests/TeamSystem.AlyCELogAnalyzer.yaml`
-- `winget/manifests/TeamSystem.AlyCELogAnalyzer.installer.yaml`
-- `winget/manifests/TeamSystem.AlyCELogAnalyzer.locale.en-US.yaml`
-
-### 4 — Submit to microsoft/winget-pkgs
-
-1. Fork [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs)
-
-2. Create the manifest folder at the correct path:
-   ```
-   manifests/t/TeamSystem/AlyCELogAnalyzer/{version}/
-   ```
-   Example for v1.0.0:
-   ```
-   manifests/t/TeamSystem/AlyCELogAnalyzer/1.0.0/
-   ```
-
-3. Copy the three YAML files from `winget/manifests/` into that folder:
-   ```
-   TeamSystem.AlyCELogAnalyzer.yaml
-   TeamSystem.AlyCELogAnalyzer.installer.yaml
-   TeamSystem.AlyCELogAnalyzer.locale.en-US.yaml
-   ```
-
-4. Open a Pull Request against `microsoft/winget-pkgs` — the winget validation bot (`@wingetbot`) will run automated checks.
-
-5. Once approved and merged, the package is live:
-   ```
-   winget install TeamSystem.AlyCELogAnalyzer
-   ```
+Then update the release notes / README of this repo if they promise the winget
+command — from now on it actually works.
 
 ---
 
-## Winget Manifest Reference
+## Publishing the next version (the short loop)
 
-The three manifest files are stored in this repository under `winget/manifests/` as templates.
+Once the package exists, each release is, with the automation:
 
-| File | Type | Purpose |
-|---|---|---|
-| `TeamSystem.AlyCELogAnalyzer.yaml` | `version` | Declares the package version |
-| `TeamSystem.AlyCELogAnalyzer.installer.yaml` | `installer` | Installer URL, SHA256, architecture, install switches |
-| `TeamSystem.AlyCELogAnalyzer.locale.en-US.yaml` | `defaultLocale` | App name, description, publisher, tags |
+```powershell
+./set-version.ps1 <x.y.z>            # bump branch + PR; merge it
+git checkout main; git pull
+./set-version.ps1 <x.y.z> -Tag
+git push origin v<x.y.z>             # release workflow publishes the installer
+./set-version.ps1 <x.y.z> -Winget -Submit
+```
 
-### Installer silent switches (Inno Setup defaults)
+Manually, the same loop is:
+
+1. Tag `v<x.y.z>` here → release workflow publishes the installer (Step 1).
+2. Collect URL + SHA256 (Step 2), update the three manifests in
+   `winget/manifests/` and commit them here (Step 3).
+3. `winget validate` + local install test (Step 4).
+4. In your winget-pkgs fork: sync with upstream, new branch
+   `TeamSystem.AlyCELogAnalyzer-<x.y.z>`, new folder
+   `manifests/t/TeamSystem/AlyCELogAnalyzer/<x.y.z>/` with the three files,
+   commit `Update: TeamSystem.AlyCELogAnalyzer version <x.y.z>`, push (Step 5).
+5. Open the PR, follow the bot (Steps 6–7), verify after merge (Step 8).
+
+Syncing the fork before each submission avoids conflicts:
+
+```powershell
+git remote add upstream https://github.com/microsoft/winget-pkgs.git  # once
+git fetch upstream
+git checkout master
+git merge upstream/master
+git push origin master
+```
+
+---
+
+## Manifest reference
+
+### Installer silent switches (Inno Setup)
 
 | Mode | Switch |
 |---|---|
-| Silent (no UI) | `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-` |
+| Silent (no UI) — used by winget | `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-` |
 | Silent with progress | `/SILENT /SUPPRESSMSGBOXES /NORESTART /SP-` |
 
-> **Install scope:** per-user — installs to `%LOCALAPPDATA%\TeamSystem\AlyCE Log Analyzer`. No admin / UAC prompt required.
+**Install scope:** per-user — `%LOCALAPPDATA%\TeamSystem\AlyCE Log Analyzer`.
+No admin / UAC prompt required.
 
 ### WebView2 Runtime dependency
 
-The app's UI runs in a WebView2, so the runtime must be present. It is handled twice over:
+The app's UI runs in a WebView2, so the runtime must be present. It is handled twice:
 
-- The manifest declares `Microsoft.EdgeWebView2Runtime` under `Dependencies.PackageDependencies`, so winget
-  can install it first.
-- `setup.iss` also probes for it in `PrepareToInstall` and silently installs the Microsoft bootstrapper when
-  missing. This path runs under `/VERYSILENT` too, so it covers the winget install regardless of how winget
-  treats the declared dependency.
+- The manifest declares `Microsoft.EdgeWebView2Runtime` under
+  `Dependencies.PackageDependencies`, so winget can install it first.
+- `setup.iss` also probes for it in `PrepareToInstall` and silently installs the
+  Microsoft bootstrapper when missing, including under `/VERYSILENT`.
 
-Both install **per-user**, so neither breaks the no-admin promise above.
+Both install per-user, so neither breaks the no-admin promise.
 
----
+### Local installer build (without CI)
 
-## Local Installer Build (without CI)
+Only needed to reproduce an installer by hand; releases are built by CI.
 
 ```powershell
 # 1. Publish the MAUI app
@@ -130,22 +344,27 @@ dotnet publish LogAnalyzer.Maui/LogAnalyzer.Maui.csproj `
     --runtime win-x64 `
     --self-contained
 
-# 2. Compile the installer (adjust version as needed)
+# 2. Compile the installer (Inno Setup 6.1+, adjust version)
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
-    /DMyAppVersion=1.0.0 `
+    /DMyAppVersion=1.2.10 `
     LogAnalyzer.Maui/installer/setup.iss
 
-# Output: LogAnalyzer.Maui/dist/AlyCE-LogAnalyzer-Setup-1.0.0.exe
+# Output: LogAnalyzer.Maui/dist/AlyCE-LogAnalyzer-Setup-1.2.10.exe
 
 # 3. Compute SHA256
-(Get-FileHash "LogAnalyzer.Maui/dist/AlyCE-LogAnalyzer-Setup-1.0.0.exe" -Algorithm SHA256).Hash
+(Get-FileHash "LogAnalyzer.Maui/dist/AlyCE-LogAnalyzer-Setup-1.2.10.exe" -Algorithm SHA256).Hash
 ```
+
+> A locally built installer has a different hash from the CI one. Manifests
+> must always carry the hash of the **published release asset**, never of a
+> local build.
 
 ---
 
-## Useful Links
+## Useful links
 
-- [winget-pkgs repository](https://github.com/microsoft/winget-pkgs)
-- [Winget manifest schema docs](https://learn.microsoft.com/en-us/windows/package-manager/package/manifest)
-- [wingetcreate tool](https://github.com/microsoft/winget-create) — can auto-generate manifests from an installer URL
+- [winget-pkgs repository](https://github.com/microsoft/winget-pkgs) and its
+  [contribution guide](https://github.com/microsoft/winget-pkgs/blob/master/CONTRIBUTING.md)
+- [Manifest schema documentation](https://learn.microsoft.com/en-us/windows/package-manager/package/manifest)
+- [wingetcreate](https://github.com/microsoft/winget-create) — generate/update/submit manifests
 - [Inno Setup documentation](https://jrsoftware.org/ishelp/)
