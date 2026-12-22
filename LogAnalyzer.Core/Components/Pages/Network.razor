@@ -144,7 +144,7 @@
           @bind-Range="State.NetworkRange" @bind-Range:after="OnDisplayFilterChanged"
           Columns="@State.NetworkColumns" AvailableColumns="@LogColumns.Network"
           LevelOptions="@_buffer.Levels" EnvironmentOptions="@_buffer.Environments" CompanyOptions="@_buffer.Companies"
-          Loggers="@_buffer.Loggers" ShowLoggers="@State.NetworkShowLoggers"
+          Loggers="@_buffer.Loggers" ShowLoggers="@State.NetworkShowLoggers" ShowLoggersChanged="@(v => State.NetworkShowLoggers = v)"
           RowSelect="@OpenDetail" />
 
 @code {

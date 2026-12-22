@@ -1,0 +1,26 @@
+@inject Localizer L
+
+@* A window that floats over the page instead of taking a column from it, so the grid keeps its full
+   width. It can be dragged by its handle (wired once, document-wide, in download.js — no interop call
+   per panel) and resized from its bottom-right corner. Where it was dragged to lives only in the DOM,
+   so it is kept across re-renders and starts at its CSS default each time the panel is shown again. *@
+
+<div class="float-panel">
+    <div class="float-panel-handle" title="@(L["floatPanel.dragTip"])">
+        <RadzenIcon Icon="drag_indicator" />
+        <span class="float-panel-title">@Title</span>
+        @if (OnClose.HasDelegate)
+        {
+            <span class="float-panel-close" title="@(L["floatPanel.close"])" @onclick="OnClose">
+                <RadzenIcon Icon="close" />
+            </span>
+        }
+    </div>
+    <div class="float-panel-body">@ChildContent</div>
+</div>
+
+@code {
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -82,6 +82,15 @@
     [Parameter] public IReadOnlyCollection<string> SelectedPaths { get; set; } = Array.Empty<string>();
     [Parameter] public EventCallback<IReadOnlyCollection<string>> SelectedPathsChanged { get; set; }
 
+    /// <summary>
+    /// Logger of the log entry the user picked in the grid. Its node and every ancestor are
+    /// highlighted, so the entry can be located in the tree. Multi-select mode only.
+    /// </summary>
+    [Parameter] public string? HighlightedLogger { get; set; }
+
+    private bool IsOnHighlightedPath(string path) =>
+        !string.IsNullOrEmpty(HighlightedLogger) && IsSameOrUnder(HighlightedLogger, path);
+
     private List<LoggerNode> _roots = new();
     private Dictionary<string, LoggerNode> _nodes = new(StringComparer.Ordinal);
     private int _lastCount = -1;
@@ -126,7 +135,7 @@
             <input type="checkbox" style="accent-color:#e0301e; cursor:pointer;"
                    checked="@IsChecked(node.FullPath)"
                    @onchange="e => SetChecked(node.FullPath, e.Value is true)" />
-            <span>@node.Label</span>
+            <span style="@(IsOnHighlightedPath(node.FullPath) ? "background:var(--logger-highlight, #1d7a9c); border-radius:2px; padding:0 .15rem;" : null)">@node.Label</span>
         </div>
         @if (!_collapsed.Contains(node.FullPath))
         {

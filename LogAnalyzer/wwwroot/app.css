@@ -278,9 +278,15 @@ h2 { font-size: 1.05rem; margin: 0 0 .6rem; color: var(--txt); }
 /* side layout: main content + hidable right panel (logger tree) */
 .side-layout { display: flex; gap: 1rem; align-items: flex-start; }
 .side-main { flex: 1; min-width: 0; }
-.side-panel { width: 320px; flex: 0 0 320px; max-height: 75vh; overflow: auto; }
-.side-panel .logger-chip { white-space: normal; word-break: break-all; text-align: left; }
-@media (max-width: 900px) { .side-layout { flex-direction: column; } .side-panel { width: 100%; flex-basis: auto; } }
+/* Loggers window: floats over the page (draggable by its handle, see download.js; resizable). */
+.float-panel { position: fixed; top: 140px; right: 24px; width: 340px; min-width: 220px; min-height: 140px; max-width: 95vw; max-height: 75vh; display: flex; flex-direction: column; resize: both; overflow: hidden; z-index: 900; background: var(--panel); color: var(--txt); border: 1px solid var(--rz-base-300, #545454); border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.45); }
+.float-panel-handle { display: flex; align-items: center; gap: .3rem; padding: .3rem .5rem; cursor: move; user-select: none; touch-action: none; background: var(--panel-2); border-bottom: 1px solid var(--rz-base-300, #545454); }
+.float-panel-title { flex: 1; font-weight: 600; font-size: .85rem; }
+.float-panel-close { cursor: pointer; display: inline-flex; }
+.float-panel-body { flex: 1; min-height: 0; overflow: auto; padding: .6rem; }
+.float-panel-body .logger-checks { max-height: none !important; }
+.float-panel .logger-chip { white-space: normal; word-break: break-all; text-align: left; }
+@media (max-width: 900px) { .side-layout { flex-direction: column; } }
 
 /* file browser dialog (Browse… on File Live Watch) — see FileBrowserDialog.razor.css
  *
