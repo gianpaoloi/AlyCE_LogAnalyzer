@@ -1,6 +1,7 @@
 {
   "loggers.title": { "en": "Loggers", "it": "Logger", "sq": "Loggers" },
   "loggers.clear": { "en": "clear", "it": "rimuovi", "sq": "hiq" },
+  "loggers.root": { "en": "Root", "it": "Root", "sq": "Root" },
   "loggers.removeTip": { "en": "Remove this logger filter", "it": "Rimuovi questo filtro logger", "sq": "Hiq këtë filtër loggeri" },
   "loggers.empty": { "en": "No loggers yet.", "it": "Nessun logger per ora.", "sq": "Ende asnjë logger." }
 }

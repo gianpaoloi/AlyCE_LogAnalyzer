@@ -8,7 +8,7 @@ public readonly record struct LiveDisplayFilter(
     IEnumerable<string> Levels,
     IEnumerable<string> Environments,
     IEnumerable<string> Companies,
-    string? LoggerPrefix,
+    IReadOnlyCollection<string>? ExcludedLoggers,
     string? Text,
     string? Message = null,
     TimeRange? Range = null);
@@ -263,8 +263,10 @@ public sealed class LiveEntryBuffer
         if (levels.Count > 0) q = q.Where(e => levels.Contains(e.Level));
         if (envs.Count > 0) q = q.Where(e => e.Environment != null && envs.Contains(e.Environment));
         if (companies.Count > 0) q = q.Where(e => e.Company != null && companies.Contains(e.Company));
-        if (!string.IsNullOrEmpty(filter.LoggerPrefix))
-            q = q.Where(e => LogFilter.MatchesPrefix(e.Logger, filter.LoggerPrefix));
+        // Hidden subtrees: a logger is dropped when it equals or sits under any excluded prefix.
+        var excluded = filter.ExcludedLoggers;
+        if (excluded is { Count: > 0 })
+            q = q.Where(e => !excluded.Any(p => LogFilter.IsExcluded(e.Logger, p)));
         // Also applied here, not just at ingest, so narrowing the box drops the entries already
         // buffered under the previous one instead of leaving them on screen. The parsed query
         // comes from TextFilter, which the page sets before rebuilding.

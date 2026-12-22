@@ -279,7 +279,7 @@ else
         {
             <div class="side-panel">
                 <RadzenCard Variant="Variant.Outlined">
-                    <LoggerTree Loggers="@Store.Stats!.ByLogger" MultiSelect="true" SelectedPaths="@State.ExplorerLoggerPrefixes" SelectedPathsChanged="OnLoggerPrefixesChanged" />
+                    <LoggerTree Loggers="@Store.Stats!.ByLogger" MultiSelect="true" ExcludeMode="true" SelectedPaths="@State.ExplorerExcludedLoggers" SelectedPathsChanged="OnExcludedLoggersChanged" />
                 </RadzenCard>
             </div>
         }
@@ -328,7 +328,7 @@ else
     private LogFilter BuildFilter(QueryNode? query)
     {
         var f = new LogFilter { Query = query, Logger = State.ExplorerLogger };
-        f.LoggerPrefixes.AddRange(State.ExplorerLoggerPrefixes);
+        f.ExcludedLoggers.AddRange(State.ExplorerExcludedLoggers);
         foreach (var l in State.ExplorerLevels) f.Levels.Add(l);
         foreach (var ev in State.ExplorerEnvironments) f.Environments.Add(ev);
         foreach (var co in State.ExplorerCompanies) f.Companies.Add(co);
@@ -397,9 +397,9 @@ else
         Apply();
     }
 
-    private void OnLoggerPrefixesChanged(IReadOnlyCollection<string> prefixes)
+    private void OnExcludedLoggersChanged(IReadOnlyCollection<string> excluded)
     {
-        State.ExplorerLoggerPrefixes = prefixes.ToList();
+        State.ExplorerExcludedLoggers = excluded.ToList();
         Apply();
     }
 
@@ -601,7 +601,7 @@ else
         State.ExplorerEnvironments = query.Environment is null ? Array.Empty<string>() : new[] { query.Environment };
         State.ExplorerText = query.Text;
         State.ExplorerLogger = query.Logger;
-        State.ExplorerLoggerPrefixes = new List<string>();
+        State.ExplorerExcludedLoggers = new List<string>();
 
         if (query.From is not null || query.To is not null)
         {
@@ -708,7 +708,7 @@ else
         State.ExplorerEnvironments = new List<string>();
         State.ExplorerCompanies = new List<string>();
         State.ExplorerText = State.ExplorerMessage = State.ExplorerLogger = null;
-        State.ExplorerLoggerPrefixes = new List<string>();
+        State.ExplorerExcludedLoggers = new List<string>();
         State.ExplorerMessageRules = new List<MessageRule>();
         _queryError = null;
         _queryWarning = null;

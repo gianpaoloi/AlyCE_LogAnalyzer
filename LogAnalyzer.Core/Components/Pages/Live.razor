@@ -168,7 +168,7 @@
           @bind-Levels="State.LiveLevels" @bind-Levels:after="OnDisplayFilterChanged"
           @bind-Environments="State.LiveEnvironments" @bind-Environments:after="OnDisplayFilterChanged"
           @bind-Companies="State.LiveCompanies" @bind-Companies:after="OnDisplayFilterChanged"
-          @bind-LoggerPrefix="State.LiveLoggerPrefix" @bind-LoggerPrefix:after="OnDisplayFilterChanged"
+          ExcludedLoggers="@State.LiveExcludedLoggers" ExcludedLoggersChanged="OnExcludedLoggersChanged"
           @bind-Message="State.LiveMessage" @bind-Message:after="OnDisplayFilterChanged"
           @bind-Range="State.LiveRange" @bind-Range:after="OnDisplayFilterChanged"
           Columns="@State.LiveColumns" AvailableColumns="@LogColumns.Optional"
@@ -348,8 +348,14 @@
     private void ClearAutoExplanations() => _autoItems.Clear();
 
     private void Rebuild() => _buffer.Rebuild(new LiveDisplayFilter(
-        State.LiveLevels, State.LiveEnvironments, State.LiveCompanies, State.LiveLoggerPrefix, State.LiveText,
+        State.LiveLevels, State.LiveEnvironments, State.LiveCompanies, State.LiveExcludedLoggers, State.LiveText,
         State.LiveMessage, State.LiveRange));
+
+    private void OnExcludedLoggersChanged(IReadOnlyCollection<string> excluded)
+    {
+        State.LiveExcludedLoggers = excluded.ToList();
+        OnDisplayFilterChanged();
+    }
 
     private void OnDisplayFilterChanged()
     {
