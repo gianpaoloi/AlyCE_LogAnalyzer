@@ -9,7 +9,22 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ## [Unreleased]
 
-_Nothing yet._
+### Fixed
+
+- **Advanced message-filter regexes can no longer hang or silently under-report.** Each rule is
+  compiled once into an immutable snapshot per search — editing a rule while a scan runs no longer
+  changes what that scan matches — and regexes run on the non-backtracking engine where the pattern
+  allows it, exactly like the search box. Patterns that need the classic engine (lookarounds,
+  backreferences) get the same 100 ms per-match timeout, timeouts are counted and reported, and a
+  pattern that times out too often is refused with an explanation instead of quietly returning
+  incomplete results.
+- **"Load less" estimates what a window really keeps.** The kept share of a "last N days" window
+  was estimated assuming entries spread evenly over the files' time span, so a burst of recent
+  entries kept far more than the confirmed estimate — potentially past the RAM limit the guardrail
+  had just negotiated, with no final check. The estimate now samples each source's time
+  distribution (and its DEBUG share, for "Skip DEBUG"), and a restricted load carries a hard cap
+  on the entries it may actually keep: exceeding it stops the load with an explanation and the
+  option to pick a shorter window, instead of outgrowing the budget in silence.
 
 ## [1.2.10] — 2026-12-21
 

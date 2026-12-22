@@ -682,3 +682,21 @@ in-process non sa espandere `MemberData`. Vanno eseguiti con `dotnet test` su Wi
   (`QueryResult.DatasetVersion` ≠ `Store.DatasetVersion`).
 - Non implementati, per scelta (opzionali nel piano): A3, B3, ricerche salvate,
   "carica solo gli ultimi N giorni".
+
+---
+
+## Aggiornamento 21 dicembre 2026 (fix post-release 1.2.10)
+
+- "Carica solo gli ultimi N giorni" ("Load less") è stato implementato e rilasciato in
+  1.2.10, insieme ad Advanced Filters (regole `MessageRule`) e selezione multipla logger:
+  la riga "non implementati" qui sopra è superata per quella voce.
+- Branch `fix/messagerule-regex-loadless-estimate`: le regex delle `MessageRule` girano
+  ora su snapshot immutabili con motore NonBacktracking (fallback classico con timeout
+  conteggiato, come la query language), e la stima "load less" campiona la distribuzione
+  temporale (blocchi ai quarti) invece di assumere entry uniformi sullo span, con cap
+  rigido sulle entry mantenute durante il parse.
+- Limite noto ZIP: un'entry ZIP non è seekable (deflate sequenziale), quindi la scansione
+  di stima inflaziona l'intera entry una volta per raggiungere la coda; i blocchi ai
+  quarti vengono catturati durante quello stesso passaggio (memoria limitata a finestre +
+  ring di coda), quindi la stima non costa una seconda inflate. Il parse vero inflaziona
+  di nuovo, come prima.

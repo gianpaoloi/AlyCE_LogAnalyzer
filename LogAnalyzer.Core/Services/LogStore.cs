@@ -791,6 +791,7 @@ public sealed class LogStore
             LoadRestriction? restriction = null;
             DateTime? since = null;
             SourceSpan[]? spans = null;
+            double[]? keptFractions = null;   // per kept source, aligned with `sources`
             var candidates = sources;
             for (var round = 0; ; round++)
             {
@@ -800,27 +801,41 @@ public sealed class LogStore
 
                 restriction = restriction is null ? choice.Restriction! : restriction.Combine(choice.Restriction!);
                 if (restriction.SkipDebug) includeDebug = false;
+                if (round >= 4) break;
 
-                // Skipping DEBUG has no size to measure, so it is taken on trust, not asked about again.
-                if (choice.Restriction!.Window is null || round >= 4) break;
-
+                // What is left is measured, not assumed: the scan samples each source's
+                // time distribution (and its DEBUG share), so a burst of recent entries
+                // estimates as the large kept share it is, instead of the small share a
+                // uniform-over-the-span guess would claim. Skipping DEBUG is measured the
+                // same way rather than taken on trust.
                 _filesTotal = sources.Count;
                 spans ??= await Task.Run(() => ScanSpans(candidates, token), token);
-                var newest = spans.Where(s => s.Last is not null).Select(s => s.Last!.Value).DefaultIfEmpty().Max();
-                if (newest == default)
+
+                if (restriction.Window is { } window)
                 {
-                    LoadError = "Cannot restrict the load: no timestamps were found in the sources.";
-                    return;
+                    var newest = spans.Where(s => s.Last is not null).Select(s => s.Last!.Value).DefaultIfEmpty().Max();
+                    if (newest == default)
+                    {
+                        LoadError = "Cannot restrict the load: no timestamps were found in the sources.";
+                        return;
+                    }
+
+                    since = newest - window;
                 }
 
-                since = newest - restriction.Window!.Value;
                 var kept = new List<LoadSource>();
+                var fractions = new List<double>();
                 double keptBytes = 0;
                 for (var i = 0; i < candidates.Count; i++)
                 {
-                    var fraction = FractionWithin(spans[i], since.Value);
+                    var fraction = since is { } cutoff
+                        ? LoadLessEstimator.FractionWithin(spans[i].First, spans[i].Last, spans[i].Samples, cutoff)
+                        : 1;
+                    if (restriction.SkipDebug)
+                        fraction *= 1 - spans[i].DebugFraction;
                     if (fraction <= 0) continue;
                     kept.Add(candidates[i]);
+                    fractions.Add(fraction);
                     keptBytes += candidates[i].SizeHint * fraction;
                 }
 
@@ -831,6 +846,7 @@ public sealed class LogStore
                 }
 
                 sources = kept;
+                keptFractions = fractions.ToArray();
                 estimate = LoadEstimator.Estimate((long)keptBytes, append ? previous.Entries.Count : 0, _guardrail);
                 LastLoadEstimate = estimate;
             }
@@ -894,12 +910,22 @@ public sealed class LogStore
                 RaiseDataset();
             }
 
+            // A restricted load carries a hard cap on what it may actually keep: the
+            // estimate was sampled, and if reality materially exceeds it the load stops
+            // with an explanation instead of outgrowing the negotiated RAM budget.
+            var budget = restriction is null
+                ? null
+                : new KeptEntryBudget(LoadLessEstimator.EntryCap(
+                    estimate.EstimatedEntries, append ? previous.Entries.Count : 0,
+                    _guardrail, estimate.AvailableRamBytes));
+
             try
             {
                 var dataset = await Task.Run(() =>
                 {
                     var parsed = ParseSources(sources, includeDebug, parallel,
-                                              append ? previous.Entries.Count : 0, token, OnSourceCompleted, since);
+                                              append ? previous.Entries.Count : 0, token, OnSourceCompleted, since,
+                                              keptFractions, budget);
                     token.ThrowIfCancellationRequested();
 
                     // Both sides are already in time order, so appending is a merge rather than a
@@ -915,6 +941,21 @@ public sealed class LogStore
                 Interlocked.Exchange(ref _entriesParsed, dataset.Entries.Count);
                 Interlocked.Exchange(ref _bytesRead, BytesTotal);
                 _log.LogInformation($"Loaded {dataset.Entries.Count:N0} entries from {sources.Count} source(s) in {stopwatch.ElapsedMilliseconds:N0} ms");
+            }
+            catch (LoadLessLimitExceededException ex)
+            {
+                // The restriction kept far more than its confirmed estimate. Like a cancel,
+                // an already-published partial stays; otherwise the previous dataset is
+                // untouched and the user can pick a shorter window with real numbers.
+                _log.LogWarning(
+                    $"Load-less cap exceeded: kept {ex.Kept:N0} entries over the {ex.Limit:N0} cap " +
+                    $"(~{estimate.EstimatedEntries:N0} estimated)");
+                LoadError =
+                    $"Load stopped by the size guardrail: the restricted load kept more than " +
+                    $"{ex.Limit:N0} entries (~{estimate.EstimatedEntries:N0} were estimated) — " +
+                    "the chosen window holds more than the sample suggested. " +
+                    "Choose a shorter window or split the files." +
+                    (publishedPartial ? " Showing the partial result." : "");
             }
             catch (OperationCanceledException)
             {
@@ -981,7 +1022,8 @@ public sealed class LogStore
     /// </summary>
     private List<LogEntry> ParseSources(
         List<LoadSource> sources, bool includeDebug, bool parallel, long alreadyCounted, CancellationToken ct,
-        Action<int, IReadOnlyList<LogEntry>>? onSourceCompleted = null, DateTime? since = null)
+        Action<int, IReadOnlyList<LogEntry>>? onSourceCompleted = null, DateTime? since = null,
+        double[]? keptFractions = null, KeptEntryBudget? budget = null)
     {
         var perSource = new IReadOnlyList<LogEntry>[sources.Count];
         var parsed = alreadyCounted;
@@ -989,7 +1031,9 @@ public sealed class LogStore
         void ParseOne(int index, LogParser parser)
         {
             perSource[index] = ParseSource(sources[index], parser, includeDebug, ct,
-                bytes => Interlocked.Add(ref _bytesRead, bytes), since);
+                bytes => Interlocked.Add(ref _bytesRead, bytes), since,
+                keptFractions is not null && index < keptFractions.Length ? keptFractions[index] : 1,
+                budget);
             Interlocked.Increment(ref _filesProcessed);
             Interlocked.Exchange(ref _entriesParsed, Interlocked.Add(ref parsed, perSource[index].Count));
             RaiseProgress();
@@ -1004,10 +1048,19 @@ public sealed class LogStore
                 MaxDegreeOfParallelism = Math.Max(1, Math.Min(Environment.ProcessorCount, sources.Count)),
             };
 
-            Parallel.For(0, sources.Count, options,
-                () => new LogParser(),
-                (index, _, parser) => { ParseOne(index, parser); return parser; },
-                _ => { });
+            try
+            {
+                Parallel.For(0, sources.Count, options,
+                    () => new LogParser(),
+                    (index, _, parser) => { ParseOne(index, parser); return parser; },
+                    _ => { });
+            }
+            catch (AggregateException ex) when (
+                ex.InnerExceptions.OfType<LoadLessLimitExceededException>().Any())
+            {
+                // The cap is one verdict, not one failure per worker.
+                throw ex.InnerExceptions.OfType<LoadLessLimitExceededException>().First();
+            }
         }
         else
         {
@@ -1024,21 +1077,27 @@ public sealed class LogStore
 
     private static IReadOnlyList<LogEntry> ParseSource(
         LoadSource source, LogParser parser, bool includeDebug, CancellationToken ct,
-        Action<long>? onBytesConsumed = null, DateTime? since = null)
+        Action<long>? onBytesConsumed = null, DateTime? since = null,
+        double keptFraction = 1, KeptEntryBudget? budget = null)
     {
-        var list = new List<LogEntry>(EstimateCapacity(source.SizeHint));
+        // Sized by what the restriction is expected to keep, not by the whole source:
+        // a window keeping a tenth of a huge file must not preallocate for all of it.
+        var list = new List<LogEntry>(
+            LoadLessEstimator.CapacityFor(source.SizeHint, keptFraction, MaxEstimatedCapacity));
 
         using var stream = source.Open();
         using var lines = new Utf8LineReader(stream);
 
         var sinceCheck = 0;
         long reportedBytes = 0;
+        var keptSinceReport = 0;
         while (lines.TryReadLine(out var line))
         {
             if (++sinceCheck >= 4096)
             {
                 sinceCheck = 0;
                 ct.ThrowIfCancellationRequested();
+                budget?.ThrowIfExceeded();
                 // Byte progress rides the same checkpoint: reporting per line would contend
                 // on the shared counter from every worker.
                 var consumed = lines.BytesConsumed;
@@ -1054,7 +1113,17 @@ public sealed class LogStore
             if (!includeDebug && LogLevels.IsDebug(entry.Level)) continue;
             if (since is { } cutoff && entry.Time < cutoff) continue;
             list.Add(entry);
+
+            // Report kept entries to the shared cap in batches: contention stays negligible
+            // and the overshoot past the cap is at most one batch per worker.
+            if (budget is not null && ++keptSinceReport >= 1024)
+            {
+                budget.Add(keptSinceReport);
+                keptSinceReport = 0;
+            }
         }
+
+        budget?.Add(keptSinceReport);
 
         var totalConsumed = lines.BytesConsumed;
         if (totalConsumed > reportedBytes) onBytesConsumed?.Invoke(totalConsumed - reportedBytes);
@@ -1062,17 +1131,15 @@ public sealed class LogStore
         return InTimeOrder(list);
     }
 
-    /// <summary>Oldest and newest timestamp found near the two ends of one source; null when none was readable.</summary>
-    private sealed record SourceSpan(DateTime? First, DateTime? Last);
-
-    /// <summary>Share of a source that falls at or after <paramref name="since"/>, assuming entries are spread evenly over its span.</summary>
-    private static double FractionWithin(SourceSpan span, DateTime since)
-    {
-        if (span.First is not { } first || span.Last is not { } last) return 1;   // unknown: keep it, parse decides
-        if (last < since) return 0;
-        if (first >= since || last <= first) return 1;
-        return (last - since).TotalSeconds / (last - first).TotalSeconds;
-    }
+    /// <summary>
+    /// What a sampled scan of one source learned: oldest/newest timestamps near its ends,
+    /// sample points describing how timestamps are distributed over its bytes, and the
+    /// sampled DEBUG share. Enough to estimate a "load less" restriction without parsing
+    /// the whole input.
+    /// </summary>
+    private sealed record SourceSpan(
+        DateTime? First, DateTime? Last,
+        IReadOnlyList<LoadSamplePoint> Samples, double DebugFraction);
 
     private static SourceSpan[] ScanSpans(List<LoadSource> sources, CancellationToken ct)
     {
@@ -1085,65 +1152,157 @@ public sealed class LogStore
     }
 
     /// <summary>
-    /// Reads only the first and last 256 KB of a source (a seekable file jumps to its end; a ZIP
-    /// entry has to be inflated through, keeping a ring of the tail), which is enough to know the
-    /// time range a "last N days" window is measured against without parsing the whole input.
+    /// Samples a source's time distribution: the first and last 256 KB for the span, plus
+    /// 64 KB blocks at the quarter points, whose median timestamps become the sample points
+    /// <see cref="LoadLessEstimator"/> interpolates. A seekable file jumps between blocks.
+    /// A ZIP entry cannot seek — deflate is sequential, so reaching its tail inflates the
+    /// whole entry once; that pass is unavoidable, but it now also captures the quarter
+    /// blocks on the way through (memory bounded by the windows plus the tail ring), so
+    /// the estimate costs no second inflation. The parse itself inflates again, as before.
     /// </summary>
     private static SourceSpan ScanSpan(LoadSource source, LogParser parser, CancellationToken ct)
     {
         const int Edge = 256 * 1024;
+        const int Block = 64 * 1024;
         using var stream = source.Open();
 
-        var head = new byte[Edge];
-        var headLength = ReadBlock(stream, head);
-        var tail = head;
-        var tailLength = headLength;
+        // (byte offset of the block, buffer, valid length) for every sampled block.
+        var blocks = new List<(long Offset, byte[] Buffer, int Length)>();
 
-        if (headLength == Edge)
+        if (stream.CanSeek)
         {
-            if (stream.CanSeek)
+            var total = stream.Length;
+            if (total <= Edge)
             {
-                stream.Seek(Math.Max(Edge, stream.Length - Edge), SeekOrigin.Begin);
-                tail = new byte[Edge];
-                tailLength = ReadBlock(stream, tail);
+                var whole = new byte[Math.Max(1, total)];
+                blocks.Add((0, whole, ReadBlock(stream, whole)));
+                return Summarize(blocks, total, parser, splitWhole: true);
             }
-            else
-            {
-                var ring = new byte[Edge];
-                var chunk = new byte[64 * 1024];
-                long total = 0;
-                int read;
-                while ((read = stream.Read(chunk, 0, chunk.Length)) > 0)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    var position = (int)(total % Edge);
-                    var first = Math.Min(read, Edge - position);
-                    Buffer.BlockCopy(chunk, 0, ring, position, first);
-                    if (read > first) Buffer.BlockCopy(chunk, first, ring, 0, read - first);
-                    total += read;
-                }
 
-                if (total > 0)
-                {
-                    tailLength = (int)Math.Min(total, Edge);
-                    if (total <= Edge)
-                    {
-                        tail = ring;
-                    }
-                    else
-                    {
-                        var start = (int)(total % Edge);
-                        tail = new byte[Edge];
-                        Buffer.BlockCopy(ring, start, tail, 0, Edge - start);
-                        Buffer.BlockCopy(ring, 0, tail, Edge - start, start);
-                    }
-                }
+            foreach (var fraction in new[] { 0.0, 0.25, 0.5, 0.75 })
+            {
+                ct.ThrowIfCancellationRequested();
+                var size = fraction == 0 ? Edge : Block;
+                var offset = Math.Clamp((long)(total * fraction) - (fraction == 0 ? 0 : size / 2),
+                                        0, total - size);
+                stream.Seek(offset, SeekOrigin.Begin);
+                var buffer = new byte[size];
+                blocks.Add((offset, buffer, ReadBlock(stream, buffer)));
+            }
+
+            var tail = new byte[Edge];
+            stream.Seek(total - Edge, SeekOrigin.Begin);
+            blocks.Add((total - Edge, tail, ReadBlock(stream, tail)));
+            return Summarize(blocks, total, parser, splitWhole: false);
+        }
+
+        // Non-seekable (ZIP entry): one streaming pass, capturing windows at the quarter
+        // points of the known decompressed size and a ring of the tail.
+        var hint = source.SizeHint;
+        var windows = new List<(long Start, byte[] Buffer, int Filled)>();
+        if (hint > Edge)
+        {
+            foreach (var fraction in new[] { 0.0, 0.25, 0.5, 0.75 })
+            {
+                var size = fraction == 0 ? Edge : Block;
+                var start = Math.Clamp((long)(hint * fraction) - (fraction == 0 ? 0 : size / 2),
+                                       0, Math.Max(0, hint - size));
+                windows.Add((start, new byte[size], 0));
             }
         }
 
-        var (oldest, _) = TimeRange(head, headLength, parser);
-        var (_, newest) = ReferenceEquals(tail, head) ? TimeRange(head, headLength, parser) : TimeRange(tail, tailLength, parser);
-        return new SourceSpan(oldest, newest);
+        var ring = new byte[Edge];
+        var chunk = new byte[64 * 1024];
+        long totalRead = 0;
+        int read;
+        while ((read = stream.Read(chunk, 0, chunk.Length)) > 0)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            for (var w = 0; w < windows.Count; w++)
+            {
+                var (start, buffer, filled) = windows[w];
+                var overlapStart = Math.Max(start, totalRead);
+                var overlapEnd = Math.Min(start + buffer.Length, totalRead + read);
+                if (overlapEnd <= overlapStart) continue;
+                Buffer.BlockCopy(chunk, (int)(overlapStart - totalRead),
+                                 buffer, (int)(overlapStart - start),
+                                 (int)(overlapEnd - overlapStart));
+                windows[w] = (start, buffer, Math.Max(filled, (int)(overlapEnd - start)));
+            }
+
+            var position = (int)(totalRead % Edge);
+            var first = Math.Min(read, Edge - position);
+            Buffer.BlockCopy(chunk, 0, ring, position, first);
+            if (read > first) Buffer.BlockCopy(chunk, first, ring, 0, read - first);
+            totalRead += read;
+        }
+
+        if (totalRead <= Edge)
+        {
+            // The ring holds the whole source; sample it in quarters like a small file.
+            blocks.Add((0, ring, (int)totalRead));
+            return Summarize(blocks, totalRead, parser, splitWhole: true);
+        }
+
+        foreach (var (start, buffer, filled) in windows)
+            if (filled > 0) blocks.Add((start, buffer, filled));
+
+        var tailLength = Edge;
+        var tailStart = (int)(totalRead % Edge);
+        var tailBuffer = new byte[Edge];
+        Buffer.BlockCopy(ring, tailStart, tailBuffer, 0, Edge - tailStart);
+        Buffer.BlockCopy(ring, 0, tailBuffer, Edge - tailStart, tailStart);
+        blocks.Add((totalRead - tailLength, tailBuffer, tailLength));
+        return Summarize(blocks, totalRead, parser, splitWhole: false);
+    }
+
+    /// <summary>
+    /// Turns sampled blocks into a <see cref="SourceSpan"/>. A source read whole
+    /// (<paramref name="splitWhole"/>) is split into quarters so even a small file yields
+    /// distribution samples; otherwise each block contributes one point at its centre.
+    /// </summary>
+    private static SourceSpan Summarize(
+        List<(long Offset, byte[] Buffer, int Length)> blocks, long total,
+        LogParser parser, bool splitWhole)
+    {
+        DateTime? first = null, last = null;
+        var samples = new List<LoadSamplePoint>();
+        long sampled = 0, debug = 0;
+
+        void Absorb(long offset, byte[] buffer, int start, int length, bool asSample)
+        {
+            var block = SampleBlock(buffer, start, length, parser);
+            if (block.Count == 0) return;
+            sampled += block.Count;
+            debug += block.Debug;
+            if (first is null || block.Min < first) first = block.Min;
+            if (last is null || block.Max > last) last = block.Max;
+            if (asSample && total > 0 && block.Median is { } median)
+                samples.Add(new LoadSamplePoint(
+                    Math.Clamp((offset + start + length / 2.0) / total, 0, 1), median));
+        }
+
+        foreach (var (offset, buffer, length) in blocks)
+        {
+            if (splitWhole && length > 0)
+            {
+                for (var quarter = 0; quarter < 4; quarter++)
+                {
+                    var start = length * quarter / 4;
+                    Absorb(offset, buffer, start, length * (quarter + 1) / 4 - start, asSample: true);
+                }
+            }
+            else
+            {
+                Absorb(offset, buffer, 0, length, asSample: true);
+            }
+        }
+
+        // No sampled entry at all: DEBUG share unknown. Assume half, so "skip DEBUG"
+        // neither promises everything nor nothing; the parse-time cap is the backstop.
+        var debugFraction = sampled > 0 ? (double)debug / sampled : 0.5;
+        return new SourceSpan(first, last, samples, debugFraction);
     }
 
     private static int ReadBlock(Stream stream, byte[] buffer)
@@ -1155,25 +1314,27 @@ public sealed class LogStore
         return filled;
     }
 
-    private static (DateTime? Min, DateTime? Max) TimeRange(byte[] buffer, int length, LogParser parser)
+    /// <summary>Timestamps and DEBUG count found in one sampled block; median is the middle entry as read.</summary>
+    private static (DateTime? Min, DateTime? Max, DateTime? Median, int Count, int Debug) SampleBlock(
+        byte[] buffer, int start, int length, LogParser parser)
     {
         DateTime? min = null, max = null;
-        using var lines = new Utf8LineReader(new MemoryStream(buffer, 0, length, writable: false));
+        var times = new List<DateTime>();
+        var debug = 0;
+        using var lines = new Utf8LineReader(new MemoryStream(buffer, start, length, writable: false));
         while (lines.TryReadLine(out var line))
         {
             // The edge of a window cuts a line in half; that fragment simply does not parse.
             var entry = parser.TryParse(line, string.Empty);
             if (entry is null) continue;
+            times.Add(entry.Time);
+            if (LogLevels.IsDebug(entry.Level)) debug++;
             if (min is null || entry.Time < min) min = entry.Time;
             if (max is null || entry.Time > max) max = entry.Time;
         }
 
-        return (min, max);
+        return (min, max, times.Count > 0 ? times[times.Count / 2] : null, times.Count, debug);
     }
-
-    private static int EstimateCapacity(long sizeHint) => sizeHint <= 0
-        ? 1024
-        : (int)Math.Clamp(sizeHint / LoadEstimator.SourceBytesPerEntry, 1024, MaxEstimatedCapacity);
 
     /// <summary>
     /// A log file is append-only, so it is nearly always already in time order — checking is O(n)
@@ -1342,11 +1503,22 @@ public sealed class LogStore
 
     // ---------------------------------------------------------------- querying
 
-    /// <summary>Filtered entries (chronological), narrowed by the dataset's facet indexes first.</summary>
+    /// <summary>
+    /// Filtered entries (chronological), narrowed by the dataset's facet indexes first. The
+    /// filter is snapshotted up front, so editing it (or its message rules) while the result
+    /// is being enumerated cannot change what matches mid-scan.
+    /// </summary>
+    /// <exception cref="QueryTooSlowException">A regex timed out too often; simplify the pattern.</exception>
     public IEnumerable<LogEntry> Query(LogFilter filter)
     {
         var data = _data;
-        return data.Candidates(filter).Where(filter.Matches);
+        var snapshot = filter.Snapshot();
+        var stats = new QueryEvaluationStats();
+        foreach (var entry in data.Candidates(snapshot))
+        {
+            if (snapshot.Matches(entry, stats)) yield return entry;
+            stats.ThrowIfTooSlow();
+        }
     }
 
     /// <summary>Below this many candidates the serial scan wins; partitioning would cost more than it saves.</summary>
@@ -1362,8 +1534,11 @@ public sealed class LogStore
     public async Task<QueryResult> QueryAsync(LogFilter filter, CancellationToken ct)
     {
         var data = _data;
+        // Snapshot before leaving the caller's thread: the parallel chunks evaluate the
+        // compiled message rules captured here, whatever the UI edits in the meantime.
+        var snapshot = filter.Snapshot();
         var stats = new QueryEvaluationStats();
-        var entries = await Task.Run(() => ScanCandidates(data.CandidateList(filter), filter, stats, ct), ct);
+        var entries = await Task.Run(() => ScanCandidates(data.CandidateList(snapshot), snapshot, stats, ct), ct);
         return new QueryResult(entries, data.Version, data.IsPartial, stats.RegexTimeouts);
     }
 
