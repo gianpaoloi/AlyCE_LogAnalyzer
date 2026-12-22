@@ -277,11 +277,9 @@ else
         </div>
         @if (State.ExplorerShowLoggers)
         {
-            <div class="side-panel">
-                <RadzenCard Variant="Variant.Outlined">
-                    <LoggerTree Loggers="@Store.Stats!.ByLogger" MultiSelect="true" ExcludeMode="true" HighlightedLogger="@_selectedLogger" SelectedPaths="@State.ExplorerExcludedLoggers" SelectedPathsChanged="OnExcludedLoggersChanged" />
-                </RadzenCard>
-            </div>
+            <FloatingPanel Title="@(L["loggers.title"])" OnClose="@(() => State.ExplorerShowLoggers = false)">
+                <LoggerTree Loggers="@Store.Stats!.ByLogger" MultiSelect="true" ExcludeMode="true" HighlightedLogger="@_selectedLogger" SelectedPaths="@State.ExplorerExcludedLoggers" SelectedPathsChanged="OnExcludedLoggersChanged" />
+            </FloatingPanel>
         }
     </div>
 }
