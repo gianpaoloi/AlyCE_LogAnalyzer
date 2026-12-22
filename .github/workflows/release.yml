@@ -377,7 +377,7 @@ jobs:
             $notes.Add("")
           }
 
-          $notes.Add("### Install via winget (WIP, prefer the downloads)")
+          $notes.Add("### Install via winget (available once submitted to winget-pkgs, prefer the downloads)")
           $notes.Add('```')
           $notes.Add("winget install TeamSystem.AlyCELogAnalyzer")
           $notes.Add('```')

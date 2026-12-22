@@ -32,13 +32,9 @@
     run -Tag on an up-to-date main. Tagging the branch commit would not work: a squash merge
     creates a different commit on main, and the workflow would reject the tag.
 
-    -Winget is the step after that: once the release workflow has published the GitHub Release,
-    run -Winget to fill InstallerUrl and InstallerSha256 in the installer manifest from the
-    published installer (downloaded and hashed, cross-checked against the release notes), validate
-    the manifests, and open a pull request here with the filled manifests. Add -Submit to also
-    open the pull request against microsoft/winget-pkgs that makes the package installable with
-    "winget install TeamSystem.AlyCELogAnalyzer". Like -Tag it is kept apart from the bump,
-    because the installer URL and hash only exist after the release is published.
+    Once the release workflow has published the GitHub Release, ./setup-winget.ps1 creates the winget
+    manifests (installer URL and SHA256). It is a separate script because those values only exist
+    after the release is published.
 
 .PARAMETER Version
     The new version, with or without a leading "v": 1.2.3, v1.2.3, or 1.3.0-rc1.
@@ -70,35 +66,10 @@
     does not carry this version (checked against the winget manifest).
     Never pushes - the push command is printed for you to run.
 
-.PARAMETER Winget
-    Winget mode: run after the GitHub Release for this version is published. Downloads the
-    installer asset, computes its SHA256, cross-checks it against the release notes when gh can
-    read them, fills InstallerUrl and InstallerSha256 in
-    winget/manifests/TeamSystem.AlyCELogAnalyzer.installer.yaml, and validates the manifests with
-    "winget validate" when the winget CLI is on PATH (a warning, not an error, when it is not -
-    unless -Submit is given). By default it then branches chore/winget-manifests-<version>,
-    commits, pushes and opens a pull request into BaseBranch, mirroring the bump flow;
-    -NoPullRequest only edits the files. Refuses to run if the manifests do not already carry
-    this version. Running it twice for the same version is a no-op. Never submits anything to
-    winget-pkgs unless -Submit is also given.
-
-.PARAMETER Submit
-    With -Winget only: after filling (and, unless -NoPullRequest, proposing) the manifests here,
-    also submit them to microsoft/winget-pkgs. Ensures a fork under your GitHub account, makes a
-    sparse shallow clone of it in a temp folder, copies the three manifests to
-    manifests/t/TeamSystem/AlyCELogAnalyzer/<version>/, pushes a branch and opens the pull
-    request ("New package:" the first time, "Update:" afterwards, decided by whether the package
-    folder already exists upstream). Requires an authenticated gh and, unless -Force, the winget
-    CLI for validation. Refuses if the manifests still contain placeholders or that version is
-    already in winget-pkgs. A prerelease suffix is allowed - winget-pkgs versions it separately -
-    but the release must be a published (non-draft) GitHub Release either way. Never submits
-    under -WhatIf; combine with -WhatIf to preview every step.
-
 .PARAMETER Force
     Downgrade "pattern not found" from an error to a warning, and allow overwriting a CHANGELOG
     section that already exists for this version. Use when a file has been reworded and you intend
-    to fix it by hand. With -Winget -Submit, also allows submitting when the winget CLI is not
-    available to validate the manifests locally.
+    to fix it by hand.
 
 .EXAMPLE
     ./set-version.ps1 1.0.2
@@ -118,18 +89,6 @@
     ./set-version.ps1 1.0.2 -Tag
     git push origin v1.0.2
     Tag the merge commit on main, which starts the release workflow.
-
-.EXAMPLE
-    ./set-version.ps1 1.0.2 -Winget -WhatIf
-    After the v1.0.2 release is published: preview the InstallerUrl/SHA256 that would be filled in.
-
-.EXAMPLE
-    ./set-version.ps1 1.0.2 -Winget
-    Fill the winget manifests from the published installer and open a pull request here.
-
-.EXAMPLE
-    ./set-version.ps1 1.0.2 -Winget -Submit
-    As above, and also open the pull request against microsoft/winget-pkgs.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
@@ -145,10 +104,6 @@ param(
     [string] $BaseBranch = 'main',
 
     [switch] $Tag,
-
-    [switch] $Winget,
-
-    [switch] $Submit,
 
     [switch] $Force
 )
@@ -216,13 +171,6 @@ function Save-RepoFile($File, [string] $Text) {
     [System.IO.File]::WriteAllText($File.Path, $Text, [System.Text.UTF8Encoding]::new($File.HasBom))
 }
 
-if ($Submit -and -not $Winget) {
-    throw '-Submit only makes sense with -Winget.'
-}
-if ($Tag -and $Winget) {
-    throw '-Tag and -Winget are separate steps: tag first, publish the release, then run -Winget.'
-}
-
 # ---------------------------------------------------------------------------------------------
 # Tag-only mode. Runs after the bump has been committed: it tags HEAD and edits nothing. Running
 # the bump again would fail on the CHANGELOG section that already exists, so it is kept apart.
@@ -271,344 +219,6 @@ if ($Tag) {
     Write-Host ''
     Write-Host 'Next step:' -ForegroundColor Cyan
     Write-Host "  git push origin v$full    # this publishes the release"
-    return
-}
-
-# ---------------------------------------------------------------------------------------------
-# Winget mode. Runs after the GitHub Release is published, because only then do the installer
-# URL and its SHA256 exist. Fills the installer manifest, validates it, proposes it here as a
-# pull request (unless -NoPullRequest), and with -Submit also opens the winget-pkgs pull request.
-# ---------------------------------------------------------------------------------------------
-
-if ($Winget) {
-    $packageId = 'TeamSystem.AlyCELogAnalyzer'
-    $installerRelative = 'winget/manifests/TeamSystem.AlyCELogAnalyzer.installer.yaml'
-    $manifestRelatives = @(
-        'winget/manifests/TeamSystem.AlyCELogAnalyzer.yaml'
-        $installerRelative
-        'winget/manifests/TeamSystem.AlyCELogAnalyzer.locale.en-US.yaml'
-    )
-
-    # The manifests must already carry this version: -Winget fills in the download details of a
-    # release that the bump (and the merge, and the tag) already happened for. Anything else
-    # would publish manifests pointing at an installer whose version disagrees with PackageVersion.
-    $manifestFiles = @($manifestRelatives | ForEach-Object { Get-RepoFile $_ })
-    foreach ($manifestFile in $manifestFiles) {
-        if ($manifestFile.Text -notmatch "(?m)^PackageVersion:[ \t]*$([regex]::Escape($full))[ \t]*\r?$") {
-            throw "$($manifestFile.Relative) does not carry PackageVersion $full. Run the bump for $full, merge it, tag, publish the release, then run -Winget."
-        }
-    }
-    $installerManifest = $manifestFiles[1]
-
-    # Derive owner/repo from the origin remote rather than hardcoding them, so a fork running
-    # this script points its manifests at its own releases.
-    $remoteUrl = (git remote get-url origin).Trim()
-    if ($LASTEXITCODE -ne 0 -or $remoteUrl -notmatch 'github\.com[:/](?<owner>[^/]+)/(?<repo>[^/]+?)(\.git)?$') {
-        throw "Could not derive owner/repo from the origin remote ('$remoteUrl'). -Winget needs a github.com origin."
-    }
-    $owner = $Matches.owner
-    $repo = $Matches.repo
-    $installerName = "AlyCE-LogAnalyzer-Setup-$full.exe"
-    $installerUrl = "https://github.com/$owner/$repo/releases/download/v$full/$installerName"
-
-    $hasGh = [bool] (Get-Command gh -ErrorAction SilentlyContinue)
-    $hasWinget = [bool] (Get-Command winget -ErrorAction SilentlyContinue)
-
-    # Checked before anything is written or downloaded for real, mirroring the bump flow: a run
-    # that cannot finish should leave the tree untouched. Under -WhatIf these are warnings, so a
-    # preview works from any tree, authenticated or not.
-    $wingetBranch = "chore/winget-manifests-$full"
-    if ($PullRequest) {
-        $dirtyBefore = @(git status --porcelain)
-        if ($dirtyBefore.Count -gt 0) {
-            $message = 'Opening a pull request needs a clean working tree so the commit holds only the filled manifests. Commit or stash first, or use -NoPullRequest.'
-            if ($WhatIfPreference) { Write-Warning $message } else { throw $message }
-        }
-        if (-not $hasGh) {
-            $message = 'Opening a pull request needs the GitHub CLI (gh) on PATH. Install it, or use -NoPullRequest.'
-            if ($WhatIfPreference) { Write-Warning $message } else { throw $message }
-        }
-        git rev-parse -q --verify "refs/heads/$wingetBranch" 2>$null | Out-Null
-        if ($LASTEXITCODE -eq 0) {
-            $message = "Branch $wingetBranch already exists locally."
-            if ($WhatIfPreference) { Write-Warning $message } else { throw $message }
-        }
-        git ls-remote --exit-code --heads origin $wingetBranch 2>$null | Out-Null
-        if ($LASTEXITCODE -eq 0) {
-            $message = "Branch $wingetBranch already exists on origin."
-            if ($WhatIfPreference) { Write-Warning $message } else { throw $message }
-        }
-    }
-    if ($Submit -and -not $hasWinget -and -not $Force) {
-        $message = 'Submitting to winget-pkgs without local "winget validate" is asking the bot to find what you could have. Install winget (App Installer), or re-run with -Force.'
-        if ($WhatIfPreference) { Write-Warning $message } else { throw $message }
-    }
-
-    # Download the published installer and hash it. The hash in the manifest must be the hash of
-    # the asset users will download, never of a local build, so there is no shortcut here.
-    $tempInstaller = Join-Path ([System.IO.Path]::GetTempPath()) "alyce-winget-$full-$([guid]::NewGuid().ToString('N')).exe"
-    try {
-        Write-Host "Downloading $installerUrl ..." -ForegroundColor Cyan
-        try {
-            Invoke-WebRequest -Uri $installerUrl -OutFile $tempInstaller -UseBasicParsing
-        }
-        catch {
-            throw "Could not download the installer from $installerUrl ($($_.Exception.Message)). Is the v$full GitHub Release published (not draft) with $installerName as an asset?"
-        }
-        $sha256 = (Get-FileHash -LiteralPath $tempInstaller -Algorithm SHA256).Hash.ToUpperInvariant()
-    }
-    finally {
-        Remove-Item -LiteralPath $tempInstaller -ErrorAction SilentlyContinue -WhatIf:$false
-    }
-    Write-Host "Installer SHA256: $sha256"
-
-    # Cross-check against the release notes, which the workflow fills with the same hash. Only
-    # possible when gh can read them; an unreadable release is a warning, a contradicting one is
-    # a stop - one of the two hashes is not the published installer's.
-    if ($hasGh) {
-        $notes = gh release view "v$full" --repo "$owner/$repo" --json body --jq .body 2>$null
-        if ($LASTEXITCODE -eq 0 -and $notes) {
-            $noteHashes = [regex]::Matches(($notes -join "`n"), '\b[0-9A-Fa-f]{64}\b') |
-                ForEach-Object { $_.Value.ToUpperInvariant() } | Select-Object -Unique
-            if ($noteHashes.Count -gt 0 -and $sha256 -notin $noteHashes) {
-                throw "SHA256 mismatch: the downloaded installer hashes to $sha256, but the v$full release notes say $($noteHashes -join ', '). Refusing to fill the manifest until they agree."
-            }
-            if ($noteHashes.Count -gt 0) {
-                Write-Host 'Release notes carry the same SHA256.' -ForegroundColor Green
-            }
-            else {
-                Write-Warning 'The release notes carry no SHA256 to cross-check against.'
-            }
-        }
-        else {
-            Write-Warning "Could not read the v$full release notes with gh (not authenticated?); skipping the SHA256 cross-check."
-        }
-    }
-    else {
-        Write-Warning 'gh is not on PATH; skipping the release-notes SHA256 cross-check.'
-    }
-
-    # Plan the manifest edit in memory first, like every other edit in this script.
-    $originalText = $installerManifest.Text
-    $plannedText = $originalText
-    foreach ($edit in @(
-            @{ Label = 'InstallerUrl'; Pattern = '(?m)^(\s*InstallerUrl:[ \t]*")[^"]*(")'; Value = $installerUrl }
-            @{ Label = 'InstallerSha256'; Pattern = '(?m)^(\s*InstallerSha256:[ \t]*")[^"]*(")'; Value = $sha256 }
-        )) {
-        if ($plannedText -notmatch $edit.Pattern) {
-            $message = "$installerRelative`: could not find $($edit.Label). Pattern: $($edit.Pattern)"
-            if ($Force) { Write-Warning "$message Skipping it (-Force)." ; continue }
-            throw "$message Nothing was written."
-        }
-        $plannedText = [regex]::Replace($plannedText, $edit.Pattern, "`${1}$($edit.Value)`${2}")
-    }
-
-    # The placeholder instructions at the top of the manifest are stale once it is filled in;
-    # replace them with where the values came from. Absent on an already-filled manifest.
-    $plannedText = [regex]::Replace($plannedText,
-        '(?m)^# Before submitting to microsoft/winget-pkgs, replace:\r?\n#\s+\{\{INSTALLER_URL\}\}[^\r\n]*\r?\n#\s+\{\{SHA256\}\}[^\r\n]*\r?\n',
-        "# InstallerUrl and InstallerSha256 below are filled in by ./set-version.ps1 <version> -Winget`n" +
-        "# after the GitHub Release is published. Do not edit them by hand: the hash must match the`n" +
-        "# published installer asset, or winget validation fails.`n")
-
-    if ($plannedText -match '\{\{(INSTALLER_URL|SHA256)\}\}') {
-        throw "$installerRelative still contains placeholders after the planned edit. Nothing was written."
-    }
-
-    $alreadyFilled = $plannedText -eq $originalText
-
-    Write-Host ''
-    Write-Host "Winget manifests for $packageId $full" -ForegroundColor Cyan
-    Write-Host "  InstallerUrl:    $installerUrl"
-    Write-Host "  InstallerSha256: $sha256"
-    if ($alreadyFilled) {
-        Write-Host '  The installer manifest already carries exactly these values.' -ForegroundColor Green
-    }
-
-    # Validate the planned manifests before writing them: copy all three to a temp folder with
-    # the planned installer manifest, so "winget validate" sees what would be submitted.
-    if ($hasWinget) {
-        $validateDir = Join-Path ([System.IO.Path]::GetTempPath()) "alyce-winget-validate-$([guid]::NewGuid().ToString('N'))"
-        try {
-            New-Item -ItemType Directory -Path $validateDir | Out-Null
-            foreach ($manifestFile in $manifestFiles) {
-                $text = if ($manifestFile.Relative -eq $installerRelative) { $plannedText } else { $manifestFile.Text }
-                $name = Split-Path $manifestFile.Relative -Leaf
-                [System.IO.File]::WriteAllText((Join-Path $validateDir $name), $text, [System.Text.UTF8Encoding]::new($false))
-            }
-            winget validate --manifest $validateDir
-            if ($LASTEXITCODE -ne 0) {
-                throw '"winget validate" rejected the planned manifests. Nothing was written.'
-            }
-            Write-Host 'winget validate: OK' -ForegroundColor Green
-        }
-        finally {
-            Remove-Item -LiteralPath $validateDir -Recurse -Force -ErrorAction SilentlyContinue -WhatIf:$false
-        }
-    }
-    else {
-        Write-Warning 'winget CLI not on PATH; skipping "winget validate". The winget-pkgs bot will validate on submission.'
-    }
-
-    if ($alreadyFilled -and -not $Submit) {
-        Write-Host ''
-        Write-Host "Nothing to do: the $full manifests are already filled in. Add -Submit to open the winget-pkgs pull request." -ForegroundColor Green
-        return
-    }
-
-    # Branch first, then write, mirroring the bump flow, so the commit holds only this change.
-    $branched = $false
-    if (-not $alreadyFilled -and $PullRequest -and $PSCmdlet.ShouldProcess($wingetBranch, "create branch and open pull request into $BaseBranch")) {
-        $startBranch = (git rev-parse --abbrev-ref HEAD).Trim()
-        if ($startBranch -ne $BaseBranch) {
-            Write-Warning "Branching from '$startBranch', not '$BaseBranch': its commits will be part of the pull request."
-        }
-        git switch -c $wingetBranch
-        if ($LASTEXITCODE -ne 0) { throw "Could not create branch $wingetBranch." }
-        $branched = $true
-    }
-
-    if (-not $alreadyFilled) {
-        if ($PSCmdlet.ShouldProcess($installerRelative, "fill InstallerUrl and InstallerSha256 for $full")) {
-            Save-RepoFile $installerManifest $plannedText
-            Write-Host "Updated $installerRelative." -ForegroundColor Green
-        }
-        else {
-            Write-Host 'Nothing written (-WhatIf).' -ForegroundColor Yellow
-            if ($Submit) {
-                Write-Host "Would then submit $packageId $full to microsoft/winget-pkgs (fork, sparse clone, branch $packageId-$full, pull request)." -ForegroundColor Yellow
-            }
-            return
-        }
-    }
-
-    if ($branched) {
-        git add -- $installerRelative
-        if ($LASTEXITCODE -ne 0) { throw 'git add failed.' }
-        git commit -m "chore(winget): fill $full manifests with release installer URL and SHA256" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
-        if ($LASTEXITCODE -ne 0) { throw 'git commit failed.' }
-        git push -u origin $wingetBranch
-        if ($LASTEXITCODE -ne 0) { throw "git push of $wingetBranch failed. The commit is local on $wingetBranch." }
-
-        $bodyFile = [System.IO.Path]::GetTempFileName()
-        try {
-            $prBody = "Filled winget manifests for $full from the published release:`n`n" +
-                      "- InstallerUrl: $installerUrl`n" +
-                      "- InstallerSha256: $sha256 (computed from the downloaded asset, cross-checked against the release notes)`n`n" +
-                      "Submitting to microsoft/winget-pkgs is a separate step: ``./set-version.ps1 $full -Winget -Submit``."
-            [System.IO.File]::WriteAllText($bodyFile, $prBody, [System.Text.UTF8Encoding]::new($false))
-            gh pr create --base $BaseBranch --head $wingetBranch --title "chore(winget): fill $full manifests" --body-file $bodyFile
-            if ($LASTEXITCODE -ne 0) { throw "gh pr create failed. The branch $wingetBranch is pushed; open the PR by hand." }
-        }
-        finally { Remove-Item -LiteralPath $bodyFile -ErrorAction SilentlyContinue }
-    }
-
-    if (-not $Submit) {
-        Write-Host ''
-        Write-Host 'Next step:' -ForegroundColor Cyan
-        if ($branched) {
-            Write-Host "  Merge the pull request, then ./set-version.ps1 $full -Winget -Submit to open the winget-pkgs pull request."
-        }
-        else {
-            Write-Host "  ./set-version.ps1 $full -Winget -Submit    # open the winget-pkgs pull request"
-            Write-Host '  (or follow winget-readme.md by hand)'
-        }
-        return
-    }
-
-    # -----------------------------------------------------------------------------------------
-    # -Submit: open the pull request against microsoft/winget-pkgs. Everything above has already
-    # filled and validated the manifests; from here on only the fork, the copy and the PR happen.
-    # -----------------------------------------------------------------------------------------
-
-    if (-not $hasGh) {
-        throw 'Submitting needs the GitHub CLI (gh) on PATH, authenticated (gh auth login).'
-    }
-    gh auth status 2>$null | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        throw 'gh is not authenticated. Run "gh auth login" first; the fork and the pull request are made under your account.'
-    }
-    $login = (gh api user --jq .login).Trim()
-    if ($LASTEXITCODE -ne 0 -or -not $login) { throw 'Could not determine the authenticated GitHub user with gh.' }
-
-    # "New package" the first time, "Update" afterwards - decided by upstream, not by memory.
-    gh api "repos/microsoft/winget-pkgs/contents/manifests/t/TeamSystem/AlyCELogAnalyzer" 2>$null | Out-Null
-    $packageExists = $LASTEXITCODE -eq 0
-    gh api "repos/microsoft/winget-pkgs/contents/manifests/t/TeamSystem/AlyCELogAnalyzer/$full" 2>$null | Out-Null
-    if ($LASTEXITCODE -eq 0) {
-        throw "$packageId $full is already in microsoft/winget-pkgs. Nothing to submit."
-    }
-    $submitTitle = if ($packageExists) { "Update: $packageId version $full" } else { "New package: $packageId version $full" }
-    $submitBranch = "$packageId-$full"
-
-    if (-not $PSCmdlet.ShouldProcess('microsoft/winget-pkgs', "submit $packageId $full ($submitTitle)")) {
-        Write-Host 'Nothing submitted (-WhatIf).' -ForegroundColor Yellow
-        return
-    }
-
-    gh api "repos/$login/winget-pkgs" 2>$null | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "Forking microsoft/winget-pkgs to $login/winget-pkgs ..." -ForegroundColor Cyan
-        gh repo fork microsoft/winget-pkgs --clone=false
-        if ($LASTEXITCODE -ne 0) { throw 'gh repo fork failed. Fork microsoft/winget-pkgs by hand and re-run.' }
-    }
-
-    # winget-pkgs is huge: sparse, shallow, blob-filtered clone, only our publisher folder.
-    $cloneDir = Join-Path ([System.IO.Path]::GetTempPath()) "alyce-winget-pkgs-$([guid]::NewGuid().ToString('N'))"
-    try {
-        git clone --filter=blob:none --sparse --depth 1 "https://github.com/$login/winget-pkgs.git" $cloneDir
-        if ($LASTEXITCODE -ne 0) { throw "Could not clone $login/winget-pkgs." }
-        Push-Location $cloneDir
-        try {
-            git sparse-checkout set manifests/t/TeamSystem
-            if ($LASTEXITCODE -ne 0) { throw 'git sparse-checkout failed in the winget-pkgs clone.' }
-            git switch -c $submitBranch
-            if ($LASTEXITCODE -ne 0) { throw "Could not create branch $submitBranch in the winget-pkgs clone (already submitted from this fork?)." }
-
-            $targetDir = Join-Path $cloneDir "manifests/t/TeamSystem/AlyCELogAnalyzer/$full"
-            New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
-            foreach ($manifestFile in $manifestFiles) {
-                $text = if ($manifestFile.Relative -eq $installerRelative) { $plannedText } else { $manifestFile.Text }
-                if ($text -match '\{\{(INSTALLER_URL|SHA256)\}\}') {
-                    throw "$($manifestFile.Relative) still contains placeholders. Refusing to submit."
-                }
-                $name = Split-Path $manifestFile.Relative -Leaf
-                [System.IO.File]::WriteAllText((Join-Path $targetDir $name), $text, [System.Text.UTF8Encoding]::new($false))
-            }
-
-            git add -- "manifests/t/TeamSystem/AlyCELogAnalyzer/$full"
-            if ($LASTEXITCODE -ne 0) { throw 'git add failed in the winget-pkgs clone.' }
-            git commit -m $submitTitle
-            if ($LASTEXITCODE -ne 0) { throw 'git commit failed in the winget-pkgs clone.' }
-            git push -u origin $submitBranch
-            if ($LASTEXITCODE -ne 0) { throw "git push of $submitBranch to $login/winget-pkgs failed." }
-        }
-        finally { Pop-Location }
-
-        $bodyFile = [System.IO.Path]::GetTempFileName()
-        try {
-            $prBody = "Manifests for $packageId $full, generated from the published release:`n`n" +
-                      "- Installer: $installerUrl`n" +
-                      "- SHA256: $sha256`n" +
-                      "- Source repository: https://github.com/$owner/$repo (release v$full)`n`n" +
-                      'Validated locally with "winget validate" and a silent install where available; see winget-readme.md in the source repository.'
-            [System.IO.File]::WriteAllText($bodyFile, $prBody, [System.Text.UTF8Encoding]::new($false))
-            gh pr create --repo microsoft/winget-pkgs --base master --head "${login}:$submitBranch" --title $submitTitle --body-file $bodyFile
-            if ($LASTEXITCODE -ne 0) {
-                throw "gh pr create against microsoft/winget-pkgs failed. The branch $submitBranch is pushed to $login/winget-pkgs; open the PR by hand."
-            }
-        }
-        finally { Remove-Item -LiteralPath $bodyFile -ErrorAction SilentlyContinue }
-    }
-    finally {
-        Remove-Item -LiteralPath $cloneDir -Recurse -Force -ErrorAction SilentlyContinue -WhatIf:$false
-    }
-
-    Write-Host ''
-    Write-Host "Submitted $packageId $full to microsoft/winget-pkgs." -ForegroundColor Green
-    Write-Host 'Next steps:' -ForegroundColor Cyan
-    Write-Host '  1. Follow the @wingetbot validation on the pull request; fix in the same branch if it complains.'
-    Write-Host "  2. After the merge: winget search AlyCELogAnalyzer; winget install $packageId"
     return
 }
 
@@ -879,5 +489,5 @@ Write-Host "  4. Branch, commit, push and open a PR into $BaseBranch (or re-run 
 Write-Host "  5. git checkout $BaseBranch; git pull; ./set-version.ps1 $full -Tag   # tags the merged commit"
 Write-Host "  6. git push origin v$full                # this publishes the release"
 Write-Host ''
-Write-Host 'The winget manifests still carry {{INSTALLER_URL}} and {{SHA256}} placeholders; after the' -ForegroundColor DarkGray
-Write-Host "release is published, ./set-version.ps1 $full -Winget fills them in (add -Submit for winget-pkgs)." -ForegroundColor DarkGray
+Write-Host 'The winget installer URL and SHA256 only exist once the release is published; after that,' -ForegroundColor DarkGray
+Write-Host "./setup-winget.ps1 $full fills them in (add -Submit for winget-pkgs)." -ForegroundColor DarkGray
