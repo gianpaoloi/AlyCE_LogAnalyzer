@@ -101,6 +101,10 @@ public sealed class SessionState
         set => _explorerColumns = NoneIfNull(value);
     }
 
+    /// <summary>
+    /// One flag for the floating Loggers window of every section: it floats over the page, so a window
+    /// closed in one section must not reappear when moving to another. Closed until the user opens it.
+    /// </summary>
     public bool ExplorerShowLoggers { get; set; }
     public bool ExplorerVolumeCollapsed { get; set; }
 
@@ -155,7 +159,7 @@ public sealed class SessionState
         set => _liveColumns = NoneIfNull(value);
     }
 
-    public bool LiveShowLoggers { get; set; } = true;
+    public bool LiveShowLoggers { get => ExplorerShowLoggers; set => ExplorerShowLoggers = value; }
     public string? LivePath { get; set; }
     public bool LiveFromStart { get; set; }
     public bool LiveSettingsCollapsed { get; set; }
@@ -204,7 +208,7 @@ public sealed class SessionState
         set => _networkColumns = NoneIfNull(value);
     }
 
-    public bool NetworkShowLoggers { get; set; } = true;
+    public bool NetworkShowLoggers { get => ExplorerShowLoggers; set => ExplorerShowLoggers = value; }
 
     /// <summary>UDP port to listen on. Matches the sample NLog target in the docs.</summary>
     public int NetworkPort { get; set; } = NetworkLogListener.DefaultPort;

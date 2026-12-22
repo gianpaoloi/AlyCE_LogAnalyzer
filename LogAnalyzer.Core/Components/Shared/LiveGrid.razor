@@ -92,14 +92,12 @@
     </div>
     @if (ShowLoggers)
     {
-        <div class="side-panel">
-            <RadzenCard Variant="Variant.Outlined">
-                @* The published copy, not the live tally: LoggerTree enumerates this while the
-                   producer thread is still counting into the tally, which is not safe on a
-                   Dictionary. *@
-                <LoggerTree Loggers="@Loggers" MultiSelect="true" ExcludeMode="true" SelectedPaths="@ExcludedLoggers" SelectedPathsChanged="@ExcludedLoggersChanged" />
-            </RadzenCard>
-        </div>
+        <FloatingPanel Title="@(L["loggers.title"])" OnClose="@(() => ShowLoggersChanged.InvokeAsync(false))">
+            @* The published copy, not the live tally: LoggerTree enumerates this while the
+               producer thread is still counting into the tally, which is not safe on a
+               Dictionary. *@
+            <LoggerTree Loggers="@Loggers" MultiSelect="true" ExcludeMode="true" HighlightedLogger="@_selectedLogger" SelectedPaths="@ExcludedLoggers" SelectedPathsChanged="@ExcludedLoggersChanged" />
+        </FloatingPanel>
     }
 </div>
 
@@ -144,6 +142,7 @@
 
     [Parameter] public IReadOnlyDictionary<string, int> Loggers { get; set; } = new Dictionary<string, int>();
     [Parameter] public bool ShowLoggers { get; set; }
+    [Parameter] public EventCallback<bool> ShowLoggersChanged { get; set; }
 
     [Parameter] public EventCallback<LogEntry> RowSelect { get; set; }
 
@@ -156,5 +155,11 @@
     /// <summary>The Environment column's filter placeholder. Null means the default ("All environments").</summary>
     [Parameter] public string? EnvironmentPlaceholder { get; set; }
 
-    private Task OnRowSelect(LogEntry entry) => RowSelect.InvokeAsync(entry);
+    private string? _selectedLogger;
+
+    private Task OnRowSelect(LogEntry entry)
+    {
+        _selectedLogger = entry.Logger;
+        return RowSelect.InvokeAsync(entry);
+    }
 }

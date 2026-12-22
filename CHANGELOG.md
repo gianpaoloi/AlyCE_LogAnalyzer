@@ -9,6 +9,13 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ## [Unreleased]
 
+### Added
+
+- **The Loggers panel highlights the selected log's logger.** With the panel open, selecting a row
+  (Explorer, File Live Watch, Network) highlights that logger and its parent namespaces in the tree.
+- **The Loggers panel is now a floating window** in Explorer, File Live Watch and Network: it overlays
+  the grid instead of narrowing it, can be dragged by its handle, resized from its corner and closed.
+
 ### Fixed
 
 - **Advanced message-filter regexes can no longer hang or silently under-report.** Each rule is

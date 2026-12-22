@@ -173,7 +173,7 @@
           @bind-Range="State.LiveRange" @bind-Range:after="OnDisplayFilterChanged"
           Columns="@State.LiveColumns" AvailableColumns="@LogColumns.Optional"
           LevelOptions="@_buffer.Levels" EnvironmentOptions="@_buffer.Environments" CompanyOptions="@_buffer.Companies"
-          Loggers="@_buffer.Loggers" ShowLoggers="@State.LiveShowLoggers"
+          Loggers="@_buffer.Loggers" ShowLoggers="@State.LiveShowLoggers" ShowLoggersChanged="@(v => State.LiveShowLoggers = v)"
           RowSelect="@OpenDetail" />
 
 @code {

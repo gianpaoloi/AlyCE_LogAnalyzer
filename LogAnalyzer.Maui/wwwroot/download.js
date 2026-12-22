@@ -180,3 +180,30 @@ window.applySkinVariables = (variables) => {
         window.__skinKeys = Object.keys(next);
     } catch { }
 };
+
+// Dragging floating panels (see FloatingPanel): one document-wide handler, so a panel needs no interop
+// of its own. The first move switches it from its CSS position (right/top) to explicit left/top.
+document.addEventListener('pointerdown', (e) => {
+    const handle = e.target.closest && e.target.closest('.float-panel-handle');
+    if (!handle || e.button !== 0 || e.target.closest('.float-panel-close')) return;
+    const panel = handle.closest('.float-panel');
+    const rect = panel.getBoundingClientRect();
+    const dx = e.clientX - rect.left, dy = e.clientY - rect.top;
+    e.preventDefault();
+
+    const move = (ev) => {
+        const left = Math.min(Math.max(0, ev.clientX - dx), window.innerWidth - 60);
+        const top = Math.min(Math.max(0, ev.clientY - dy), window.innerHeight - 30);
+        panel.style.right = 'auto';
+        panel.style.left = left + 'px';
+        panel.style.top = top + 'px';
+    };
+    const up = () => {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        document.removeEventListener('pointercancel', up);
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', up);
+});

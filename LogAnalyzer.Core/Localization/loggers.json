@@ -3,5 +3,7 @@
   "loggers.clear": { "en": "clear", "it": "rimuovi", "sq": "hiq" },
   "loggers.root": { "en": "Root", "it": "Root", "sq": "Root" },
   "loggers.removeTip": { "en": "Remove this logger filter", "it": "Rimuovi questo filtro logger", "sq": "Hiq këtë filtër loggeri" },
-  "loggers.empty": { "en": "No loggers yet.", "it": "Nessun logger per ora.", "sq": "Ende asnjë logger." }
+  "loggers.empty": { "en": "No loggers yet.", "it": "Nessun logger per ora.", "sq": "Ende asnjë logger." },
+  "floatPanel.dragTip": { "en": "Drag to move, resize from the bottom-right corner", "it": "Trascina per spostare, ridimensiona dall'angolo in basso a destra", "sq": "Zvarrite për ta lëvizur, ndrysho madhësinë nga këndi poshtë djathtas" },
+  "floatPanel.close": { "en": "Close", "it": "Chiudi", "sq": "Mbyll" }
 }
