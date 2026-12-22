@@ -565,6 +565,11 @@ under your account if needed, copies the three manifests to
 is already there or manifests that still contain placeholders. With `-NoSubmit`, nothing leaves this
 repository.
 
+The first time you submit to winget-pkgs, Microsoft's bot asks you to sign its Contributor License
+Agreement by commenting on the PR. Pick one: `@microsoft-github-policy-service agree` (personal work,
+no company) or `@microsoft-github-policy-service agree company="<legal company name>"` (done as part of
+your job). Details are in [`winget-readme.md`](winget-readme.md) (troubleshooting).
+
 After the winget-pkgs PR is merged, the new version reaches users through `winget upgrade` — usually a
 few hours after merge, and typically days after the in-app update notification, which reads GitHub
 releases directly. The two channels do not conflict: both run the same installer, so whichever updates
