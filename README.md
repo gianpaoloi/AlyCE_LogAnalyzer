@@ -444,7 +444,7 @@ release is always: *bump in a PR → merge → tag the merged commit on `main`*.
 | 7 | `main` | `./set-version.ps1 1.2.3 -Tag` | Checks you are on an up-to-date, clean `main` that carries 1.2.3, then creates the annotated tag `v1.2.3`. |
 | 8 | `main` | `git push origin v1.2.3` | **This starts the release workflow.** |
 | 9 | GitHub Actions | watch *Release* | Tests, build, installer + ZIP, GitHub Release (step 3 below). |
-| 10 | winget | update the manifests | Manual, see step 4 below. |
+| 10 | `main` | `./set-version.ps1 1.2.3 -Winget -Submit` | Fills the winget manifests from the published release and opens the PR against microsoft/winget-pkgs (step 4 below). |
 
 Requirements: PowerShell 7, `git`, and the GitHub CLI (`gh`, logged in to github.com) for the pull request.
 Without `gh`, use `./set-version.ps1 1.2.3 -NoPullRequest`, then branch, commit, push and open the PR yourself.
@@ -526,14 +526,47 @@ Pushing the **tag** is what starts the release. Pushing to `main` does not.
 Then install the result and check the sidebar reads `v1.2.3` — that confirms the tag reached the
 binary and not just the file names.
 
-### 4. Update winget (only step that isn't automatic)
+### 4. Publish to winget
 
-1. Take the installer URL and its **SHA256** from the release notes.
-2. Update `PackageVersion` and those two values in the three files under
-   [`winget/manifests/`](winget/manifests/) — all three must carry the same `PackageVersion`.
-3. Fork [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs), copy the three files to
-   `manifests/t/TeamSystem/AlyCELogAnalyzer/1.2.3/`, and open a Pull Request. The winget bot
-   validates automatically.
+Winget is the one channel the tag cannot reach: the package
+(`TeamSystem.AlyCELogAnalyzer`, installable with `winget install TeamSystem.AlyCELogAnalyzer`) lives as
+three YAML manifests in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs), and every
+version needs a pull request there. The manifests in this repo under
+[`winget/manifests/`](winget/manifests/) are the source of truth for that submission.
+
+`set-version.ps1` already bumps `PackageVersion` in all three manifests during step 1. What it cannot
+know at bump time is the installer URL and SHA256 — those exist only once the release workflow has
+published the asset — so filling them in is a separate, post-release step, automated by the same script:
+
+```powershell
+# After the GitHub Release is published (step 9 in the table):
+./set-version.ps1 1.2.3 -Winget -WhatIf   # preview: downloads the installer, checks its SHA256, writes nothing
+./set-version.ps1 1.2.3 -Winget           # fill InstallerUrl/InstallerSha256, validate, branch + PR in this repo
+./set-version.ps1 1.2.3 -Winget -Submit   # as above, and also open the PR against microsoft/winget-pkgs
+```
+
+What `-Winget` does, in order: checks the manifests already carry 1.2.3, downloads
+`AlyCE-LogAnalyzer-Setup-1.2.3.exe` from the release, computes its SHA256 and cross-checks it against
+the release notes (a mismatch stops everything), fills `InstallerUrl`/`InstallerSha256` in the installer
+manifest, runs `winget validate` when the winget CLI is available, then branches
+(`chore/winget-manifests-1.2.3`), commits and opens a pull request here so the filled manifests land on
+`main`. `-NoPullRequest` only edits the files; re-running it for the same version is a no-op.
+
+`-Submit` additionally opens the pull request against microsoft/winget-pkgs: it forks that repository
+under your account if needed, copies the three manifests to
+`manifests/t/TeamSystem/AlyCELogAnalyzer/1.2.3/` on a branch, and titles the PR `New package:` or
+`Update:` depending on whether the package already exists upstream. It refuses to submit a version that
+is already there or manifests that still contain placeholders. Submission is never the default: without
+`-Submit`, nothing leaves this repository.
+
+After the winget-pkgs PR is merged, the new version reaches users through `winget upgrade` — usually a
+few hours after merge, and typically days after the in-app update notification, which reads GitHub
+releases directly. The two channels do not conflict: both run the same installer, so whichever updates
+first, the other sees the installed version as current.
+
+The full walkthrough — prerequisites, local validation and install test, the manual fork/PR flow,
+following the validation bot, and the common failure causes — is in
+[`winget-readme.md`](winget-readme.md).
 
 ### If something goes wrong
 

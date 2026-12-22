@@ -40,6 +40,14 @@ ArchitecturesInstallIn64BitMode=x64compatible
 ; Minimum: Windows 10 1809 (matches MAUI project SupportedOSPlatformVersion)
 MinVersion=10.0.17763
 
+; One Setup at a time: a winget upgrade and an in-app update started together must not
+; install over each other (same files, same Apps & Features entry). The second stops cleanly.
+SetupMutex=com.teamsystem.alyce.loganalyzer.setup
+; AppMutex is deliberately NOT set: the app creates no named mutex, and the in-app updater
+; launches Setup before closing the app, so an AppMutex check could block or fail the silent
+; self-update while the app is still shutting down. Add it only with app-side coordination
+; (app holds the mutex, updater releases it before launching Setup).
+
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
