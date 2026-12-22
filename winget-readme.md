@@ -47,6 +47,13 @@ After the GitHub Release is created, collect these two values from the Release p
 
 ### 3 — Update the winget manifest files
 
+> **Automated:** steps 2–4 are what `./set-version.ps1 <version> -Winget` does — it downloads
+> the published installer, computes and cross-checks the SHA256, fills the manifest, validates
+> it with `winget validate` when available, and opens a pull request here with the result
+> (`-NoPullRequest` to only edit the files, `-WhatIf` to preview). Adding `-Submit` also opens
+> the pull request against microsoft/winget-pkgs (step 4). The manual steps below remain as
+> the reference for what the script does and as a fallback.
+
 Edit `winget/manifests/TeamSystem.AlyCELogAnalyzer.installer.yaml`:
 
 - Replace `{{INSTALLER_URL}}` with the direct download URL of the `.exe`
