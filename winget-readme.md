@@ -121,8 +121,9 @@ Rules that matter:
 - `InstallerUrl` must be the direct asset URL from Step 2 — no redirects to
   HTML pages, no expiring links.
 - `InstallerSha256` uppercase hex, exactly as computed.
-- Keep `ManifestVersion` and the schema comment URLs as they are unless you are
+- Keep `ManifestVersion` and the schema comment URLs (currently `1.28.0`) as they are unless you are
   deliberately upgrading the schema.
+- Update `ReleaseDate` and `ReleaseNotesUrl` for each release.
 - Commit the filled manifests in this repo (a `chore(winget): ...` commit), so
   the repo always shows what was submitted.
 
@@ -267,6 +268,35 @@ Common failure causes, in order of frequency:
 | `microsoft-github-policy-service` asks you to sign the CLA | First-time contributors must agree to Microsoft's Contributor License Agreement. Read it, then comment on the PR yourself, choosing **one** of the two options. **Personal work** (not done for an employer; this is the choice used for this repository's submissions): `@microsoft-github-policy-service agree`. **Done as part of your job**: `@microsoft-github-policy-service agree company="<legal company name>"`, with the name your employer wants. The bot then clears the check; no new PR is needed, and later PRs from the same account don't ask again. |
 | URL not reachable | Release is draft/private, or URL points to the release page instead of the asset. |
 | Schema errors | `ManifestVersion` vs fields mismatch. Run `winget validate` locally and fix before pushing. |
+
+### Updating the manifests of an open PR
+
+When a reviewer asks for manifest changes (e.g. on PR #514167 for 1.2.10), fix them in this repo
+first, then push the same files to the PR branch. `gh pr checkout` needs a git clone, so use a
+sparse clone of your fork on the PR branch:
+
+```powershell
+git clone --depth 1 --branch TeamSystem.AlyCELogAnalyzer-<x.y.z> --filter=blob:none --sparse https://github.com/<your-account>/winget-pkgs.git
+cd winget-pkgs
+git sparse-checkout set manifests/t/TeamSystem/AlyCELogAnalyzer
+Copy-Item <path-to-this-repo>\winget\manifests\*.yaml manifests\t\TeamSystem\AlyCELogAnalyzer\<x.y.z>\ -Force
+winget validate --manifest manifests\t\TeamSystem\AlyCELogAnalyzer\<x.y.z>
+git status                      # only the three manifest files should be modified
+git add -A; git commit -m "Update TeamSystem.AlyCELogAnalyzer <x.y.z> manifests"; git push
+```
+
+The push updates the PR and the bot re-validates it (comment `@wingetbot run` if it does not).
+
+Review feedback already applied to the manifests (1.2.10, schema `1.28.0`):
+
+- `InstallModes` lists `interactive`, `silent` **and** `silentWithProgress`, matching the
+  `SilentWithProgress` switch in `InstallerSwitches`.
+- `ManifestVersion` and the `$schema` comment URLs are `1.28.0` in all three files.
+- No template comments (the old `HOW TO USE:` block) in the version manifest.
+- Optional metadata: `ReleaseDate` (installer manifest, the GitHub release's publish date) and
+  `ReleaseNotesUrl` (locale manifest, the release page). Both are per release: update them for each
+  version, `set-version.ps1` only bumps `PackageVersion`. `LicenseUrl` and `PrivacyUrl` are omitted on
+  purpose (proprietary license, no license/privacy page to link).
 
 ## Step 8 — Verify after the merge
 

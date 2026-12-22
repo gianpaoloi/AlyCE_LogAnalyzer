@@ -16,3 +16,6 @@ release-notes.md
 
 # Generated large log for manual load tests
 Example-Logs/large/
+
+# Real hostnames/usernames used by Example-Logs/anonymize.ps1 - never commit
+Example-Logs/anonymize.local.json
