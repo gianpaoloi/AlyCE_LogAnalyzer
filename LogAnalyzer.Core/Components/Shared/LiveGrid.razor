@@ -97,7 +97,7 @@
                 @* The published copy, not the live tally: LoggerTree enumerates this while the
                    producer thread is still counting into the tally, which is not safe on a
                    Dictionary. *@
-                <LoggerTree Loggers="@Loggers" Selected="@LoggerPrefix" SelectedChanged="@LoggerPrefixChanged" />
+                <LoggerTree Loggers="@Loggers" MultiSelect="true" ExcludeMode="true" SelectedPaths="@ExcludedLoggers" SelectedPathsChanged="@ExcludedLoggersChanged" />
             </RadzenCard>
         </div>
     }
@@ -125,8 +125,8 @@
     [Parameter] public EventCallback<TimeRange?> RangeChanged { get; set; }
 
     /// <summary>Logger prefix picked in the tree. Null means no logger filter.</summary>
-    [Parameter] public string? LoggerPrefix { get; set; }
-    [Parameter] public EventCallback<string?> LoggerPrefixChanged { get; set; }
+    [Parameter] public IReadOnlyCollection<string> ExcludedLoggers { get; set; } = Array.Empty<string>();
+    [Parameter] public EventCallback<IReadOnlyCollection<string>> ExcludedLoggersChanged { get; set; }
 
     /// <summary>Keys of the optional columns to show, out of <see cref="AvailableColumns"/>.</summary>
     [Parameter] public IEnumerable<string> Columns { get; set; } = Array.Empty<string>();

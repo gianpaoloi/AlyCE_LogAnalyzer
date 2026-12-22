@@ -142,9 +142,18 @@ public class LiveEntryBufferTests
         _buffer.Rebuild(NoFilter with { Companies = new[] { "1" } });
         Assert.Equal(new[] { "other", "boom" }, _buffer.Snapshot.Select(e => e.Message));
 
-        // The logger tree filters by prefix, so a parent node picks up everything under it.
-        _buffer.Rebuild(NoFilter with { LoggerPrefix = "A.B" });
-        Assert.Equal(new[] { "meh", "boom" }, _buffer.Snapshot.Select(e => e.Message));
+        // The logger tree hides by prefix, so excluding a parent node drops everything under it.
+        _buffer.Rebuild(NoFilter with { ExcludedLoggers = new[] { "A.B" } });
+        Assert.DoesNotContain(_buffer.Snapshot, e => e.Message is "meh" or "boom");
+        Assert.NotEmpty(_buffer.Snapshot);
+    }
+
+    [Fact]
+    public void Exact_exclusion_hides_only_that_logger_not_its_children()
+    {
+        Assert.True(LogFilter.IsExcluded("A.B", "=A.B"));
+        Assert.False(LogFilter.IsExcluded("A.B.C", "=A.B"));
+        Assert.True(LogFilter.IsExcluded("A.B.C", "A.B"));
     }
 
     /// <summary>A cleared dropdown hands back null, which used to take the circuit down.</summary>

@@ -7,13 +7,13 @@
 <RadzenStack Gap="0.4rem">
     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween">
         <RadzenText TextStyle="TextStyle.Subtitle2" class="rz-mb-0">@L["loggers.title"]</RadzenText>
-        @if (HasSelection)
+        @if (HasSelection && !ExcludeMode)
         {
             <RadzenButton Text="@(L["loggers.clear"])"Icon="clear" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" Click="Clear" />
         }
     </RadzenStack>
 
-    @if (MultiSelect)
+    @if (MultiSelect && !ExcludeMode)
     {
         @foreach (var path in SelectedPaths)
         {
@@ -37,7 +37,16 @@
     else if (MultiSelect)
     {
         <div class="logger-checks" style="max-height:70vh; overflow:auto;">
-            @foreach (var node in _roots)
+            @if (ExcludeMode)
+            {
+                <div style="display:flex; align-items:center; gap:.35rem; white-space:nowrap;">
+                    <span style="width:14px; display:inline-block;"></span>
+                    <input type="checkbox" style="accent-color:#e0301e; cursor:pointer;"
+                           checked="@_roots.Any(r => IsChecked(r.FullPath))"
+                           @onchange="e => SetAll(e.Value is true)" />
+                    <span>@L["loggers.root"]</span>
+                </div>
+            }            @foreach (var node in _roots)
             {
                 @RenderCheckNode(node, 0)
             }
@@ -64,10 +73,17 @@
 
     /// <summary>Multi-select mode: when true the tree shows checkboxes and uses <see cref="SelectedPaths"/>.</summary>
     [Parameter] public bool MultiSelect { get; set; }
+
+    /// <summary>
+    /// With <see cref="MultiSelect"/>: <see cref="SelectedPaths"/> holds the unchecked (hidden) prefixes instead of
+    /// the checked ones. Everything is checked by default and unchecking a node hides its whole subtree.
+    /// </summary>
+    [Parameter] public bool ExcludeMode { get; set; }
     [Parameter] public IReadOnlyCollection<string> SelectedPaths { get; set; } = Array.Empty<string>();
     [Parameter] public EventCallback<IReadOnlyCollection<string>> SelectedPathsChanged { get; set; }
 
     private List<LoggerNode> _roots = new();
+    private Dictionary<string, LoggerNode> _nodes = new(StringComparer.Ordinal);
     private int _lastCount = -1;
 
     /// <summary>Multi-select nodes the user has folded. Everything starts expanded.</summary>
@@ -80,7 +96,7 @@
         // Rebuild only when the set of loggers changes (cheap check via count).
         if (Loggers.Count != _lastCount)
         {
-            _roots = Build(Loggers);
+            _roots = Build(Loggers, out _nodes);
             _lastCount = Loggers.Count;
         }
     }
@@ -121,15 +137,77 @@
         }
     </div>;
 
-    private bool IsChecked(string path) => SelectedPaths.Contains(path, StringComparer.Ordinal);
+    private static bool IsSameOrUnder(string path, string ancestor) =>
+        path.Length >= ancestor.Length
+        && path.StartsWith(ancestor, StringComparison.Ordinal)
+        && (path.Length == ancestor.Length || path[ancestor.Length] == '.');
+
+    private bool IsChecked(string path) => ExcludeMode
+        ? IsVisible(path)
+        : SelectedPaths.Contains(path, StringComparer.Ordinal);
+
+    // Exclusion tokens: "A.B" hides the subtree, "=A.B" hides only that exact logger.
+    private static string Strip(string token) => token.StartsWith('=') ? token.Substring(1) : token;
+
+    // A node shows as checked while any of its entries is still visible: its own (unless hidden exactly)
+    // or those of a child. That is what lets a parent stay checked when only one child was re-checked.
+    private bool IsVisible(string path)
+    {
+        if (SelectedPaths.Any(p => !p.StartsWith('=') && IsSameOrUnder(path, p))) return false;
+        if (!SelectedPaths.Contains("=" + path, StringComparer.Ordinal)) return true;
+        return _nodes.TryGetValue(path, out var node) && node.Children.Any(c => IsVisible(c.FullPath));
+    }
+
+    // Exclude mode: everything is checked by default; unchecking a node hides it and all its children.
+    // Re-checking a node under an excluded ancestor splits that ancestor into its other branches and hides
+    // the ancestors' own entries exactly, so only the re-checked branch comes back (a logger such as
+    // "A.B" can also be the parent of "A.B.C", and re-checking "A.B.C" must not bring "A.B" back).
+    private async Task SetCheckedExclude(string path, bool on)
+    {
+        var list = SelectedPaths.ToList();
+        list.RemoveAll(p => IsSameOrUnder(Strip(p), path));
+        if (on)
+        {
+            var ancestor = list.FirstOrDefault(p => !p.StartsWith('=') && IsSameOrUnder(path, p));
+            if (ancestor is not null)
+            {
+                list.Remove(ancestor);
+                var segs = path.Split('.');
+                for (var k = ancestor.Count(c => c == '.') + 1; k < segs.Length; k++)
+                {
+                    var current = string.Join('.', segs.Take(k));
+                    var next = string.Join('.', segs.Take(k + 1));
+                    if (!_nodes.TryGetValue(current, out var cur)) break;
+                    list.Add("=" + current);
+                    foreach (var child in cur.Children)
+                        if (!string.Equals(child.FullPath, next, StringComparison.Ordinal))
+                            list.Add(child.FullPath);
+                }
+            }
+        }
+        else if (!list.Any(p => !p.StartsWith('=') && IsSameOrUnder(path, p)))
+        {
+            list.Add(path);
+        }
+        await SelectedPathsChanged.InvokeAsync(list);
+    }
 
     private void ToggleFold(string path)
     {
         if (!_collapsed.Remove(path)) _collapsed.Add(path);
     }
 
+    // The synthetic root row: checking shows every logger again, unchecking hides them all.
+    private async Task SetAll(bool on) =>
+        await SelectedPathsChanged.InvokeAsync(on ? Array.Empty<string>() : _roots.Select(r => r.FullPath).ToList());
+
     private async Task SetChecked(string path, bool on)
     {
+        if (ExcludeMode)
+        {
+            await SetCheckedExclude(path, on);
+            return;
+        }
         var list = SelectedPaths.ToList();
         if (on)
         {
@@ -162,10 +240,10 @@
             await SelectedChanged.InvokeAsync(null);
     }
 
-    private static List<LoggerNode> Build(IReadOnlyDictionary<string, int> loggers)
+    private static List<LoggerNode> Build(IReadOnlyDictionary<string, int> loggers, out Dictionary<string, LoggerNode> map)
     {
         var roots = new List<LoggerNode>();
-        var map = new Dictionary<string, LoggerNode>(StringComparer.Ordinal);
+        map = new Dictionary<string, LoggerNode>(StringComparer.Ordinal);
 
         foreach (var (logger, count) in loggers)
         {

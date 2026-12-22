@@ -93,7 +93,7 @@ public sealed class SessionState
 
     public string? ExplorerLogger { get; set; }
     /// <summary>Logger-tree selection on the Explorer: rows under any of these prefixes. Never null.</summary>
-    public List<string> ExplorerLoggerPrefixes { get; set; } = new();
+    public List<string> ExplorerExcludedLoggers { get; set; } = new();
 
     public IEnumerable<string> ExplorerColumns
     {
@@ -143,7 +143,7 @@ public sealed class SessionState
     }
 
     public string? LiveText { get; set; }
-    public string? LiveLoggerPrefix { get; set; }
+    public List<string> LiveExcludedLoggers { get; set; } = new();
 
     /// <summary>Message and Time column header filters. Display-only, unlike <see cref="LiveText"/>.</summary>
     public string? LiveMessage { get; set; }
@@ -155,7 +155,7 @@ public sealed class SessionState
         set => _liveColumns = NoneIfNull(value);
     }
 
-    public bool LiveShowLoggers { get; set; }
+    public bool LiveShowLoggers { get; set; } = true;
     public string? LivePath { get; set; }
     public bool LiveFromStart { get; set; }
     public bool LiveSettingsCollapsed { get; set; }
@@ -194,7 +194,7 @@ public sealed class SessionState
     }
 
     public string? NetworkText { get; set; }
-    public string? NetworkLoggerPrefix { get; set; }
+    public List<string> NetworkExcludedLoggers { get; set; } = new();
     public string? NetworkMessage { get; set; }
     public TimeRange? NetworkRange { get; set; }
 
@@ -204,7 +204,7 @@ public sealed class SessionState
         set => _networkColumns = NoneIfNull(value);
     }
 
-    public bool NetworkShowLoggers { get; set; }
+    public bool NetworkShowLoggers { get; set; } = true;
 
     /// <summary>UDP port to listen on. Matches the sample NLog target in the docs.</summary>
     public int NetworkPort { get; set; } = NetworkLogListener.DefaultPort;

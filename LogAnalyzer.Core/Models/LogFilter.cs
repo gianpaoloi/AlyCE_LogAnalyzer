@@ -37,6 +37,9 @@ public sealed class LogFilter
     /// <summary>Several prefixes from the multi-select logger tree: an entry matches if its logger is under any of them.</summary>
     public List<string> LoggerPrefixes { get; } = new();
 
+    /// <summary>Prefixes unchecked in the logger tree: an entry is dropped if its logger is under any of them.</summary>
+    public List<string> ExcludedLoggers { get; } = new();
+
     public string? Environment { get; set; }
     public DateTime? From { get; set; }
     public DateTime? To { get; set; }
@@ -72,6 +75,7 @@ public sealed class LogFilter
         copy.Environments.UnionWith(Environments);
         copy.Companies.UnionWith(Companies);
         copy.LoggerPrefixes.AddRange(LoggerPrefixes);
+        copy.ExcludedLoggers.AddRange(ExcludedLoggers);
         return copy;
     }
 
@@ -104,6 +108,9 @@ public sealed class LogFilter
         if (LoggerPrefixes.Count > 0 && !LoggerPrefixes.Any(p => MatchesPrefix(e.Logger, p)))
             return false;
 
+        if (ExcludedLoggers.Count > 0 && ExcludedLoggers.Any(p => IsExcluded(e.Logger, p)))
+            return false;
+
         if (!string.IsNullOrWhiteSpace(Text) &&
             e.Message.IndexOf(Text, StringComparison.OrdinalIgnoreCase) < 0)
             return false;
@@ -134,6 +141,16 @@ public sealed class LogFilter
 
         return true;
     }
+
+    /// <summary>
+    /// True if <paramref name="logger"/> is hidden by an exclusion token from the logger tree: "A.B" hides the
+    /// logger and everything under it, "=A.B" hides only the exact logger (used when a child is re-checked under
+    /// an unchecked parent, so the parent's own entries stay hidden).
+    /// </summary>
+    public static bool IsExcluded(string? logger, string token) =>
+        token.StartsWith('=')
+            ? logger is not null && string.Equals(logger, token.Substring(1), StringComparison.OrdinalIgnoreCase)
+            : MatchesPrefix(logger, token);
 
     /// <summary>True if <paramref name="logger"/> equals the prefix or is a descendant (prefix + ".").</summary>
     public static bool MatchesPrefix(string? logger, string prefix)
