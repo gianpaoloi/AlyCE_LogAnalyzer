@@ -264,6 +264,7 @@ Common failure causes, in order of frequency:
 | Hash mismatch | Installer was replaced after the hash was taken, or hash copied wrong. Recompute from the published asset (Step 2) — never rebuild the installer. |
 | Installer not silent / timeout | Wrong switches. Inno Setup needs `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-`. |
 | Version mismatch in ARP | `PackageVersion` differs from what the installer registers. Align version in `set-version.ps1`, installer and manifests. |
+| `microsoft-github-policy-service` asks you to sign the CLA | First-time contributors must agree to Microsoft's Contributor License Agreement. Read it, then comment on the PR yourself, choosing **one** of the two options. **Personal work** (not done for an employer; this is the choice used for this repository's submissions): `@microsoft-github-policy-service agree`. **Done as part of your job**: `@microsoft-github-policy-service agree company="<legal company name>"`, with the name your employer wants. The bot then clears the check; no new PR is needed, and later PRs from the same account don't ask again. |
 | URL not reachable | Release is draft/private, or URL points to the release page instead of the asset. |
 | Schema errors | `ManifestVersion` vs fields mismatch. Run `winget validate` locally and fix before pushing. |
 

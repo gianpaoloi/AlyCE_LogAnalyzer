@@ -121,6 +121,8 @@ if ($LASTEXITCODE -ne 0 -or $remoteUrl -notmatch 'github\.com[:/](?<owner>[^/]+)
 $owner = $Matches.owner
 $repo = $Matches.repo
 
+# gh's default host may be an enterprise one (GHE); every gh call here targets github.com.
+$env:GH_HOST = 'github.com'
 $hasGh = [bool] (Get-Command gh -ErrorAction SilentlyContinue)
 $hasWinget = [bool] (Get-Command winget -ErrorAction SilentlyContinue)
 
@@ -178,10 +180,11 @@ $manifestRelatives = @(
 )
 $manifestFiles = @($manifestRelatives | ForEach-Object { Get-RepoFile $_ })
 
-# Checked before anything is written or downloaded for real: a run that cannot finish should
-# leave the tree untouched. Under -WhatIf these are warnings, so a preview works from any tree.
+# Checked before anything is written for real: a run that cannot finish should leave the tree
+# untouched. Under -WhatIf these are warnings, so a preview works from any tree. Only needed when
+# the manifests change - already-filled manifests mean there is nothing to commit here.
 $wingetBranch = "chore/winget-manifests-$full"
-if ($PullRequest) {
+function Assert-PullRequestReady {
     $dirtyBefore = @(git status --porcelain)
     if ($dirtyBefore.Count -gt 0) {
         $message = 'Opening a pull request needs a clean working tree so the commit holds only the manifests. Commit or stash first, or use -NoPullRequest.'
@@ -286,6 +289,7 @@ foreach ($manifestFile in $manifestFiles) {
 
 $changed = @($manifestFiles | Where-Object { $planned[$_.Relative] -ne $_.Text })
 $alreadyFilled = $changed.Count -eq 0
+if (-not $alreadyFilled -and $PullRequest) { Assert-PullRequestReady }
 
 Write-Host ''
 Write-Host "Winget manifests for $packageId $full" -ForegroundColor Cyan
@@ -390,9 +394,12 @@ if (-not $Submit) {
 if (-not $hasGh) {
     throw 'Submitting needs the GitHub CLI (gh) on PATH, authenticated (gh auth login).'
 }
-gh auth status 2>$null | Out-Null
+# winget-pkgs lives on github.com, but gh's default host may be an enterprise one (GHE). Pin the
+# host for every gh call that follows, or the fork and the user lookup go to the wrong server.
+$env:GH_HOST = 'github.com'
+gh auth status --hostname github.com 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) {
-    throw 'gh is not authenticated. Run "gh auth login" first; the fork and the pull request are made under your account.'
+    throw 'gh is not authenticated on github.com. Run "gh auth login --hostname github.com" first; the fork and the pull request are made under your github.com account.'
 }
 $login = (gh api user --jq .login).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $login) { throw 'Could not determine the authenticated GitHub user with gh.' }
