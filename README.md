@@ -16,7 +16,7 @@ Built with .NET MAUI + Blazor Hybrid. Self-contained: no .NET runtime to install
 - [A quick tour](#a-quick-tour) — what the five pages do · [Grafana Cloud import](#grafana-cloud-import)
 - [Features](#features)
 - [System requirements](#system-requirements)
-- [Install](#install) — [winget](#install-via-winget-wip) · [manual](#manual-install)
+- [Install](#install) — [winget](#install-via-winget-pending-submission) · [manual](#manual-install)
 - [Staying up to date](#staying-up-to-date) — the built-in updater
 - [Build from source](#build-from-source)
 - [Versioning](#versioning) — how a git tag becomes a release · [setting the version](#setting-the-version)
@@ -178,14 +178,16 @@ menu on the left.
 
 ## Install
 
-### Install via winget (WIP)
+### Install via winget (pending submission)
 
 ```
 winget install TeamSystem.AlyCELogAnalyzer
 ```
 
-> **Note:** the package is available in the winget community repository once the manifest has been submitted.  
-> See [`winget/manifests/`](winget/manifests/) for the manifest files.
+> **Note:** this works only once the manifests have been submitted to the winget community repository
+> and merged — publishing is done with [`setup-winget.ps1`](setup-winget.ps1), see
+> [Publish to winget](#4-publish-to-winget). Until then, use the manual install below.
+> The manifest files are in [`winget/manifests/`](winget/manifests/).
 
 ### Manual Install
 
@@ -336,7 +338,7 @@ From that one tag, the release workflow derives everything:
 | Portable ZIP file name and its `README.txt` | `create-portable-zip.ps1 -Version` | ✅ |
 | Release title and SHA256 list | workflow | ✅ |
 | **Release notes** — what changed in this version | the matching section of [`CHANGELOG.md`](CHANGELOG.md) | ✅ (but the section is yours to write — see step 1) |
-| `winget/manifests/*.yaml` (`PackageVersion`) | `set-version.ps1` | ⚠️ scripted — but the installer URL and SHA256 in them are still manual, see step 4 |
+| `winget/manifests/*.yaml` (`PackageVersion`) | `set-version.ps1` | ⚠️ scripted — the installer URL and SHA256 are created after the release by `setup-winget.ps1`, see step 4 |
 
 ### Which version am I running?
 
@@ -444,7 +446,7 @@ release is always: *bump in a PR → merge → tag the merged commit on `main`*.
 | 7 | `main` | `./set-version.ps1 1.2.3 -Tag` | Checks you are on an up-to-date, clean `main` that carries 1.2.3, then creates the annotated tag `v1.2.3`. |
 | 8 | `main` | `git push origin v1.2.3` | **This starts the release workflow.** |
 | 9 | GitHub Actions | watch *Release* | Tests, build, installer + ZIP, GitHub Release (step 3 below). |
-| 10 | `main` | `./set-version.ps1 1.2.3 -Winget -Submit` | Fills the winget manifests from the published release and opens the PR against microsoft/winget-pkgs (step 4 below). |
+| 10 | `main` | `./setup-winget.ps1 1.2.3` | Does every winget step: creates the manifests from the published release, opens the PR here, and opens the PR against microsoft/winget-pkgs (step 4 below). The version is optional (default: latest release). |
 
 Requirements: PowerShell 7, `git`, and the GitHub CLI (`gh`, logged in to github.com) for the pull request.
 Without `gh`, use `./set-version.ps1 1.2.3 -NoPullRequest`, then branch, commit, push and open the PR yourself.
@@ -534,30 +536,34 @@ three YAML manifests in [microsoft/winget-pkgs](https://github.com/microsoft/win
 version needs a pull request there. The manifests in this repo under
 [`winget/manifests/`](winget/manifests/) are the source of truth for that submission.
 
-`set-version.ps1` already bumps `PackageVersion` in all three manifests during step 1. What it cannot
-know at bump time is the installer URL and SHA256 — those exist only once the release workflow has
-published the asset — so filling them in is a separate, post-release step, automated by the same script:
+`set-version.ps1` already bumps `PackageVersion` in all three manifests during step 1 (so the tag check
+can tell the bump is on `main`). What it cannot know at bump time is the installer URL and SHA256 — those
+exist only once the release workflow has published the asset — so creating the manifests for a published
+release is a separate script, [`setup-winget.ps1`](setup-winget.ps1). The version is optional:
 
 ```powershell
 # After the GitHub Release is published (step 9 in the table):
-./set-version.ps1 1.2.3 -Winget -WhatIf   # preview: downloads the installer, checks its SHA256, writes nothing
-./set-version.ps1 1.2.3 -Winget           # fill InstallerUrl/InstallerSha256, validate, branch + PR in this repo
-./set-version.ps1 1.2.3 -Winget -Submit   # as above, and also open the PR against microsoft/winget-pkgs
+./setup-winget.ps1 -WhatIf          # latest release: preview every step, writes and submits nothing
+./setup-winget.ps1                  # latest release: manifests, validate, PR here, PR on winget-pkgs
+./setup-winget.ps1 1.2.3            # a specific version instead of the latest
+./setup-winget.ps1 1.2.3 -NoSubmit  # stop before the winget-pkgs PR
 ```
 
-What `-Winget` does, in order: checks the manifests already carry 1.2.3, downloads
-`AlyCE-LogAnalyzer-Setup-1.2.3.exe` from the release, computes its SHA256 and cross-checks it against
-the release notes (a mismatch stops everything), fills `InstallerUrl`/`InstallerSha256` in the installer
-manifest, runs `winget validate` when the winget CLI is available, then branches
-(`chore/winget-manifests-1.2.3`), commits and opens a pull request here so the filled manifests land on
-`main`. `-NoPullRequest` only edits the files; re-running it for the same version is a no-op.
+What it does, in order: resolves the version (the latest published GitHub Release, or the one you pass —
+which must be `MAJOR.MINOR.PATCH[-suffix]` and an existing, published release carrying
+`AlyCE-LogAnalyzer-Setup-<version>.exe`), downloads that installer, computes its SHA256 and cross-checks it
+against the release notes (a mismatch stops everything), writes `PackageVersion` in all three manifests
+and `InstallerUrl`/`InstallerSha256` in the installer manifest, runs `winget validate` when the winget CLI
+is available, then branches (`chore/winget-manifests-1.2.3`), commits and opens a pull request here so the
+manifests land on `main`. `-NoPullRequest` only edits the files; re-running it for the same version is a
+no-op.
 
-`-Submit` additionally opens the pull request against microsoft/winget-pkgs: it forks that repository
+Unless you pass `-NoSubmit`, it then opens the pull request against microsoft/winget-pkgs: it forks that repository
 under your account if needed, copies the three manifests to
 `manifests/t/TeamSystem/AlyCELogAnalyzer/1.2.3/` on a branch, and titles the PR `New package:` or
 `Update:` depending on whether the package already exists upstream. It refuses to submit a version that
-is already there or manifests that still contain placeholders. Submission is never the default: without
-`-Submit`, nothing leaves this repository.
+is already there or manifests that still contain placeholders. With `-NoSubmit`, nothing leaves this
+repository.
 
 After the winget-pkgs PR is merged, the new version reaches users through `winget upgrade` — usually a
 few hours after merge, and typically days after the in-app update notification, which reads GitHub

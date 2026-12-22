@@ -18,8 +18,8 @@ winget install TeamSystem.AlyCELogAnalyzer
 > to do: start from [Step 4](#step-4--validate-the-manifests-locally) (validation) and continue
 > to [Step 8](#step-8--verify-after-the-merge). Steps 1–3 describe how the manifests
 > got filled in and are what you repeat for every new version. With the automation in
-> `set-version.ps1`, the first submission is one command after this branch is merged:
-> `./set-version.ps1 1.2.10 -Winget -Submit`.
+> `setup-winget.ps1`, the first submission is one command after this branch is merged:
+> `./setup-winget.ps1 1.2.10`.
 
 ---
 
@@ -80,10 +80,11 @@ because the hash would no longer match.
 
 ## Step 2 — Collect the installer URL and SHA256
 
-> **Automated:** Steps 2–4 are done by `./set-version.ps1 <version> -Winget` (download the
+> **Automated:** Steps 2–4 are done by `./setup-winget.ps1 [<version>]` (the version is optional and
+> defaults to the latest published release; it downloads the
 > installer asset, compute and cross-check the SHA256, fill the manifests, `winget validate`
-> when available, open the PR with the filled manifests), and Steps 5–6 by adding `-Submit`
-> (fork, sparse clone, copy manifests, open the winget-pkgs PR). The manual steps below remain
+> when available, open the PR with the filled manifests), and Steps 5–6 by default too
+> (fork, sparse clone, copy manifests, open the winget-pkgs PR; `-NoSubmit` skips that). The manual steps below remain
 > the reference for what the script does and the fallback if it cannot.
 
 From the release page you need exactly two values:
@@ -130,11 +131,11 @@ Rules that matter:
 > previous version. Still review the diff before submitting.
 
 ## Step 4 — Validate the manifests locally
-> **Automated:** steps 2–4 are what `./set-version.ps1 <version> -Winget` does — it downloads
-> the published installer, computes and cross-checks the SHA256, fills the manifest, validates
-> it with `winget validate` when available, and opens a pull request here with the result
-> (`-NoPullRequest` to only edit the files, `-WhatIf` to preview). Adding `-Submit` also opens
-> the pull request against microsoft/winget-pkgs (step 4). The manual steps below remain as
+> **Automated:** steps 2–4 are what `./setup-winget.ps1 [<version>]` does — it downloads
+> the published installer, computes and cross-checks the SHA256, writes the manifests, validates
+> them with `winget validate` when available, and opens a pull request here with the result
+> (`-NoPullRequest` to only edit the files, `-WhatIf` to preview). It then also opens
+> the pull request against microsoft/winget-pkgs (step 4) unless `-NoSubmit` is given. The manual steps below remain as
 > the reference for what the script does and as a fallback.
 
 Edit `winget/manifests/TeamSystem.AlyCELogAnalyzer.installer.yaml`:
@@ -290,7 +291,7 @@ Once the package exists, each release is, with the automation:
 git checkout main; git pull
 ./set-version.ps1 <x.y.z> -Tag
 git push origin v<x.y.z>             # release workflow publishes the installer
-./set-version.ps1 <x.y.z> -Winget -Submit
+./setup-winget.ps1 [<x.y.z>]         # version optional (default: latest release); does every step
 ```
 
 Manually, the same loop is:
