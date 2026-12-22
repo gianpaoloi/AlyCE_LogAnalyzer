@@ -279,7 +279,7 @@ else
         {
             <div class="side-panel">
                 <RadzenCard Variant="Variant.Outlined">
-                    <LoggerTree Loggers="@Store.Stats!.ByLogger" MultiSelect="true" ExcludeMode="true" SelectedPaths="@State.ExplorerExcludedLoggers" SelectedPathsChanged="OnExcludedLoggersChanged" />
+                    <LoggerTree Loggers="@Store.Stats!.ByLogger" MultiSelect="true" ExcludeMode="true" HighlightedLogger="@_selectedLogger" SelectedPaths="@State.ExplorerExcludedLoggers" SelectedPathsChanged="OnExcludedLoggersChanged" />
                 </RadzenCard>
             </div>
         }
@@ -298,6 +298,7 @@ else
     /// <summary>Timestamp of the last row opened, marked on the volume chart so the reader can place
     /// it in context even after the detail dialog closes.</summary>
     private DateTime? _selectedTime;
+    private string? _selectedLogger;
 
     // Cached distinct values for the header combos. Stable references so the
     // RadzenDropDown keeps its selection state across grid re-renders.
@@ -733,6 +734,7 @@ else
     private async Task OpenDetail(LogEntry e)
     {
         _selectedTime = e.Time;
+        _selectedLogger = e.Logger;
         await DialogService.OpenAsync<LogDetail>(
             $"{e.Level} · {e.Time:HH:mm:ss.fff}",
             new Dictionary<string, object?> { { "Entry", e }, { "Correlate", true } },

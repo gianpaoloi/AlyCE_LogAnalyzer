@@ -97,7 +97,7 @@
                 @* The published copy, not the live tally: LoggerTree enumerates this while the
                    producer thread is still counting into the tally, which is not safe on a
                    Dictionary. *@
-                <LoggerTree Loggers="@Loggers" MultiSelect="true" ExcludeMode="true" SelectedPaths="@ExcludedLoggers" SelectedPathsChanged="@ExcludedLoggersChanged" />
+                <LoggerTree Loggers="@Loggers" MultiSelect="true" ExcludeMode="true" HighlightedLogger="@_selectedLogger" SelectedPaths="@ExcludedLoggers" SelectedPathsChanged="@ExcludedLoggersChanged" />
             </RadzenCard>
         </div>
     }
@@ -156,5 +156,11 @@
     /// <summary>The Environment column's filter placeholder. Null means the default ("All environments").</summary>
     [Parameter] public string? EnvironmentPlaceholder { get; set; }
 
-    private Task OnRowSelect(LogEntry entry) => RowSelect.InvokeAsync(entry);
+    private string? _selectedLogger;
+
+    private Task OnRowSelect(LogEntry entry)
+    {
+        _selectedLogger = entry.Logger;
+        return RowSelect.InvokeAsync(entry);
+    }
 }
