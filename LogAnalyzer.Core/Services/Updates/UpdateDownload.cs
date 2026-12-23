@@ -50,13 +50,19 @@ public static class UpdateDownload
     /// </summary>
     public static string SafeFileName(string? assetName, string fallback = "AlyCE-LogAnalyzer-Setup.exe")
     {
-        // GetFileName strips anything that looks like a path, including "..\" traversal.
-        var name = Path.GetFileName(assetName?.Trim() ?? "");
+        // Strip anything that looks like a path, including "..\" traversal. Both separators are
+        // honoured on every OS: Path.GetFileName alone would leave backslashes in place on
+        // Linux/macOS, where they are ordinary file-name characters — and an asset name is
+        // untrusted input regardless of which OS happens to be running.
+        var trimmed = assetName?.Trim() ?? "";
+        var name = trimmed[(trimmed.LastIndexOfAny(new[] { '/', '\\' }) + 1)..];
 
         if (name.Length > 0)
         {
+            // The Windows-invalid set, applied everywhere for the same reason: a name that is
+            // safe on one OS must stay safe if the file is later moved to another.
             var cleaned = new string(name
-                .Where(c => !Path.GetInvalidFileNameChars().Contains(c))
+                .Where(c => c >= ' ' && !"<>:"/\\|?*".Contains(c))
                 .ToArray());
 
             // "." and ".." survive the filter above but are not file names.

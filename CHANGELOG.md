@@ -33,6 +33,12 @@ tag is collected under *Unreleased* until it is moved under a version heading.
   on the entries it may actually keep: exceeding it stops the load with an explanation and the
   option to pick a shorter window, instead of outgrowing the budget in silence.
 
+- **Downloaded file names are sanitised the same way on every OS.** The updater's guard that
+  strips path components and invalid characters from a release asset's name relied on
+  `Path.GetFileName`, which on Linux/macOS leaves backslashes in place — a `..\..\evil.exe`
+  asset name survived intact there. Both separators and the Windows-invalid character set are
+  now applied unconditionally, so the name is safe wherever it is written.
+
 - **The installer no longer runs twice at once.** Setup now holds a mutex, so a `winget upgrade`
   and an in-app update started at the same moment cannot install over each other: the second one
   stops cleanly instead of contending for the same files and the same Apps & Features entry.
