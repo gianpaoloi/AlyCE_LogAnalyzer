@@ -174,6 +174,10 @@ menu on the left.
   [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/) — the app says so on startup if it
   can't find it.
 
+On **Linux (x64)** and **macOS (Apple Silicon or Intel)** the app runs as the self-hosted web build:
+a self-contained server on a loopback port with your browser as the UI. No .NET runtime and no
+WebView2 are required — see [Linux and macOS](#linux-and-macos).
+
 ---
 
 ## Install
@@ -207,6 +211,48 @@ AlyCE-LogAnalyzer-{version}-win-x64/
 ├── Launch.bat         starts it from wherever you extracted it
 └── README.txt         usage instructions
 ```
+
+### Linux and macOS
+
+Every release also ships three archives of the self-hosted web build — the same app, served on a
+loopback port and shown in your browser:
+
+| Download | For |
+|---|---|
+| `AlyCE-LogAnalyzer-{version}-linux-x64.tar.gz` | Linux x64 |
+| `AlyCE-LogAnalyzer-{version}-osx-arm64.tar.gz` | macOS on Apple Silicon |
+| `AlyCE-LogAnalyzer-{version}-osx-x64.tar.gz` | macOS on Intel |
+
+Extract the archive anywhere and start the launcher from the extracted folder:
+
+```bash
+tar -xzf AlyCE-LogAnalyzer-{version}-linux-x64.tar.gz
+./AlyCE-LogAnalyzer.sh
+```
+
+On macOS you can instead double-click `AlyCE-LogAnalyzer.command` in Finder. The launcher picks a
+free loopback port (5000 by default, walking up if it is taken; set `ALYCE_PORT` to prefer another),
+starts the server, opens your browser on it, and stops the server when you press Ctrl+C or close
+the terminal. If your extractor dropped the executable bit from the script, start it with
+`bash AlyCE-LogAnalyzer.sh`. The server only ever binds to `127.0.0.1` — it has no authentication,
+by design, so it is not reachable from the network.
+
+Known differences from the Windows desktop app:
+
+- **No `.log` file association** — double-clicking a log file does not open the app. Load files by
+  path with the built-in file browser, or drag them onto the page; drag & drop uploads the file
+  through the local browser connection instead of passing its path, which is slower for files of
+  hundreds of MB, so the path-based load is the better route for large logs.
+- **No auto-update** — the app still tells you when a newer release exists, but updating means
+  downloading the new archive and replacing the extracted folder.
+- **Saved secrets are not encrypted at rest.** The AI API key and the Grafana token/cookie are
+  protected with ASP.NET Core Data Protection; on Windows that key ring is DPAPI-encrypted, on
+  Linux/macOS the keys sit on disk unencrypted (the server log says so at startup). Anyone who can
+  read your home folder can therefore recover those secrets. Moving them into the macOS Keychain /
+  Linux libsecret is planned with the desktop shell (see
+  [`docs/piano-multipiattaforma.md`](docs/piano-multipiattaforma.md)).
+- On macOS, the first time you start the **Network Live Watch** UDP listener, the system firewall
+  may ask whether to allow incoming connections — that prompt is the listener opening its port.
 
 ---
 

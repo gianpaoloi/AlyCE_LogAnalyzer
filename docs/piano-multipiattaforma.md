@@ -1,6 +1,7 @@
 # AlyCE_LogAnalyzer — Piano: app multipiattaforma (Windows / Linux / macOS)
 
-> **Stato**: solo piano, nessuna implementazione. Questo documento nasce dall'analisi
+> **Stato**: Fase A implementata su `feature/multipiattaforma-fase-a` (vedi §Stato).
+> Questo documento nasce dall'analisi
 > del 23 dicembre 2026 e descrive le strade possibili, la sequenza consigliata, le
 > stime e i punti di decisione. Niente codice è stato modificato per scriverlo; le
 > fasi sotto partono solo su decisione esplicita del proprietario (§Domande aperte).
@@ -527,9 +528,44 @@ e chiusi in C.
 
 ## Stato
 
-Piano soltanto, scritto il 23 dicembre 2026 su branch `docs/piano-multipiattaforma`
-da `main` `319d10b`. Nessuna fase implementata, nessun codice modificato, nessuna
-voce in `CHANGELOG.md` (documentazione, non app/installer). Punti di decisione:
-avvio Fase A, esito spike Fase B, account Apple Developer e packaging Linux prima
-della Fase C (§Domande aperte). Aggiornare questo file man mano che le fasi
-avanzano, come fatto per `docs/piano-guardrail-ricerca.md`.
+Piano scritto il 23 dicembre 2026 su branch `docs/piano-multipiattaforma` da
+`main` `319d10b`. **Fase A implementata il 23 dicembre 2026** su branch
+`feature/multipiattaforma-fase-a` (basato su questo branch), con i default
+proposti in §Domande aperte: entrambi gli OS insieme, segreti documentati in A e
+chiusi in C, Windows resta MAUI.
+
+Cosa contiene la Fase A sul branch:
+
+- **A.2 Launcher**: `packaging/AlyCE-LogAnalyzer.sh` (porta loopback libera da
+  5000 in su, `ALYCE_PORT` per preferirne una, apertura browser, chiusura pulita
+  con Ctrl+C) e `packaging/AlyCE-LogAnalyzer.command` per il doppio click su
+  macOS. La porta era già configurabile via `LogAnalyzer:BindUrl`, quindi
+  nessuna modifica all'app per questo; rimosso invece il `DefaultLogFolder`
+  Windows di sviluppo dall'`appsettings.json` dell'host web.
+- **A.1 Packaging**: `packaging/build-web-archives.ps1` pubblica l'host web
+  self-contained per `linux-x64`/`osx-arm64`/`osx-x64`, aggiunge i launcher e
+  produce `AlyCE-LogAnalyzer-<versione>-<rid>.tar.gz` con `web-archives.json`
+  (nome + SHA256).
+- **A.1 Workflow**: CI a matrice Windows/Linux/macOS e step release per gli
+  archivi sono pronti in `docs/multipiattaforma-fase-a/` (patch + file completi)
+  ma **da applicare a mano**: il connettore GitHub usato per il branch non ha il
+  permesso `workflows` (403 dell'API). Istruzioni in quella cartella.
+- **Fix collaterale (app, con voce in CHANGELOG)**: `UpdateDownload.SafeFileName`
+  ora applica entrambi i separatori di path e l'insieme di caratteri invalidi
+  Windows su ogni OS; prima su Linux/macOS un nome asset `..\..\evil.exe`
+  sopravviveva intatto. È il fix che rende verde la suite fuori da Windows.
+- **A.3 Documentazione**: sezione README "Linux and macOS" con download, avvio e
+  limiti noti (associazione `.log`, drag&drop via upload, niente auto-update,
+  chiavi Data Protection non cifrate at-rest, prompt firewall UDP su macOS).
+
+Verifiche fatte: publish `linux-x64` self-contained eseguito, launcher avviato,
+HTTP 200 sulla home, chiusura pulita; suite test con runner in-process su Linux
+(conteggi nel report del branch). Non verificato qui: macOS (nessuna macchina
+Apple; il job CI `macos-latest` è il controllo alla prima PR), publish
+`osx-*` eseguito su macOS, prima release vera con lo step archivi.
+
+Punti di decisione restanti: applicare la patch workflow e aprire la PR della
+Fase A; domanda reale Linux/macOS prima dello spike Fase B; account Apple
+Developer e packaging Linux prima della Fase C (§Domande aperte). Aggiornare
+questo file man mano che le fasi avanzano, come fatto per
+`docs/piano-guardrail-ricerca.md`.
