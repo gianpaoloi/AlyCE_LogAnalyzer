@@ -1,0 +1,94 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 262da35..4828226 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -10,7 +10,15 @@ permissions:
+ 
+ jobs:
+   test:
+-    runs-on: windows-latest
++    # The test project references only LogAnalyzer.Core (net10.0), so the same suite runs on
++    # every OS the app targets. Windows stays the release gate; Linux/macOS catch the
++    # platform assumptions (path separators, invalid file-name characters) that a
++    # Windows-only run cannot see.
++    strategy:
++      fail-fast: false
++      matrix:
++        os: [windows-latest, ubuntu-latest, macos-latest]
++    runs-on: ${{ matrix.os }}
+     steps:
+       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index da20d72..3dbf554 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -211,6 +211,20 @@ jobs:
+           & $iscc /DMyAppVersion=$ver LogAnalyzer.Maui/installer/setup.iss
+           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
+ 
++      # ---------------------------------------------------------------
++      # 10b. Build the Linux/macOS archives (self-hosted web build)
++      # ---------------------------------------------------------------
++      # Cross-published from this Windows job on purpose: one job keeps the
++      # tag-on-main check, tests-before-publish and the winget hash in one place.
++      # The script writes dist-web/web-archives.json with name + SHA256 per archive
++      # for the release-notes step below.
++      - name: Build Linux/macOS web archives
++        shell: pwsh
++        env:
++          VERSION: ${{ steps.version.outputs.VERSION }}
++        run: |
++          ./packaging/build-web-archives.ps1 -Version "$env:VERSION" -OutputDir "dist-web"
++
+       # ---------------------------------------------------------------
+       # 11. Hash both artifacts (the installer hash goes into the winget manifest)
+       # ---------------------------------------------------------------
+@@ -251,6 +265,8 @@ jobs:
+           path: |
+             LogAnalyzer.Maui/dist/*.exe
+             LogAnalyzer.Maui/dist/*.zip
++            dist-web/*.tar.gz
++            dist-web/web-archives.json
+ 
+       # ---------------------------------------------------------------
+       # 13. Assemble the release notes from CHANGELOG.md
+@@ -389,12 +405,21 @@ jobs:
+           $notes.Add("| ``AlyCE-LogAnalyzer-Setup-$version.exe`` | **Recommended.** Installs per-user (no admin rights), adds Start-menu entries, installs the WebView2 runtime if it is missing, and updates itself: the app checks for new releases and installs them with one click. |")
+           $notes.Add("| ``$zipName`` | Portable - extract anywhere and run ``Launch.bat``. Nothing is installed and nothing is written to the registry. Needs the WebView2 runtime to be present already. |")
+           $notes.Add("")
+-          $notes.Add("Both contain the same self-contained build; no .NET runtime is required.")
++          $webArchives = @(Get-Content -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'dist-web/web-archives.json') -Raw -Encoding utf8 | ConvertFrom-Json)
++          foreach ($archive in $webArchives) {
++            $osLabel = if ($archive.rid -like 'linux-*') { 'Linux x64' } elseif ($archive.rid -eq 'osx-arm64') { 'macOS Apple Silicon' } else { 'macOS Intel' }
++            $notes.Add("| ``$($archive.name)`` | $osLabel. Extract and run ``AlyCE-LogAnalyzer.sh`` (on macOS, ``AlyCE-LogAnalyzer.command`` can be double-clicked): it starts the app on a loopback port and opens your browser. No .NET runtime required. |")
++          }
++          $notes.Add("")
++          $notes.Add("The Windows downloads contain the same self-contained desktop build; the Linux/macOS archives contain the self-hosted web build of the same version. No .NET runtime is required either way.")
+           $notes.Add("")
+           $notes.Add("### SHA256")
+           $notes.Add('```')
+           $notes.Add("$env:HASH  AlyCE-LogAnalyzer-Setup-$version.exe")
+           $notes.Add("$env:ZIP_HASH  $zipName")
++          foreach ($archive in $webArchives) {
++            $notes.Add("$($archive.sha256)  $($archive.name)")
++          }
+           $notes.Add('```')
+           $notes.Add("Use the installer hash when updating the winget manifest (see ``winget/manifests/``).")
+           $notes.Add("")
+@@ -403,6 +428,7 @@ jobs:
+           $notes.Add("- x64 processor")
+           $notes.Add("- No .NET runtime required (self-contained)")
+           $notes.Add("- Microsoft Edge WebView2 Runtime - the installer adds it automatically when missing (bundled with Windows 11; no admin rights required). The portable ZIP does not.")
++          $notes.Add("- Linux x64 or macOS (Apple Silicon / Intel) for the .tar.gz archives - a modern browser is the UI; the app itself needs no .NET runtime and binds to loopback only")
+           $notes.Add("")
+           $notes.Add("---")
+           $notes.Add("")
+@@ -431,6 +457,7 @@ jobs:
+           files: |
+             LogAnalyzer.Maui/dist/AlyCE-LogAnalyzer-Setup-${{ steps.version.outputs.VERSION }}.exe
+             LogAnalyzer.Maui/dist/${{ steps.zip.outputs.ZIP_NAME }}
++            dist-web/*.tar.gz
+           fail_on_unmatched_files: true
+           draft: false
+           # 'v*.*.*' also matches a tag like v1.3.0-rc1 (the trailing * absorbs "0-rc1"), so mark
