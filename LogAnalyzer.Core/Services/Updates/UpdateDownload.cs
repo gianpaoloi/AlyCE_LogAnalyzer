@@ -62,7 +62,7 @@ public static class UpdateDownload
             // The Windows-invalid set, applied everywhere for the same reason: a name that is
             // safe on one OS must stay safe if the file is later moved to another.
             var cleaned = new string(name
-                .Where(c => c >= ' ' && !"<>:"/\\|?*".Contains(c))
+                .Where(c => c >= ' ' && !"<>:\"/\\|?*".Contains(c))
                 .ToArray());
 
             // "." and ".." survive the filter above but are not file names.
