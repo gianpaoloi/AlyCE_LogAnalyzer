@@ -1,0 +1,284 @@
+# AlyCE Log Analyzer su Linux e macOS — esecuzione, limitazioni, rilascio
+
+> **Stato**: Fase A del [piano multipiattaforma](piano-multipiattaforma.md),
+> implementata su `feature/multipiattaforma-fase-a`. Su Linux e macOS l'app è
+> l'host web esistente (`LogAnalyzer`, Blazor Server su loopback) pubblicato
+> self-contained: stessa applicazione della versione desktop Windows, servita
+> su una porta locale e mostrata nel browser. Non è ancora un'app desktop
+> nativa per quei sistemi (Fasi B/C del piano).
+>
+> Questo documento spiega come eseguirla, cosa cambia rispetto a Windows e
+> quali sono i prossimi passi per arrivare a un rilascio che includa gli
+> archivi Linux/macOS.
+
+---
+
+## 1. Esecuzione su Linux
+
+### Requisiti
+
+- Linux x64 a 64 bit. L'archivio è self-contained: **non serve installare
+  .NET** né WebView2.
+- Un browser moderno (l'interfaccia è Blazor Server: Chrome/Edge/Firefox
+  recenti vanno bene).
+- Nessun diritto di amministratore: tutto gira come utente corrente, nella
+  cartella estratta.
+
+### Avvio
+
+Dalla [pagina Releases](https://github.com/gianpaoloi/AlyCE_LogAnalyzer/releases)
+scarica `AlyCE-LogAnalyzer-<versione>-linux-x64.tar.gz`, estrailo dove vuoi e
+avvia il launcher dalla cartella estratta:
+
+```bash
+tar -xzf AlyCE-LogAnalyzer-<versione>-linux-x64.tar.gz
+./AlyCE-LogAnalyzer.sh
+```
+
+Se l'estrattore ha tolto il bit eseguibile allo script (può succedere con
+alcuni gestori di archivi grafici), avvialo con:
+
+```bash
+bash AlyCE-LogAnalyzer.sh
+```
+
+### Cosa fa il launcher
+
+`AlyCE-LogAnalyzer.sh` (in `packaging/` nel repo, copiato accanto al binario
+nell'archivio):
+
+1. cerca una porta loopback libera partendo dalla **5000** e salendo (fino a
+   50 tentativi); con `ALYCE_PORT=5050 ./AlyCE-LogAnalyzer.sh` si preferisce
+   una porta specifica, sempre salendo se è occupata;
+2. avvia il server `LogAnalyzer` legato **solo a `127.0.0.1`** su quella porta
+   (variabile `LogAnalyzer__BindUrl`): l'app non ha autenticazione, per
+   progetto, quindi non è mai raggiungibile dalla rete;
+3. aspetta che il server risponda, stampa l'indirizzo
+   (`http://127.0.0.1:<porta>`) e apre il browser di sistema (`xdg-open`);
+   se non c'è un opener, stampa l'indirizzo da aprire a mano;
+4. resta in primo piano: **Ctrl+C** (o la chiusura del terminale) ferma il
+   server in modo pulito. Chiudere solo la scheda del browser non ferma
+   l'app: il server continua a girare finché il terminale è aperto.
+5. Se il binario ha perso il bit eseguibile nell'archivio (gli archivi sono
+   creati su Windows, vedi §4), il launcher fa `chmod +x` prima di partire.
+
+Se il server non parte su una porta (occupata all'ultimo momento), il
+launcher riprova automaticamente sulla successiva.
+
+### Dove stanno i dati
+
+Database dell'app (skin, lingue, preset Grafana, testi salvati) in:
+
+```
+~/.local/share/TeamSystem/AlyCE Log Analyzer Data/alyce.db
+```
+
+È la cartella `LocalApplicationData` di .NET su Linux. I dati **non** stanno
+nella cartella estratta: sostituire l'archivio per aggiornare non li tocca.
+Le preferenze lato browser (path recenti, preset, lingua dell'interfaccia)
+vivono nel `localStorage` del browser usato: cambiando browser o profilo si
+riparte da zero su quelle.
+
+### Note Linux
+
+- **Listener UDP (Network Live Watch)**: usa `UdpClient` standard e funziona
+  così com'è; su distro con firewall attivo la porta in ascolto potrebbe
+  richiedere una regola, a seconda della configurazione.
+- **Aggiornamento**: manuale. L'app segnala in sidebar quando esiste una
+  release più recente, ma non si aggiorna da sola: scarica il nuovo archivio,
+  estrailo e sostituisci la cartella (i dati restano, vedi sopra).
+
+---
+
+## 2. Esecuzione su macOS
+
+### Quale archivio
+
+| Archivio | Per |
+|---|---|
+| `AlyCE-LogAnalyzer-<versione>-osx-arm64.tar.gz` | Mac con Apple Silicon (M1 e successivi) |
+| `AlyCE-LogAnalyzer-<versione>-osx-x64.tar.gz` | Mac con processore Intel |
+
+In dubbio: menu Apple → *Informazioni su questo Mac* → voce *Chip* (Apple
+Silicon) o *Processore* (Intel). Requisiti come Linux: self-contained, niente
+.NET da installare, un browser moderno, nessun diritto di amministratore.
+
+### Avvio
+
+Estrai l'archivio (doppio click nel Finder, o `tar -xzf` da Terminale), poi:
+
+- **doppio click su `AlyCE-LogAnalyzer.command`** nella cartella estratta:
+  Finder lo esegue in Terminale e delega allo stesso launcher `.sh` di Linux;
+- oppure da Terminale: `./AlyCE-LogAnalyzer.sh` (con `bash
+  AlyCE-LogAnalyzer.sh` se il bit eseguibile è andato perso).
+
+Porta, `ALYCE_PORT`, apertura browser (`open`), Ctrl+C per fermare: identici
+a Linux (§1).
+
+### Gatekeeper: l'archivio non è firmato né notarizzato
+
+In Fase A non c'è firma con Developer ID né notarizzazione Apple (sono lavoro
+di Fase C, con account Apple Developer). macOS mette in quarantena i file
+scaricati dal browser e può rifiutare l'avvio di binari non firmati con un
+messaggio tipo "impossibile aprire perché lo sviluppatore non può essere
+verificato" o "il file è danneggiato".
+
+Sblocchi, in ordine di preferenza:
+
+1. **Click destro (o Ctrl+click) su `AlyCE-LogAnalyzer.command` → Apri**, poi
+   conferma *Apri* nella finestra di dialogo. Vale una volta per quel file.
+2. Se anche così viene bloccato: *Impostazioni di sistema → Privacy e
+   sicurezza*, in basso compare il blocco recente con pulsante **Apri
+   comunque**.
+3. Da Terminale, per rimuovere la quarantena dall'intera cartella estratta:
+   `xattr -dr com.apple.quarantine <cartella-estratta>`.
+
+È il comportamento atteso per software non notarizzato, non un difetto
+dell'archivio. Chi non vuole sbloccare a mano deve aspettare la Fase C.
+
+### Dove stanno i dati
+
+```
+~/Library/Application Support/TeamSystem/AlyCE Log Analyzer Data/alyce.db
+```
+
+Come su Linux, fuori dalla cartella estratta: l'aggiornamento manuale
+(sostituisci la cartella) non tocca i dati. Preferenze browser in
+`localStorage`, come sopra.
+
+### Note macOS
+
+- **Firewall**: la prima volta che avvii il listener UDP di Network Live
+  Watch, il firewall applicativo di macOS può chiedere se consentire le
+  connessioni in entrata: è il listener che apre la sua porta. Consenti se
+  vuoi ricevere log via rete.
+- **Permessi cartelle (TCC)**: macOS protegge Documenti, Desktop, Download e
+  altre posizioni: se carichi log da lì per path, il sistema può negare
+  l'accesso finché non concedi il permesso al processo (Terminale, se avvii
+  da lì) in *Privacy e sicurezza → File e cartelle* / *Accesso completo al
+  disco*. Se un caricamento per path fallisce con accesso negato su una
+  cartella protetta, è quasi certamente questo.
+
+---
+
+## 3. Limitazioni rispetto alla versione desktop Windows
+
+La funzionalità di analisi è la stessa (stesso `LogAnalyzer.Core`): parsing,
+ricerca con operatori/regex, guardrail, triage, live tail, listener UDP,
+import Grafana, funzioni AI, localizzazione. Cambia il contenitore:
+
+| Aspetto | Windows desktop | Linux/macOS (Fase A) |
+|---|---|---|
+| Finestra | App desktop con WebView2, icona e taskbar | Scheda del browser di sistema; il server va fermato dal terminale (Ctrl+C) |
+| Associazione `.log` | Doppio click / menu contestuale "Open with AlyCE Log Analyzer" | **Assente**: il doppio click su un `.log` non apre l'app |
+| Caricamento file | Dialog nativo + drag&drop con path | File browser interno per path; drag&drop sulla pagina **carica il file via HTTP locale** invece di passare il path: più lento e con duplicazione in memoria per file da centinaia di MB — per i log grandi usa il caricamento per path |
+| Dialog file nativo | Sì (COM, parte dalla cartella dei log) | No (`UnsupportedLogFileDialog`): file browser interno o picker del browser |
+| Aggiornamento | In-app con un click, o winget | **Manuale**: l'app segnala la nuova versione in sidebar e rimanda alla pagina release; scarichi il nuovo archivio e sostituisci la cartella |
+| Segreti salvati | DPAPI (per utente Windows) | ASP.NET Core Data Protection con chiavi su disco **non cifrate** su Linux/macOS: chiave API AI e token/cookie Grafana sono recuperabili da chi può leggere la home. Il log del server lo dichiara all'avvio. Keychain/libsecret sono Fase C |
+| Report risorse | CPU/batteria/nome CPU da registro e `kernel32` | `ResourceSampler` è protetto da `OperatingSystem.IsWindows()`: fuori da Windows i valori sono vuoti/"unknown", il report è parziale |
+| Distribuzione | Installer Inno per-utente, winget | Archivio `.tar.gz` da estrarre; niente AppImage/.deb/.dmg, niente firma/notarizzazione macOS, niente winget |
+| Porta e sessione | Nessuna porta esposta (WebView interna) | Server su `127.0.0.1:<porta>` senza autenticazione: **non esporlo** con proxy o bind diversi, chiunque raggiunga la porta ha l'app intera. La sessione vive nel browser: ricaricare la pagina è normale, chiudere la scheda non ferma il server |
+
+Altre differenze minori: le preferenze in `localStorage` non migrano tra
+browser/canali diversi; su macOS i prompt firewall/TCC di §2; su Linux
+l'apertura automatica del browser dipende da `xdg-open`.
+
+---
+
+## 4. Prossimi passi per eseguire un rilascio
+
+Stato di partenza: Fase A è sul branch `feature/multipiattaforma-fase-a`
+(launcher, `packaging/build-web-archives.ps1`, documentazione, fix
+`UpdateDownload.SafeFileName`). Le modifiche ai workflow **non sono ancora
+applicate**: stanno in `docs/multipiattaforma-fase-a/workflows.patch` perché
+il connettore GitHub usato per il branch non ha il permesso `workflows`
+(vedi il README in quella cartella).
+
+Checklist in ordine; **[tu]** = passo del proprietario, **[auto]** = lo fa
+GitHub Actions o uno script.
+
+### A. Portare la Fase A su `main`
+
+1. **[tu] Applica la patch dei workflow** sul branch, dal clone locale:
+   ```bash
+   git checkout feature/multipiattaforma-fase-a
+   git apply docs/multipiattaforma-fase-a/workflows.patch
+   git add .github/workflows/ci.yml .github/workflows/release.yml
+   git commit -m "ci: test on Linux/macOS; release Linux/macOS web archives"
+   git push
+   ```
+   (In alternativa copia i file pronti in
+   `docs/multipiattaforma-fase-a/workflows/` sopra `.github/workflows/`.)
+   Poi rimuovi la cartella `docs/multipiattaforma-fase-a/`, ormai inutile:
+   `git rm -r docs/multipiattaforma-fase-a` in un commit separato o nello
+   stesso.
+2. **[tu] Apri la PR** del branch verso `main`.
+3. **[auto] CI a matrice**: `windows-latest`, `ubuntu-latest`,
+   `macos-latest` (`fail-fast: false`). È il primo controllo reale su macOS:
+   qui non c'è una macchina Apple, i test su `macos-latest` sono la verifica.
+4. **[tu] Se il job macOS (o Ubuntu) fallisce**, correggi sul branch e
+   ripusha finché i tre job sono verdi. Windows resta il gate di release.
+5. **[tu] Smoke test manuale** prima del merge, se hai le macchine: archivio
+   estratto su Linux (launcher, caricamento per path di un log grande,
+   listener UDP) e su macOS (doppio click `.command`, sblocco Gatekeeper,
+   prompt firewall UDP, caricamento da cartella protetta). In alternativa
+   rimanda lo smoke test macOS a dopo la prima release e dichiaralo nelle
+   note.
+6. **[tu] Merge della PR** su `main` (decisione tua; il branch include anche
+   `docs/piano-multipiattaforma.md`, quindi il piano arriva su `main` con lo
+   stesso merge).
+
+### B. Rilasciare la versione (processo esistente, invariato)
+
+Il dettaglio è in README, sezione *Publishing a New Release*; in sintesi:
+
+7. **[tu] Changelog**: verifica le voci sotto `## [Unreleased]` in
+   `CHANGELOG.md` (diventano le note di release). Per la Fase A la voce già
+   presente è quella del fix `SafeFileName`; launcher/archivi sono
+   packaging/documentazione e non hanno voci, per la regola in vigore.
+8. **[tu] Bump di versione**:
+   `./set-version.ps1 <versione> -WhatIf`, poi `./set-version.ps1 <versione>`
+   (branch `release/v<versione>` + PR).
+9. **[auto + tu] CI verde e merge della PR di bump.**
+10. **[tu] Tag sul commit mergiato**:
+    ```powershell
+    git checkout main; git pull
+    ./set-version.ps1 <versione> -Tag
+    git push origin v<versione>
+    ```
+    Il push del tag avvia il workflow di release. Ricorda: i tag `v*` sono
+    protetti da ruleset, un tag pushato non si sposta.
+11. **[auto] Workflow Release**: test, publish Windows una volta, ZIP +
+    installer Inno, poi il nuovo step 10b esegue
+    `packaging/build-web-archives.ps1` (cross-publish self-contained
+    `linux-x64`/`osx-arm64`/`osx-x64`, launcher inclusi, `.tar.gz` +
+    SHA256) e crea la GitHub Release con tutti gli asset. Il percorso
+    Windows/winget è invariato.
+
+### C. Verificare e chiudere
+
+12. **[tu] Verifica la release pubblicata**: asset presenti e coerenti —
+    `AlyCE-LogAnalyzer-Setup-<versione>.exe`,
+    `AlyCE-LogAnalyzer-<versione>-win-x64.zip` e i tre
+    `AlyCE-LogAnalyzer-<versione>-<rid>.tar.gz`; tabella Downloads, sezione
+    SHA256 e requisiti nelle note includono gli archivi; hash dichiarati =
+    hash degli asset scaricati.
+13. **[tu] Smoke test dagli archivi scaricati** (non dal publish locale):
+    estrai `linux-x64` su Linux e avvia `./AlyCE-LogAnalyzer.sh` (se serve,
+    `bash AlyCE-LogAnalyzer.sh`); idem `osx-arm64`/`osx-x64` su macOS con
+    `.command`. Controlla versione in sidebar, caricamento di un log per
+    path, chiusura pulita con Ctrl+C. È la verifica del bit eseguibile negli
+    archivi creati su Windows.
+14. **[tu] Winget come sempre** (solo canale Windows):
+    `./setup-winget.ps1` dopo la release pubblicata (manifest, PR qui, PR su
+    microsoft/winget-pkgs); `-NoSubmit` per fermarti prima della submission.
+15. **[tu] Annuncio**: README e note di release già descrivono download e
+    limiti Linux/macOS; se annunci altrove, dichiara che è Fase A (browser
+    locale, aggiornamento manuale, macOS non notarizzato) per non creare
+    aspettative da app desktop.
+
+Dopo la prima release con gli archivi, i rilasci successivi non richiedono
+passi extra: lo step 10b gira a ogni tag. Restano fuori da questo processo,
+come decisioni separate: spike Photino (Fase B), shell desktop, packaging
+nativo e notarizzazione (Fase C) — vedi
+[`piano-multipiattaforma.md`](piano-multipiattaforma.md).

@@ -254,6 +254,10 @@ Known differences from the Windows desktop app:
 - On macOS, the first time you start the **Network Live Watch** UDP listener, the system firewall
   may ask whether to allow incoming connections — that prompt is the listener opening its port.
 
+The full guide — running on Linux and macOS step by step, Gatekeeper for the unsigned macOS
+archive, where the data lives, every limitation against the Windows desktop app, and the release
+checklist — is in [`docs/esecuzione-linux-macos.md`](docs/esecuzione-linux-macos.md) (Italian).
+
 ---
 
 ## Staying up to date
