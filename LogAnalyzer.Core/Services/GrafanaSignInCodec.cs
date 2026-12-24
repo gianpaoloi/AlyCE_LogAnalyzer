@@ -10,6 +10,13 @@ public interface ISecretProtector
 
     /// <summary>Decrypts text made by <see cref="Protect"/>, or returns null when it cannot be opened (another account, a changed key, damaged text).</summary>
     string? Unprotect(string protectedText);
+
+    /// <summary>
+    /// When a stored value was sealed with weaker/older protection than this protector now offers,
+    /// returns it re-sealed; otherwise null (already current, unopenable, or re-sealing unavailable).
+    /// Stores call this on read so existing secrets migrate without the user re-entering them.
+    /// </summary>
+    string? TryReseal(string protectedText) => null;
 }
 
 /// <summary>

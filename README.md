@@ -245,12 +245,12 @@ Known differences from the Windows desktop app:
   hundreds of MB, so the path-based load is the better route for large logs.
 - **No auto-update** — the app still tells you when a newer release exists, but updating means
   downloading the new archive and replacing the extracted folder.
-- **Saved secrets are not encrypted at rest.** The AI API key and the Grafana token/cookie are
-  protected with ASP.NET Core Data Protection; on Windows that key ring is DPAPI-encrypted, on
-  Linux/macOS the keys sit on disk unencrypted (the server log says so at startup). Anyone who can
-  read your home folder can therefore recover those secrets. Moving them into the macOS Keychain /
-  Linux libsecret is planned with the desktop shell (see
-  [`docs/piano-multipiattaforma.md`](docs/piano-multipiattaforma.md)).
+- **Saved secrets live in the OS keyring.** The AI API key and the Grafana token/cookie are stored
+  in the macOS Keychain / Linux Secret Service (GNOME Keyring, KWallet); only a reference is kept
+  in the app database. Secrets saved by older versions migrate into the keyring on first read. If
+  no keyring is reachable (headless session, no D-Bus), the app falls back to ASP.NET Core Data
+  Protection and logs a warning — on Linux/macOS those keys are not encrypted at rest, so prefer a
+  desktop session with a keyring.
 - On macOS, the first time you start the **Network Live Watch** UDP listener, the system firewall
   may ask whether to allow incoming connections — that prompt is the listener opening its port.
 

@@ -18,6 +18,12 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Fixed
 
+- **Saved secrets on Linux/macOS now live in the OS keyring.** The web host stored the AI API key
+  and the Grafana token/cookie under ASP.NET Core Data Protection, whose keys sit on disk
+  unencrypted outside Windows. They now go into the macOS Keychain / Linux Secret Service
+  (libsecret), with only a reference kept in the app database; secrets saved by older versions
+  migrate on first read, and when no keyring is reachable the app falls back to Data Protection
+  with a logged warning instead of failing.
 - **Advanced message-filter regexes can no longer hang or silently under-report.** Each rule is
   compiled once into an immutable snapshot per search — editing a rule while a scan runs no longer
   changes what that scan matches — and regexes run on the non-backtracking engine where the pattern

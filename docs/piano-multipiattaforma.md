@@ -558,7 +558,13 @@ Cosa contiene la Fase A sul branch:
   sopravviveva intatto. È il fix che rende verde la suite fuori da Windows.
 - **A.3 Documentazione**: sezione README "Linux and macOS" con download, avvio e
   limiti noti (associazione `.log`, drag&drop via upload, niente auto-update,
-  chiavi Data Protection non cifrate at-rest, prompt firewall UDP su macOS).
+  prompt firewall UDP su macOS).
+- **Segreti nel portachiavi (anticipato dalla Fase C)**: host web su macOS usa
+  il Keychain, su Linux libsecret/Secret Service (`KeyringSecretProtector` in
+  Core, token di riferimento `kr1:` nel database); fallback dichiarato a Data
+  Protection con warning se nessun portachiavi è raggiungibile, e migrazione
+  automatica dei valori precedenti alla prima lettura. Resta da verificare su
+  macOS vero e su desktop Linux con GNOME Keyring/KWallet.
 
 Verifiche fatte: publish `linux-x64` self-contained eseguito, launcher avviato,
 HTTP 200 sulla home, chiusura pulita; suite test con runner in-process su Linux

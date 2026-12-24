@@ -79,8 +79,13 @@ builder.Services.AddSingleton<AiDataRepository>();
 builder.Services.AddScoped<AiLegacyImport>();
 builder.Services.AddScoped<AiSettingsStore>();
 builder.Services.AddScoped<AiUsageStore>();
-// Encrypts the remembered Grafana token and cookie before they reach the browser's storage.
-builder.Services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
+// Saved secrets (AI key, Grafana token/cookie): on macOS/Linux they live in the OS keyring
+// (Keychain / Secret Service), because Data Protection keys are not encrypted at rest there;
+// Data Protection remains the fallback when no keyring is reachable, and on Windows, where its
+// keys are DPAPI-protected. Existing values migrate on first read (see KeyringSecretProtector).
+builder.Services.AddSingleton<ISecretProtector>(sp => SecretProtectorFactory.Create(
+    new DataProtectionSecretProtector(sp.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>()),
+    sp.GetRequiredService<ILoggerFactory>().CreateLogger("SecretProtector")));
 
 // Update check against this project's GitHub releases. Singleton so one server asks GitHub once per
 // interval rather than once per visitor — anonymous API calls are rate limited per IP address.
