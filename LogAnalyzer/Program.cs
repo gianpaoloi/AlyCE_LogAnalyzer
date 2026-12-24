@@ -100,6 +100,10 @@ builder.Services.AddSingleton<IUpdateInstaller>(_ => new UnsupportedUpdateInstal
 // The browser cannot start its file picker in a folder, so the feedback page uses the browser's picker here.
 builder.Services.AddSingleton<ILogFileDialog>(new UnsupportedLogFileDialog());
 
+// Declares this host so feedback can name the installation mode (Linux/macOS web archive vs a
+// hand-copied publish folder) next to the OS, in the preview and in the GitHub issue body.
+builder.Services.AddSingleton(new InstallInfo(HostKind.Web));
+
 // Allow big SignalR payloads (large filtered tables pushed to the browser).
 builder.Services.Configure<Microsoft.AspNetCore.SignalR.HubOptions>(o =>
 {

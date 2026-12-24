@@ -11,6 +11,14 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Added
 
+- **Feedback reports now name the operating system and installation mode.** The "open a GitHub
+  issue" form shows the exact OS (name and version) and how this copy was installed — Windows
+  installer, Windows portable ZIP, Linux/macOS web archive, self-hosted web folder or
+  development build — in the preview, and includes both in the issue body for bug reports and
+  feature requests alike. Winget and a manual installer run use the same setup package, so
+  Setup now records the channel (`install-channel.txt`, driven by a `/WINGET=1` switch in the
+  winget manifest; the in-app update preserves it): the distinction applies to installs made
+  by a version carrying the marker, and older installs report the channel as unknown.
 - **The Loggers panel highlights the selected log's logger.** With the panel open, selecting a row
   (Explorer, File Live Watch, Network) highlights that logger and its parent namespaces in the tree.
 - **The Loggers panel is now a floating window** in Explorer, File Live Watch and Network: it overlays
