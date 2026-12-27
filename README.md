@@ -1,11 +1,13 @@
 # AlyCE Log Analyzer
 
-**Read, filter and tail structured application logs on Windows.** Point it at a folder of `.log` files —
+**Read, filter and tail structured application logs on Windows, Linux and macOS.** Point it at a folder of `.log` files —
 or a ZIP straight off a server — and it parses them into something you can search, chart, group by error
 and watch live. It is a desktop app rather than a service: the logs stay on the machine, except for the
 text you explicitly send to an AI provider from the Triage page (the AI link in the top bar, off by default).
 
-Built with .NET MAUI + Blazor Hybrid. Self-contained: no .NET runtime to install.
+On Windows it is a desktop app built with .NET MAUI + Blazor Hybrid; on Linux and macOS it runs
+as the self-hosted web build in your browser (see [Linux and macOS](#linux-and-macos)).
+Self-contained on every platform: no .NET runtime to install.
 
 ![The Overview page: entry counts, error and warning totals, time span, and log volume stacked by level](docs/screenshots/01-overview.png)
 
@@ -16,7 +18,7 @@ Built with .NET MAUI + Blazor Hybrid. Self-contained: no .NET runtime to install
 - [A quick tour](#a-quick-tour) — what the five pages do · [Grafana Cloud import](#grafana-cloud-import)
 - [Features](#features)
 - [System requirements](#system-requirements)
-- [Install](#install) — [winget](#install-via-winget-pending-submission) · [manual](#manual-install)
+- [Install](#install) — Windows: [winget](#install-via-winget-pending-submission) · [manual](#manual-install) · [Linux and macOS](#linux-and-macos)
 - [Staying up to date](#staying-up-to-date) — the built-in updater
 - [Build from source](#build-from-source)
 - [Versioning](#versioning) — how a git tag becomes a release · [setting the version](#setting-the-version)
@@ -161,7 +163,8 @@ menu on the left.
 - Dark theme UI optimized for extended viewing sessions
 - Import logs straight from Grafana Cloud Loki: filters are read from the Explore link and can be edited, lines
   stream in while the download runs, and Cancel keeps what is loaded
-- Remembered Grafana sign-in, encrypted for the Windows account, plus saved import presets
+- Remembered Grafana sign-in, protected by the OS credential store (DPAPI on Windows, Keychain on
+  macOS, Secret Service on Linux), plus saved import presets
 - Tells you when a new version has been released, and installs it for you
 
 ## System Requirements
@@ -195,8 +198,9 @@ winget install TeamSystem.AlyCELogAnalyzer
 
 ### Manual Install
 
-Every release ships two downloads on the [Releases](../../releases) page. Both contain the same
-self-contained build — no .NET runtime is required either way.
+On Windows every release ships two downloads on the [Releases](../../releases) page. Both contain
+the same self-contained build — no .NET runtime is required either way. Linux and macOS downloads
+are the three `.tar.gz` archives in [Linux and macOS](#linux-and-macos) below.
 
 | Download | Use it when |
 |---|---|
@@ -277,7 +281,7 @@ No admin rights are involved — the setup package is per-user, the same as a fi
 |---|---|
 | Installed with `AlyCE-LogAnalyzer-Setup-*.exe` | Download and install, in place |
 | Portable ZIP, or a build from source | The release page only — installing would leave the copy you are running behind, still on the old version, while the "update" landed in `%LOCALAPPDATA%` |
-| Self-hosted web build (`LogAnalyzer`) | The release page only — that host is a published folder you replace |
+| Linux/macOS `.tar.gz` archive, or self-hosted web build (`LogAnalyzer`) | The release page only — download the new archive and replace the extracted folder; your data lives outside it |
 
 A check that cannot complete — offline, behind a proxy, or past GitHub's anonymous rate limit —
 shows nothing rather than an error, and is retried later in the session.

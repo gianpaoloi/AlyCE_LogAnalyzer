@@ -4,15 +4,17 @@ Le modifiche a `.github/workflows/ci.yml` e `.github/workflows/release.yml` **no
 possono essere pushate dal connettore GitHub** usato per questo branch: la GitHub
 App non ha il permesso `workflows` e l'API risponde
 `403 Resource not accessible by integration` alla creazione del tree. Tutto il
-resto della Fase A (launcher, script di packaging, fix, documentazione) è già sul
-branch `feature/multipiattaforma-fase-a`; manca solo questo passo, da fare con un
+resto della Fase A (launcher, script di packaging, fix, documentazione) è già su
+`main` (merge PR #29, 27 dicembre 2026); manca solo questo passo, da fare con un
 account che ha accesso in scrittura ai workflow.
 
 ## Come applicarle
 
-Dal clone locale, sul branch `feature/multipiattaforma-fase-a`:
+Dal clone locale, su un branch da `main` aggiornato:
 
 ```bash
+git checkout main && git pull
+git checkout -b ci/multipiattaforma-workflows
 git apply docs/multipiattaforma-fase-a/workflows.patch
 git add .github/workflows/ci.yml .github/workflows/release.yml
 git commit -m "ci: test on Linux/macOS; release Linux/macOS web archives"
@@ -22,7 +24,11 @@ git push
 In alternativa, copia i file già pronti in `workflows/` sopra quelli in
 `.github/workflows/` (sono identici al risultato della patch).
 
-Dopo l'applicazione, questa cartella può essere rimossa dal branch.
+Dopo l'applicazione e il merge, questa cartella può essere rimossa da `main`.
+Le istruzioni di installazione per gli utenti finali (Windows, Linux, macOS)
+stanno in README sezione *Install*, in `QUICK-INFO.md` / `.it.md` / `.sq.md` e
+in `docs/esecuzione-linux-macos.md`; l'help breve per le note di release è
+`docs/release-notes-linux-macos.md`.
 
 ## Cosa cambiano
 

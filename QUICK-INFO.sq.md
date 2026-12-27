@@ -1,10 +1,10 @@
 # AlyCE Log Analyzer — Info e shpejtë
 
-Lexo, filtro dhe ndjek logjet e strukturuara të aplikacioneve në Windows. Kjo faqe përfshihet edhe në ZIP-in portabël si `README.txt`.
+Lexo, filtro dhe ndjek logjet e strukturuara të aplikacioneve në Windows, Linux dhe macOS. Kjo faqe përfshihet edhe në ZIP-in portabël të Windows si `README.txt`.
 
 ## Instalimi
 
-Çdo version publikohet në [faqen Releases](https://github.com/gianpaoloi/AlyCE_LogAnalyzer/releases) të depove. Zgjidh një nga tre mënyrat më poshtë.
+Çdo version publikohet në [faqen Releases](https://github.com/gianpaoloi/AlyCE_LogAnalyzer/releases) të depove. Në Windows zgjidh Setup, winget ose ZIP-in portabël; në Linux dhe macOS përdor arkivin `.tar.gz` (seksioni 4).
 
 ### 1. Setup (e rekomanduar)
 
@@ -47,7 +47,35 @@ AlyCE-LogAnalyzer-{version}-win-x64/
 
 Nuk instalohet asgjë dhe nuk shkruhet asgjë në regjistër. WebView2 Runtime duhet të jetë tashmë i pranishëm (shih seksionin Kërkesat e sistemit). ZIP-i nuk përditësohet vetë: shkarko ZIP-in e ri kur publikohet një version.
 
-### Instalimi në heshtje (për IT)
+
+### 4. Linux dhe macOS (arkivi `.tar.gz`)
+
+Në Linux dhe macOS aplikacioni është versioni web self-hosted: i njëjti aplikacion, që
+funksionon si server i pavarur në një portë loopback me shfletuesin si ndërfaqe. Nuk
+nevojiten runtime .NET, instalues apo të drejta administratori.
+
+1. Shkarko arkivin për sistemin tënd nga [faqja Releases](https://github.com/gianpaoloi/AlyCE_LogAnalyzer/releases):
+   `AlyCE-LogAnalyzer-{version}-linux-x64.tar.gz` (Linux x64),
+   `AlyCE-LogAnalyzer-{version}-osx-arm64.tar.gz` (macOS Apple Silicon) ose
+   `AlyCE-LogAnalyzer-{version}-osx-x64.tar.gz` (macOS Intel).
+2. Nxirre kudo dhe nis launcher-in nga dosja e nxjerrë: `./AlyCE-LogAnalyzer.sh` në
+   Linux; në macOS mund të klikosh dy herë `AlyCE-LogAnalyzer.command` në Finder. Nëse
+   biti ekzekutues ka humbur, përdor `bash AlyCE-LogAnalyzer.sh`.
+3. Launcher-i zgjedh një portë loopback të lirë (5000 si parazgjedhje; vendos
+   `ALYCE_PORT` për të preferuar një tjetër), hap shfletuesin dhe e ndalon serverin me
+   Ctrl+C. Lidhet vetëm me `127.0.0.1` dhe nuk ka autentifikim, me dizajn, prandaj nuk
+   arrihet kurrë nga rrjeti.
+
+Në macOS arkivi ende nuk është i nënshkruar apo i notarizuar, prandaj Gatekeeper mund
+të refuzojë nisjen e parë: kliko me të djathtën `AlyCE-LogAnalyzer.command` → **Open** →
+**Open**, ose përdor *System Settings → Privacy & Security → Open Anyway*. Në
+Linux/macOS nuk ka shoqërim skedarësh `.log` as përditësim automatik: ngarko skedarët me
+shteg përmes shfletuesit të brendshëm të skedarëve dhe përditëso duke zëvendësuar dosjen
+e nxjerrë (të dhënat jetojnë jashtë saj). Sekretet e ruajtura shkojnë në Keychain-in e
+macOS / Secret Service të Linux. Udhëzuesi i plotë:
+[`docs/esecuzione-linux-macos.md`](https://github.com/gianpaoloi/AlyCE_LogAnalyzer/blob/main/docs/esecuzione-linux-macos.md) (italisht).
+
+### Instalimi në heshtje (Windows, për IT)
 
 Paketa Setup pranon ndërprerësit standardë të Inno Setup:
 
@@ -63,17 +91,26 @@ Aplikacioni desktop kontrollon nëse ekziston një version më i ri kur nis. Kur
 
 - **I instaluar me Setup:** kliko rreshtin, lexo shënimet e versionit dhe shtyp **Shkarko dhe instalo**. Aplikacioni shkarkon paketën Setup, kontrollon SHA256-në e saj me versionin, e instalon në heshtje dhe rinisët me versionin e ri.
 - **ZIP portabël:** rreshti thjesht të çon te faqja e versionit. Shkarko ZIP-in e ri dhe nxirre përsëri.
+- **Arkivi Linux/macOS:** rreshti thjesht të çon te faqja e versionit. Shkarko `.tar.gz`-në e re, nxirre dhe zëvendëso dosjen e vjetër; të dhënat jetojnë jashtë dosjes së nxjerrë.
 
 ## Kërkesat e sistemit
+
+**Windows**
 
 - Windows 10 versioni 17763 (1809) ose më i ri, ose Windows 11. x64.
 - Nuk nevojitet runtime-i .NET; paketa është e pavarur.
 - Rekomandohen të paktën 4 GB RAM.
 - **Microsoft Edge WebView2 Runtime**: ndërfaqja e aplikacionit funksionon brenda tij. Përfshihet në Windows 11 dhe në shumicën e Windows 10 të përditësuara. Setup-i e instalon kur mungon. ZIP-i kërkon që të jetë tashmë i pranishëm; shkarkoje nga [faqja WebView2 e Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/) (nuk nevojiten të drejta administratori).
 
+**Linux dhe macOS**
+
+- Linux x64, ose macOS Apple Silicon / Intel. Paketa e pavarur: pa runtime .NET, pa WebView2, pa të drejta administratori.
+- Një shfletues modern (Chrome, Edge ose Firefox i fundit) për ndërfaqen.
+- Rekomandohen të paktën 4 GB RAM.
+
 ## Nisja e shpejtë
 
-1. Nis aplikacionin nga menyja Start, nga ikona e desktopit ose nga `Launch.bat`.
+1. Nis aplikacionin nga menyja Start, nga ikona e desktopit ose nga `Launch.bat` në Windows; në Linux/macOS nis launcher-in (seksioni 4) dhe përdor skedën e shfletuesit që hap.
 2. Ngarko logjet në një nga mënyrat më poshtë. Mënyrat me skedarë përdorin panelin **Ngarko skedarë**.
 3. Lexo rezultatin te **Përmbledhje**, përdor **Eksploruesi** për çdo rresht dhe **Triazhimi** për gabimet dhe paralajmërimet e grupuara.
 
