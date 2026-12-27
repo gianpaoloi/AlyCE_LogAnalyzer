@@ -5,6 +5,7 @@
 @inject LogWatcher Watcher
 @inject NetworkLogListener Listener
 @inject ILogFileDialog LogFileDialog
+@inject InstallInfo Install
 @inject IEnumerable<Microsoft.Extensions.Logging.ILoggerProvider> LoggerProviders
 
 <PageTitle>@L["feedback.title"] · AlyCE Log Analyzer</PageTitle>
@@ -102,6 +103,13 @@
             <RadzenCheckBox @bind-Value="_includeEnvironment" Immediate="true" />
             <span>@_environmentLabel</span>
         </label>
+        @if (_includeEnvironment)
+        {
+            @* The exact OS and installation mode that will be shared, shown before anything is sent. *@
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-m-0">
+                @L["feedback.envValues", Install.Os, Install.Mode]
+            </RadzenText>
+        }
         @if (_kind == IssueKind.Bug && _includeEnvironment)
         {
             <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-m-0">
@@ -398,8 +406,12 @@
         get
         {
             var footer = _kind == IssueKind.Bug
-                ? IssueLink.Footer(MachineInfo.Describe(AppVersion.Full, includeMachine: _includeEnvironment))
-                : (_includeEnvironment ? IssueLink.Footer($"AlyCE Log Analyzer {AppVersion.Full}") : string.Empty);
+                ? IssueLink.Footer(MachineInfo.Describe(
+                    AppVersion.Full, includeMachine: _includeEnvironment, install: Install))
+                : (_includeEnvironment
+                    ? IssueLink.Footer(
+                        $"AlyCE Log Analyzer {AppVersion.Full}\n- OS: {Install.Os}\n- Installation: {Install.Mode}")
+                    : string.Empty);
 
             if (_includeResources && _resourcesText is not null)
                 footer += IssueLink.Footer(_resourcesText);

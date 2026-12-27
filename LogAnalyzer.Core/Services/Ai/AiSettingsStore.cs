@@ -102,10 +102,28 @@ public sealed class AiSettingsStore
     {
         await _legacy.EnsureAsync();
         var list = new List<AiProviderConfig>();
+        var entries = new List<(string Id, string Json)>();
+        var migrated = false;
         foreach (var json in ReadProviders())
         {
             var config = AiSettingsCodec.Open(json, _protector);
-            if (config is not null) list.Add(config);
+            if (config is null) continue;
+            list.Add(config);
+
+            // A key sealed before keyring protection (or while the keyring was unavailable) is
+            // re-sealed into the keyring now, so it migrates without the user re-entering it.
+            var stored = System.Text.Json.JsonSerializer.Deserialize<StoredAiConfig>(json);
+            var resealed = stored is { Secret.Length: > 0 } ? _protector.TryReseal(stored.Secret) : null;
+            if (resealed is not null && stored is not null)
+            {
+                migrated = true;
+            }
+            entries.Add((config.Id, resealed is not null && stored is not null ? System.Text.Json.JsonSerializer.Serialize(stored with { Secret = resealed }) : json));
+        }
+        if (migrated)
+        {
+            try { _data.ReplaceProviders(entries); }
+            catch (Exception) { /* Migration retries on a later read; the keys already opened. */ }
         }
 
         return list;

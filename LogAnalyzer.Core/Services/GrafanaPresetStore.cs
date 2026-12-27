@@ -93,7 +93,15 @@ public sealed class GrafanaPresetStore
             if (row is null) return null;
 
             var token = OpenOrNull(row.ProtectedToken);
-            var cookie = OpenOrNull(await LoadCookieAsync());
+            var storedCookie = await LoadCookieAsync();
+            var cookie = OpenOrNull(storedCookie);
+
+            // Secrets sealed before keyring protection migrate into the keyring on this read.
+            if (row.ProtectedToken is { Length: > 0 } && _protector.TryReseal(row.ProtectedToken) is { } resealedToken)
+                _repo.SaveSignIn(row with { ProtectedToken = resealedToken });
+            if (storedCookie is { Length: > 0 } && _protector.TryReseal(storedCookie) is { } resealedCookie)
+                await WriteCookieAsync(resealedCookie);
+
             return new GrafanaSignIn(row.BaseUrl, row.DatasourceUid, token, cookie, row.UseToken);
         }
         catch (Exception)

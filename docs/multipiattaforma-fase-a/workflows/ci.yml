@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # The test project references only LogAnalyzer.Core (net10.0), so the same suite runs on
+    # every OS the app targets. Windows stays the release gate; Linux/macOS catch the
+    # platform assumptions (path separators, invalid file-name characters) that a
+    # Windows-only run cannot see.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Test
+        run: dotnet test LogAnalyzer.Tests/LogAnalyzer.Tests.csproj --configuration Release

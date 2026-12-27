@@ -174,6 +174,10 @@ menu on the left.
   [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/) — the app says so on startup if it
   can't find it.
 
+On **Linux (x64)** and **macOS (Apple Silicon or Intel)** the app runs as the self-hosted web build:
+a self-contained server on a loopback port with your browser as the UI. No .NET runtime and no
+WebView2 are required — see [Linux and macOS](#linux-and-macos).
+
 ---
 
 ## Install
@@ -207,6 +211,54 @@ AlyCE-LogAnalyzer-{version}-win-x64/
 ├── Launch.bat         starts it from wherever you extracted it
 └── README.txt         usage instructions
 ```
+
+### Linux and macOS
+
+Every release also ships three archives of the self-hosted web build — the same app, served on a
+loopback port and shown in your browser:
+
+| Download | For |
+|---|---|
+| `AlyCE-LogAnalyzer-{version}-linux-x64.tar.gz` | Linux x64 |
+| `AlyCE-LogAnalyzer-{version}-osx-arm64.tar.gz` | macOS on Apple Silicon |
+| `AlyCE-LogAnalyzer-{version}-osx-x64.tar.gz` | macOS on Intel |
+
+Extract the archive anywhere and start the launcher from the extracted folder:
+
+```bash
+tar -xzf AlyCE-LogAnalyzer-{version}-linux-x64.tar.gz
+./AlyCE-LogAnalyzer.sh
+```
+
+On macOS you can instead double-click `AlyCE-LogAnalyzer.command` in Finder. The launcher picks a
+free loopback port (5000 by default, walking up if it is taken; set `ALYCE_PORT` to prefer another),
+starts the server, opens your browser on it, and stops the server when you press Ctrl+C or close
+the terminal. If your extractor dropped the executable bit from the script, start it with
+`bash AlyCE-LogAnalyzer.sh`. The server only ever binds to `127.0.0.1` — it has no authentication,
+by design, so it is not reachable from the network.
+
+Known differences from the Windows desktop app:
+
+- **No `.log` file association** — double-clicking a log file does not open the app. Load files by
+  path with the built-in file browser, or drag them onto the page; drag & drop uploads the file
+  through the local browser connection instead of passing its path, which is slower for files of
+  hundreds of MB, so the path-based load is the better route for large logs.
+- **No auto-update** — the app still tells you when a newer release exists, but updating means
+  downloading the new archive and replacing the extracted folder.
+- **Saved secrets live in the OS keyring.** The AI API key and the Grafana token/cookie are stored
+  in the macOS Keychain / Linux Secret Service (GNOME Keyring, KWallet); only a reference is kept
+  in the app database. Secrets saved by older versions migrate into the keyring on first read. If
+  no keyring is reachable (headless session, no D-Bus), the app falls back to ASP.NET Core Data
+  Protection and logs a warning — on Linux/macOS those keys are not encrypted at rest, so prefer a
+  desktop session with a keyring.
+- On macOS, the first time you start the **Network Live Watch** UDP listener, the system firewall
+  may ask whether to allow incoming connections — that prompt is the listener opening its port.
+
+The full guide — running on Linux and macOS step by step, Gatekeeper for the unsigned macOS
+archive, where the data lives, every limitation against the Windows desktop app, and the release
+checklist — is in [`docs/esecuzione-linux-macos.md`](docs/esecuzione-linux-macos.md) (Italian).
+The short install-and-run help published on every release page comes from the template in
+[`docs/release-notes-linux-macos.md`](docs/release-notes-linux-macos.md).
 
 ---
 

@@ -357,6 +357,13 @@ git push origin master
 |---|---|
 | Silent (no UI) — used by winget | `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-` |
 | Silent with progress | `/SILENT /SUPPRESSMSGBOXES /NORESTART /SP-` |
+| Custom (every winget install) | `/WINGET=1` |
+
+The `Custom` switch tells Setup the install came from winget: it records the channel in
+`install-channel.txt` beside the executable, which the in-app feedback form reads to tell a
+winget install from a manual one (the in-app update preserves the marker; installs made before
+it existed report the channel as unknown). Keep it in every future manifest — dropping it
+silently turns winget installs back into "installer" in feedback reports.
 
 **Install scope:** per-user — `%LOCALAPPDATA%\TeamSystem\AlyCE Log Analyzer`.
 No admin / UAC prompt required.

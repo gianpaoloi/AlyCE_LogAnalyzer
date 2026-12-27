@@ -120,6 +120,42 @@ begin
   Result := ExpandConstant('{param:UPDATED|0}') = '1';
 end;
 
+{ ---------------------------------------------------------------------------
+  Install channel marker
+
+  Winget runs this very package - same files, folder and Apps & Features entry
+  as a hand-run setup or the in-app update - so from inside the app the three
+  were indistinguishable, which made feedback reports ambiguous. The winget
+  manifest now passes /WINGET=1 (InstallerSwitches Custom), and Setup records
+  the channel in install-channel.txt beside the executable, where the feedback
+  page reads it.
+
+  Rules: /WINGET=1 records "winget"; a plain setup run records "installer"
+  (a manual reinstall over a winget install therefore becomes "installer":
+  the last channel that installed is the honest answer); the in-app update
+  (/UPDATED=1) preserves an existing marker and writes none when there is
+  none yet, so a pre-marker install stays "channel unknown" until winget or
+  a manual setup next installs it.
+  --------------------------------------------------------------------------- }
+procedure WriteInstallChannel;
+var
+  MarkerPath: String;
+begin
+  MarkerPath := ExpandConstant('{app}\install-channel.txt');
+  if ExpandConstant('{param:WINGET|0}') = '1' then
+    SaveStringToFile(MarkerPath, 'winget' + #13#10, False)
+  else if RelaunchAfterSelfUpdate then
+    { Self-update: keep whatever channel installed the app; write nothing. }
+  else
+    SaveStringToFile(MarkerPath, 'installer' + #13#10, False);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    WriteInstallChannel;
+end;
+
 { True when the key holds a real version; an empty or all-zero "pv" is left behind by an uninstall. }
 function HasWebView2Version(RootKey: Integer; const SubKeyName: String): Boolean;
 var

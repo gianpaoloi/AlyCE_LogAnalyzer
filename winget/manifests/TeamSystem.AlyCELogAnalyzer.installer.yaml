@@ -22,6 +22,11 @@ Installers:
     InstallerSwitches:
       Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
       SilentWithProgress: /SILENT /SUPPRESSMSGBOXES /NORESTART /SP-
+      # Tells Setup this install came from winget, so it records the channel in
+      # install-channel.txt (see setup.iss) and feedback can tell a winget install from a
+      # manual one. Applies from the first version whose manifest carries it; the 1.2.10
+      # submission already in winget-pkgs is unchanged.
+      Custom: /WINGET=1
     UpgradeBehavior: install
     # Declared so winget correlates the Apps & Features entry by identity, not by
     # name/publisher heuristics. Must match AppName/AppPublisher in setup.iss.

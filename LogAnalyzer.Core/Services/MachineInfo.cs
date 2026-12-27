@@ -5,7 +5,7 @@ namespace LogAnalyzer.Services;
 
 /// <summary>
 /// The facts about the computer and the build that a maintainer asks for first when a bug cannot be
-/// reproduced: which Windows, which runtime, how much memory, which locale, and when it happened here.
+/// reproduced: which OS, which installation mode, which runtime, how much memory, which locale, and when it happened here.
 /// <para>
 /// Deliberately leaves out the machine name, the user name, file paths and anything read from the logs.
 /// Those identify a person or a customer more than they help reproduce a fault, and the report is
@@ -18,7 +18,8 @@ public static class MachineInfo
     /// The environment block for a bug report, as Markdown. With <paramref name="includeMachine"/> false
     /// only the app version is written.
     /// </summary>
-    public static string Describe(string? appVersion, bool includeMachine = true, DateTimeOffset? now = null)
+    public static string Describe(
+        string? appVersion, bool includeMachine = true, DateTimeOffset? now = null, InstallInfo? install = null)
     {
         var version = string.IsNullOrWhiteSpace(appVersion) ? "unknown" : appVersion.Trim();
         var lines = new List<string> { "### Environment", $"- App version: {version}" };
@@ -28,7 +29,11 @@ public static class MachineInfo
             var moment = now ?? DateTimeOffset.Now;
             var memory = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
 
-            lines.Add($"- OS: {RuntimeInformation.OSDescription}");
+            // OS and installation mode first: with Windows installer/portable and Linux/macOS
+            // archives shipping side by side, they decide whether a fault can be reproduced.
+            lines.Add($"- OS: {(install is null ? RuntimeInformation.OSDescription : install.Os)}");
+            if (install is not null)
+                lines.Add($"- Installation: {install.Mode}");
             lines.Add($"- Architecture: OS {RuntimeInformation.OSArchitecture}, process {RuntimeInformation.ProcessArchitecture}");
             lines.Add($"- Runtime: {RuntimeInformation.FrameworkDescription}");
             lines.Add($"- Processors: {Environment.ProcessorCount}, memory available to the app: {FormatBytes(memory)}");

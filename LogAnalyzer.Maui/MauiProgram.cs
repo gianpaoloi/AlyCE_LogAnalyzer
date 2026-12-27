@@ -82,6 +82,9 @@ public static class MauiProgram
 			builder.Services.AddSingleton<IUpdateInstaller, WindowsUpdateInstaller>();
 			// The desktop app can start the Windows Open dialog in the log folder; the browser build cannot.
 			builder.Services.AddSingleton<ILogFileDialog, LogAnalyzer.Maui.Services.WindowsLogFileDialog>();
+			// Declares this host so feedback can name the installation mode (Inno/winget installer
+			// vs portable ZIP) next to the OS, in the preview and in the GitHub issue body.
+			builder.Services.AddSingleton(new InstallInfo(HostKind.WindowsDesktop));
 
 			// Built-in defaults first, then appsettings.json beside the executable, read after them so that any key it sets wins.
 			// A missing file is fine: the defaults stand.

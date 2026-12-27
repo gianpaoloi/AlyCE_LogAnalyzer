@@ -11,6 +11,14 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Added
 
+- **Feedback reports now name the operating system and installation mode.** The "open a GitHub
+  issue" form shows the exact OS (name and version) and how this copy was installed — Windows
+  installer, Windows portable ZIP, Linux/macOS web archive, self-hosted web folder or
+  development build — in the preview, and includes both in the issue body for bug reports and
+  feature requests alike. Winget and a manual installer run use the same setup package, so
+  Setup now records the channel (`install-channel.txt`, driven by a `/WINGET=1` switch in the
+  winget manifest; the in-app update preserves it): the distinction applies to installs made
+  by a version carrying the marker, and older installs report the channel as unknown.
 - **The Loggers panel highlights the selected log's logger.** With the panel open, selecting a row
   (Explorer, File Live Watch, Network) highlights that logger and its parent namespaces in the tree.
 - **The Loggers panel is now a floating window** in Explorer, File Live Watch and Network: it overlays
@@ -18,6 +26,12 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Fixed
 
+- **Saved secrets on Linux/macOS now live in the OS keyring.** The web host stored the AI API key
+  and the Grafana token/cookie under ASP.NET Core Data Protection, whose keys sit on disk
+  unencrypted outside Windows. They now go into the macOS Keychain / Linux Secret Service
+  (libsecret), with only a reference kept in the app database; secrets saved by older versions
+  migrate on first read, and when no keyring is reachable the app falls back to Data Protection
+  with a logged warning instead of failing.
 - **Advanced message-filter regexes can no longer hang or silently under-report.** Each rule is
   compiled once into an immutable snapshot per search — editing a rule while a scan runs no longer
   changes what that scan matches — and regexes run on the non-backtracking engine where the pattern
@@ -32,6 +46,12 @@ tag is collected under *Unreleased* until it is moved under a version heading.
   distribution (and its DEBUG share, for "Skip DEBUG"), and a restricted load carries a hard cap
   on the entries it may actually keep: exceeding it stops the load with an explanation and the
   option to pick a shorter window, instead of outgrowing the budget in silence.
+
+- **Downloaded file names are sanitised the same way on every OS.** The updater's guard that
+  strips path components and invalid characters from a release asset's name relied on
+  `Path.GetFileName`, which on Linux/macOS leaves backslashes in place — a `..\..\evil.exe`
+  asset name survived intact there. Both separators and the Windows-invalid character set are
+  now applied unconditionally, so the name is safe wherever it is written.
 
 - **The installer no longer runs twice at once.** Setup now holds a mutex, so a `winget upgrade`
   and an in-app update started at the same moment cannot install over each other: the second one
