@@ -1,5 +1,10 @@
 # Publishing AlyCE Log Analyzer to Winget — step by step
 
+Winget is the **Windows-only** install channel. Linux and macOS are distributed as
+`.tar.gz` archives of the self-hosted web build from the same GitHub Releases (see root
+`README.md`, *Install → Linux and macOS*, and `docs/esecuzione-linux-macos.md`); they are
+not published to winget and need no manifest.
+
 This guide walks through publishing **AlyCE Log Analyzer** to the
 [Windows Package Manager Community Repository](https://github.com/microsoft/winget-pkgs),
 from a GitHub Release in this repository to a merged pull request that makes

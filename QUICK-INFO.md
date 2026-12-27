@@ -1,10 +1,10 @@
 # AlyCE Log Analyzer — Quick Info
 
-Read, filter and tail structured application logs on Windows. This page is also shipped in the portable ZIP as `README.txt`.
+Read, filter and tail structured application logs on Windows, Linux and macOS. This page is also shipped in the Windows portable ZIP as `README.txt`.
 
 ## Install
 
-Every release is published on the [Releases page](https://github.com/gianpaoloi/AlyCE_LogAnalyzer/releases) of the repository. Choose one of the three ways below.
+Every release is published on the [Releases page](https://github.com/gianpaoloi/AlyCE_LogAnalyzer/releases) of the repository. On Windows choose Setup, winget or the portable ZIP; on Linux and macOS use the `.tar.gz` archive (section 4).
 
 ### 1. Setup (recommended)
 
@@ -47,7 +47,34 @@ AlyCE-LogAnalyzer-{version}-win-x64/
 
 Nothing is installed and nothing is written to the registry. The WebView2 Runtime must already be present (see the System requirements section). The ZIP does not update itself: download the new ZIP when a release is published.
 
-### Silent install (for IT)
+
+### 4. Linux and macOS (`.tar.gz` archive)
+
+On Linux and macOS the app is the self-hosted web build: the same app, running as a
+self-contained server on a loopback port with your browser as the UI. No .NET runtime, no
+installer and no admin rights are needed.
+
+1. Download the archive for your system from the [Releases page](https://github.com/gianpaoloi/AlyCE_LogAnalyzer/releases):
+   `AlyCE-LogAnalyzer-{version}-linux-x64.tar.gz` (Linux x64),
+   `AlyCE-LogAnalyzer-{version}-osx-arm64.tar.gz` (macOS on Apple Silicon) or
+   `AlyCE-LogAnalyzer-{version}-osx-x64.tar.gz` (macOS on Intel).
+2. Extract it anywhere and start the launcher from the extracted folder:
+   `./AlyCE-LogAnalyzer.sh` on Linux; on macOS you can double-click
+   `AlyCE-LogAnalyzer.command` in Finder. If the executable bit was lost, use
+   `bash AlyCE-LogAnalyzer.sh`.
+3. The launcher picks a free loopback port (5000 by default; set `ALYCE_PORT` to prefer
+   another), opens your browser, and stops the server on Ctrl+C. It only binds to
+   `127.0.0.1` and has no authentication, by design, so it is never reachable from the network.
+
+On macOS the archive is not signed or notarized yet, so Gatekeeper may refuse the first
+start: right-click `AlyCE-LogAnalyzer.command` → **Open** → **Open**, or use
+*System Settings → Privacy & Security → Open Anyway*. There is no `.log` file association
+and no auto-update on Linux/macOS: load files by path with the built-in file browser, and
+update by replacing the extracted folder (your data lives outside it). Saved secrets go
+to the macOS Keychain / Linux Secret Service. Full guide:
+[`docs/esecuzione-linux-macos.md`](https://github.com/gianpaoloi/AlyCE_LogAnalyzer/blob/main/docs/esecuzione-linux-macos.md) (Italian).
+
+### Silent install (Windows, for IT)
 
 The Setup package accepts the standard Inno Setup switches:
 
@@ -63,17 +90,26 @@ The desktop app checks for a newer release when it starts. When one exists, an *
 
 - **Installed with Setup:** click the line, read the release notes, and press **Download and install**. The app downloads the Setup package, checks its SHA256 against the release, installs it silently, and restarts on the new version.
 - **Portable ZIP:** the line only links to the release page. Download the new ZIP and extract it again.
+- **Linux/macOS archive:** the line only links to the release page. Download the new `.tar.gz`, extract it and replace the old folder; your data lives outside the extracted folder.
 
 ## System requirements
+
+**Windows**
 
 - Windows 10 version 17763 (1809) or later, or Windows 11. x64.
 - No .NET runtime is needed; the package is self-contained.
 - Minimum 4 GB RAM recommended.
 - **Microsoft Edge WebView2 Runtime**: the app's interface runs inside it. It is included in Windows 11 and most updated Windows 10 machines. Setup installs it when it is missing. The ZIP needs it already present; get it from [Microsoft's WebView2 page](https://developer.microsoft.com/microsoft-edge/webview2/) (no administrator rights needed).
 
+**Linux and macOS**
+
+- Linux x64, or macOS on Apple Silicon / Intel. Self-contained: no .NET runtime, no WebView2, no admin rights.
+- A modern browser (recent Chrome, Edge or Firefox) for the interface.
+- Minimum 4 GB RAM recommended.
+
 ## Quick start
 
-1. Start the app from the Start menu, the desktop icon, or `Launch.bat`.
+1. Start the app from the Start menu, the desktop icon, or `Launch.bat` on Windows; on Linux/macOS start the launcher (section 4) and use the browser tab it opens.
 2. Load logs in one of the ways below. The file-based ways use the **Load files** panel.
 3. Read the result on **Overview**, then use **Explorer** for every line and **Triage** for grouped errors and warnings.
 

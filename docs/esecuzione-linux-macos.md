@@ -1,7 +1,7 @@
 # AlyCE Log Analyzer su Linux e macOS — esecuzione, limitazioni, rilascio
 
 > **Stato**: Fase A del [piano multipiattaforma](piano-multipiattaforma.md),
-> implementata su `feature/multipiattaforma-fase-a`. Su Linux e macOS l'app è
+> implementata e mergiata su `main` (PR #29, 27 dicembre 2026). Su Linux e macOS l'app è
 > l'host web esistente (`LogAnalyzer`, Blazor Server su loopback) pubblicato
 > self-contained: stessa applicazione della versione desktop Windows, servita
 > su una porta locale e mostrata nel browser. Non è ancora un'app desktop
@@ -9,7 +9,10 @@
 >
 > Questo documento spiega come eseguirla, cosa cambia rispetto a Windows e
 > quali sono i prossimi passi per arrivare a un rilascio che includa gli
-> archivi Linux/macOS.
+> archivi Linux/macOS. Per l'installazione su tutte le piattaforme in sintesi:
+> Windows = Setup `.exe` (consigliato), winget (in attesa di accettazione) o
+> ZIP portable `win-x64`; Linux/macOS = archivi `.tar.gz` qui sotto. Vedi
+> anche README, sezione *Install*, e `QUICK-INFO.md` / `.it.md` / `.sq.md`.
 
 ---
 
@@ -195,21 +198,23 @@ manuale, disinstallazione e limiti noti. Questo documento resta la guida
 completa; se cambiano launcher, nomi archivio o limitazioni, aggiorna
 entrambi.
 
-Stato di partenza: Fase A è sul branch `feature/multipiattaforma-fase-a`
-(launcher, `packaging/build-web-archives.ps1`, documentazione, fix
+Stato di partenza: Fase A è su `main` dal merge della PR #29 (27 dicembre
+2026; launcher, `packaging/build-web-archives.ps1`, documentazione, fix
 `UpdateDownload.SafeFileName`). Le modifiche ai workflow **non sono ancora
 applicate**: stanno in `docs/multipiattaforma-fase-a/workflows.patch` perché
-il connettore GitHub usato per il branch non ha il permesso `workflows`
-(vedi il README in quella cartella).
+il connettore GitHub non ha il permesso `workflows` (vedi il README in
+quella cartella). Finché la patch non è applicata, le release non includono
+gli archivi Linux/macOS e la CI non gira su Ubuntu/macOS.
 
 Checklist in ordine; **[tu]** = passo del proprietario, **[auto]** = lo fa
 GitHub Actions o uno script.
 
-### A. Portare la Fase A su `main`
+### A. Applicare la patch dei workflow (Fase A già su `main`)
 
-1. **[tu] Applica la patch dei workflow** sul branch, dal clone locale:
+1. **[tu] Applica la patch dei workflow** su un branch da `main`, dal clone locale:
    ```bash
-   git checkout feature/multipiattaforma-fase-a
+   git checkout main && git pull
+   git checkout -b ci/multipiattaforma-workflows
    git apply docs/multipiattaforma-fase-a/workflows.patch
    git add .github/workflows/ci.yml .github/workflows/release.yml
    git commit -m "ci: test on Linux/macOS; release Linux/macOS web archives"
@@ -220,11 +225,11 @@ GitHub Actions o uno script.
    Poi rimuovi la cartella `docs/multipiattaforma-fase-a/`, ormai inutile:
    `git rm -r docs/multipiattaforma-fase-a` in un commit separato o nello
    stesso.
-2. **[tu] Apri la PR** del branch verso `main`.
+2. **[tu] Apri la PR** del branch workflow verso `main`.
 3. **[auto] CI a matrice**: `windows-latest`, `ubuntu-latest`,
    `macos-latest` (`fail-fast: false`). È il primo controllo reale su macOS:
    qui non c'è una macchina Apple, i test su `macos-latest` sono la verifica.
-4. **[tu] Se il job macOS (o Ubuntu) fallisce**, correggi sul branch e
+4. **[tu] Se il job macOS (o Ubuntu) fallisce**, correggi sul branch workflow e
    ripusha finché i tre job sono verdi. Windows resta il gate di release.
 5. **[tu] Smoke test manuale** prima del merge, se hai le macchine: archivio
    estratto su Linux (launcher, caricamento per path di un log grande,
@@ -232,9 +237,8 @@ GitHub Actions o uno script.
    prompt firewall UDP, caricamento da cartella protetta). In alternativa
    rimanda lo smoke test macOS a dopo la prima release e dichiaralo nelle
    note.
-6. **[tu] Merge della PR** su `main` (decisione tua; il branch include anche
-   `docs/piano-multipiattaforma.md`, quindi il piano arriva su `main` con lo
-   stesso merge).
+6. **[tu] Merge della PR workflow** su `main` (decisione tua). Da quel momento
+   CI a matrice e archivi Linux/macOS nelle release sono attivi.
 
 ### B. Rilasciare la versione (processo esistente, invariato)
 

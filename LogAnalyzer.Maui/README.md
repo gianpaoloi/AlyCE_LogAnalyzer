@@ -4,6 +4,12 @@
 
 **Email:** g.iannetta[at]teamsystem.com
 
+The **Windows** desktop host of AlyCE Log Analyzer. Linux and macOS use the self-hosted web
+build instead (`.tar.gz` archives, browser UI) — install/run instructions for every platform
+are in the root [`README.md`](../README.md) (*Install*) and
+[`docs/esecuzione-linux-macos.md`](../docs/esecuzione-linux-macos.md). This project is not
+built or shipped for Linux/macOS.
+
 A native desktop rebuild of the AlyCE Log Analyzer. It hosts the **same Blazor components and
 services** as the server app inside a MAUI `BlazorWebView` (WebView2 on Windows) — so it runs
 **in-process** with no Kestrel server, no SignalR, no `localhost`, and with direct file-system access.

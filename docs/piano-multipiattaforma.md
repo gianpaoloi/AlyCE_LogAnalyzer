@@ -1,6 +1,9 @@
 # AlyCE_LogAnalyzer — Piano: app multipiattaforma (Windows / Linux / macOS)
 
-> **Stato**: Fase A implementata su `feature/multipiattaforma-fase-a` (vedi §Stato).
+> **Stato**: Fase A implementata e mergiata su `main` (PR #29, 27 dicembre 2026;
+> patch workflow ancora da applicare, vedi §Stato). Istruzioni di installazione
+> per tutte le piattaforme: README sezione *Install*, `QUICK-INFO*.md`,
+> [`esecuzione-linux-macos.md`](esecuzione-linux-macos.md).
 > Esecuzione su Linux/macOS, limitazioni e checklist di rilascio:
 > [`esecuzione-linux-macos.md`](esecuzione-linux-macos.md).
 > Questo documento nasce dall'analisi
