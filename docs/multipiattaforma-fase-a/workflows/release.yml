@@ -413,6 +413,22 @@ jobs:
           $notes.Add("")
           $notes.Add("The Windows downloads contain the same self-contained desktop build; the Linux/macOS archives contain the self-hosted web build of the same version. No .NET runtime is required either way.")
           $notes.Add("")
+
+          # Linux/macOS install-and-run help, kept as a template in the repo so the
+          # Releases page explains the archives without anyone editing notes by hand.
+          # The leading HTML comment is maintainer documentation and is not published;
+          # {version} is the only placeholder. A missing template warns, never fails,
+          # like the changelog section above.
+          $helpPath = Join-Path $env:GITHUB_WORKSPACE 'docs/release-notes-linux-macos.md'
+          if (Test-Path -LiteralPath $helpPath) {
+            $help = Get-Content -LiteralPath $helpPath -Raw -Encoding utf8
+            $help = [regex]::Replace($help, '\A\s*<!--[\s\S]*?-->\s*', '')
+            $help = $help.Replace('{version}', $version).Trim()
+            foreach ($line in ($help -split "\r?\n")) { $notes.Add($line) }
+            $notes.Add("")
+          } else {
+            Write-Host "::warning::docs/release-notes-linux-macos.md is missing, so the notes have no Linux/macOS install help."
+          }
           $notes.Add("### SHA256")
           $notes.Add('```')
           $notes.Add("$env:HASH  AlyCE-LogAnalyzer-Setup-$version.exe")

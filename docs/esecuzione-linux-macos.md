@@ -187,6 +187,14 @@ l'apertura automatica del browser dipende da `xdg-open`.
 
 ## 4. Prossimi passi per eseguire un rilascio
 
+L'help breve per gli utenti finali, inserito automaticamente nelle note di
+ogni GitHub Release dal workflow di release, è il template
+[`release-notes-linux-macos.md`](release-notes-linux-macos.md): scelta
+archivio, verifica SHA256, estrazione/avvio, Gatekeeper, aggiornamento
+manuale, disinstallazione e limiti noti. Questo documento resta la guida
+completa; se cambiano launcher, nomi archivio o limitazioni, aggiorna
+entrambi.
+
 Stato di partenza: Fase A è sul branch `feature/multipiattaforma-fase-a`
 (launcher, `packaging/build-web-archives.ps1`, documentazione, fix
 `UpdateDownload.SafeFileName`). Le modifiche ai workflow **non sono ancora
@@ -261,7 +269,10 @@ Il dettaglio è in README, sezione *Publishing a New Release*; in sintesi:
     `AlyCE-LogAnalyzer-Setup-<versione>.exe`,
     `AlyCE-LogAnalyzer-<versione>-win-x64.zip` e i tre
     `AlyCE-LogAnalyzer-<versione>-<rid>.tar.gz`; tabella Downloads, sezione
-    SHA256 e requisiti nelle note includono gli archivi; hash dichiarati =
+    SHA256 e requisiti nelle note includono gli archivi e la sezione
+    *Linux and macOS: install and run* (dal template
+    `docs/release-notes-linux-macos.md`, con la versione sostituita); hash
+    dichiarati =
     hash degli asset scaricati.
 13. **[tu] Smoke test dagli archivi scaricati** (non dal publish locale):
     estrai `linux-x64` su Linux e avvia `./AlyCE-LogAnalyzer.sh` (se serve,

@@ -1,8 +1,7 @@
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
-index 262da35..4828226 100644
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
-@@ -10,7 +10,15 @@ permissions:
+@@ -10,7 +10,15 @@
  
  jobs:
    test:
@@ -20,14 +19,12 @@ index 262da35..4828226 100644
        - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
        - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
 diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
-index da20d72..3dbf554 100644
 --- a/.github/workflows/release.yml
 +++ b/.github/workflows/release.yml
-@@ -211,6 +211,20 @@ jobs:
-           & $iscc /DMyAppVersion=$ver LogAnalyzer.Maui/installer/setup.iss
+@@ -212,6 +212,20 @@
            if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
  
-+      # ---------------------------------------------------------------
+       # ---------------------------------------------------------------
 +      # 10b. Build the Linux/macOS archives (self-hosted web build)
 +      # ---------------------------------------------------------------
 +      # Cross-published from this Windows job on purpose: one job keeps the
@@ -41,10 +38,11 @@ index da20d72..3dbf554 100644
 +        run: |
 +          ./packaging/build-web-archives.ps1 -Version "$env:VERSION" -OutputDir "dist-web"
 +
-       # ---------------------------------------------------------------
++      # ---------------------------------------------------------------
        # 11. Hash both artifacts (the installer hash goes into the winget manifest)
        # ---------------------------------------------------------------
-@@ -251,6 +265,8 @@ jobs:
+       - name: Compute SHA256
+@@ -251,6 +265,8 @@
            path: |
              LogAnalyzer.Maui/dist/*.exe
              LogAnalyzer.Maui/dist/*.zip
@@ -53,11 +51,12 @@ index da20d72..3dbf554 100644
  
        # ---------------------------------------------------------------
        # 13. Assemble the release notes from CHANGELOG.md
-@@ -389,12 +405,21 @@ jobs:
+@@ -389,12 +405,37 @@
            $notes.Add("| ``AlyCE-LogAnalyzer-Setup-$version.exe`` | **Recommended.** Installs per-user (no admin rights), adds Start-menu entries, installs the WebView2 runtime if it is missing, and updates itself: the app checks for new releases and installs them with one click. |")
            $notes.Add("| ``$zipName`` | Portable - extract anywhere and run ``Launch.bat``. Nothing is installed and nothing is written to the registry. Needs the WebView2 runtime to be present already. |")
            $notes.Add("")
 -          $notes.Add("Both contain the same self-contained build; no .NET runtime is required.")
+-          $notes.Add("")
 +          $webArchives = @(Get-Content -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'dist-web/web-archives.json') -Raw -Encoding utf8 | ConvertFrom-Json)
 +          foreach ($archive in $webArchives) {
 +            $osLabel = if ($archive.rid -like 'linux-*') { 'Linux x64' } elseif ($archive.rid -eq 'osx-arm64') { 'macOS Apple Silicon' } else { 'macOS Intel' }
@@ -65,7 +64,23 @@ index da20d72..3dbf554 100644
 +          }
 +          $notes.Add("")
 +          $notes.Add("The Windows downloads contain the same self-contained desktop build; the Linux/macOS archives contain the self-hosted web build of the same version. No .NET runtime is required either way.")
-           $notes.Add("")
++          $notes.Add("")
++
++          # Linux/macOS install-and-run help, kept as a template in the repo so the
++          # Releases page explains the archives without anyone editing notes by hand.
++          # The leading HTML comment is maintainer documentation and is not published;
++          # {version} is the only placeholder. A missing template warns, never fails,
++          # like the changelog section above.
++          $helpPath = Join-Path $env:GITHUB_WORKSPACE 'docs/release-notes-linux-macos.md'
++          if (Test-Path -LiteralPath $helpPath) {
++            $help = Get-Content -LiteralPath $helpPath -Raw -Encoding utf8
++            $help = [regex]::Replace($help, '\A\s*<!--[\s\S]*?-->\s*', '')
++            $help = $help.Replace('{version}', $version).Trim()
++            foreach ($line in ($help -split "\r?\n")) { $notes.Add($line) }
++            $notes.Add("")
++          } else {
++            Write-Host "::warning::docs/release-notes-linux-macos.md is missing, so the notes have no Linux/macOS install help."
++          }
            $notes.Add("### SHA256")
            $notes.Add('```')
            $notes.Add("$env:HASH  AlyCE-LogAnalyzer-Setup-$version.exe")
@@ -76,7 +91,7 @@ index da20d72..3dbf554 100644
            $notes.Add('```')
            $notes.Add("Use the installer hash when updating the winget manifest (see ``winget/manifests/``).")
            $notes.Add("")
-@@ -403,6 +428,7 @@ jobs:
+@@ -403,6 +444,7 @@
            $notes.Add("- x64 processor")
            $notes.Add("- No .NET runtime required (self-contained)")
            $notes.Add("- Microsoft Edge WebView2 Runtime - the installer adds it automatically when missing (bundled with Windows 11; no admin rights required). The portable ZIP does not.")
@@ -84,7 +99,7 @@ index da20d72..3dbf554 100644
            $notes.Add("")
            $notes.Add("---")
            $notes.Add("")
-@@ -431,6 +457,7 @@ jobs:
+@@ -431,6 +473,7 @@
            files: |
              LogAnalyzer.Maui/dist/AlyCE-LogAnalyzer-Setup-${{ steps.version.outputs.VERSION }}.exe
              LogAnalyzer.Maui/dist/${{ steps.zip.outputs.ZIP_NAME }}

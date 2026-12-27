@@ -36,7 +36,11 @@ Dopo l'applicazione, questa cartella può essere rimossa dal branch.
   `AlyCE-LogAnalyzer-<versione>-<rid>.tar.gz` in `dist-web/` con
   `web-archives.json` nome+SHA256). Gli archivi entrano in upload-artifact, nella
   tabella Downloads e nella sezione SHA256 delle note di release, nei requisiti
-  di sistema e nei file della GitHub Release. Percorso Windows
+  di sistema e nei file della GitHub Release. Nelle note viene inserito anche
+  l'help di installazione/esecuzione Linux/macOS dal template
+  `docs/release-notes-linux-macos.md` (segnaposto `{version}` sostituito con la
+  versione del tag, commento iniziale escluso; template mancante = warning, non
+  errore). Percorso Windows
   (installer/ZIP/winget), check tag-su-main, azioni pinnate per SHA e
   test-prima-del-publish restano invariati.
 

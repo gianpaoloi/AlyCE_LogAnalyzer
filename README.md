@@ -257,6 +257,8 @@ Known differences from the Windows desktop app:
 The full guide — running on Linux and macOS step by step, Gatekeeper for the unsigned macOS
 archive, where the data lives, every limitation against the Windows desktop app, and the release
 checklist — is in [`docs/esecuzione-linux-macos.md`](docs/esecuzione-linux-macos.md) (Italian).
+The short install-and-run help published on every release page comes from the template in
+[`docs/release-notes-linux-macos.md`](docs/release-notes-linux-macos.md).
 
 ---
 
