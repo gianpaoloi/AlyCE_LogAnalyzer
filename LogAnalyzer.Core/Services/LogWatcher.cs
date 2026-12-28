@@ -222,13 +222,22 @@ public sealed class LogWatcher : IAsyncDisposable
     }
 
     /// <summary>
-    /// Cheap replacement signal. Not sufficient on its own: NTFS "file tunneling" hands a file
-    /// recreated within ~15 s of its predecessor being renamed away that predecessor's creation
-    /// time — which is exactly what log rotation does — so <see cref="HeadChanged"/> is what
-    /// actually catches the common case.
+    /// Cheap replacement signal, but only where creation time is a real birth time. On Unix
+    /// filesystems without one, .NET reports the older of the last status change and the last
+    /// modification instead — both move on every append, so each append looked like a
+    /// replacement, the tail restarted from byte 0 and entries arrived duplicated (seen on
+    /// the Linux CI runner, where the temp filesystem has no birth time). Linux cannot tell
+    /// a real birth time from that fallback, so the signal is Windows/macOS only; elsewhere the
+    /// head fingerprint and the shrink check carry rotation detection. Not sufficient on its
+    /// own either: NTFS "file tunneling" hands a file recreated within ~15 s of its
+    /// predecessor being renamed away that predecessor's creation time — which is exactly
+    /// what log rotation does — so <see cref="HeadChanged"/> is what actually catches the
+    /// common case.
     /// </summary>
+    private static bool CreationTimeIsBirthTime => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+
     private bool CreationTimeChanged(FileInfo info) =>
-        _creationTimeUtc is { } known && info.CreationTimeUtc != known;
+        CreationTimeIsBirthTime && _creationTimeUtc is { } known && info.CreationTimeUtc != known;
 
     /// <summary>
     /// True when the start of the file no longer matches what we recorded, i.e. this is a different
