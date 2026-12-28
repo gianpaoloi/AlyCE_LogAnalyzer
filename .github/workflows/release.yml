@@ -269,18 +269,19 @@ jobs:
           echo "INSTALLER=$installer" >> $env:GITHUB_OUTPUT
 
       # ---------------------------------------------------------------
-      # 12. Attest build provenance for the installer and the ZIP
+      # 12. Attest build provenance for the installer, the ZIP and the Linux/macOS archives
       # ---------------------------------------------------------------
       # Signs a SLSA provenance statement binding each file's SHA256 to this workflow run, so anyone
       # can check with `gh attestation verify` that a downloaded file was built here and not swapped.
       # Runs after the hashes are computed and before the release is created, so the attested files
       # are the same bytes that get uploaded to the release.
       - name: Attest build provenance
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
             ${{ steps.sha256.outputs.INSTALLER }}
             ${{ steps.zip.outputs.ZIP }}
+            dist-web/*.tar.gz
 
       # ---------------------------------------------------------------
       # 13. Keep the built artifacts even if the release step fails

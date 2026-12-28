@@ -20,6 +20,9 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Added
 
+- **Build provenance attestations.** The release workflow now signs a provenance attestation for the installer, the
+  portable ZIP and the Linux/macOS archives, so a download can be checked with `gh attestation verify <file> --repo
+  gianpaoloi/AlyCE_LogAnalyzer`. See README → Verify a download.
 - **Command-line anonymizer (`alyce-log anonymize`).** A new `LogAnalyzer.Cli` console project anonymizes log
   files, whole folders (`-r` for sub-folders, `--include` to pick file names), wildcards and ZIP archives
   without opening any UI, using the same engine and JSON rules as the app (`--config <file>` or
