@@ -359,18 +359,6 @@ Sono previste **tre varianti** del logo:
 
 ![Variante semplificata favicon 16x16](assets/alyce-logo-favicon-16.svg)
 
-- **Alternativa semplificata per favicon 16×16, solo puntini**:
-  [`assets/alyce-logo-favicon-16-dots.svg`](assets/alyce-logo-favicon-16-dots.svg)
-  — preparata il 28 dicembre 2026 su richiesta del proprietario: stessa
-  ala dominante e documento bianco su navy, ma **nessuna linea** e i tre
-  puntini di severità grandi in colonna (verde, arancio, rosso).
-  Verificata renderizzandola a 16/24/32/48/64 px su fondo chiaro e scuro:
-  a 16 px i tre puntini restano distinguibili. Le due varianti 16×16 sono
-  entrambe candidate, **in attesa di scelta** del proprietario prima
-  dell'attuazione; da 32 px in su resta il logo completo.
-
-![Variante semplificata favicon 16x16 solo puntini](assets/alyce-logo-favicon-16-dots.svg)
-
 Passi di attuazione, da completare **prima** di taggare la prossima release
 (punto 10), in un branch dedicato:
 
