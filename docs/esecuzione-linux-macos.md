@@ -82,6 +82,22 @@ Le preferenze lato browser (path recenti, preset, lingua dell'interfaccia)
 vivono nel `localStorage` del browser usato: cambiando browser o profilo si
 riparte da zero su quelle.
 
+### Strumento da riga di comando (`alyce-log`)
+
+L'archivio contiene anche la CLI, non è un download separato: cartella `cli/`
+e script `alyce-log` nella radice. Anonimizza file, cartelle e ZIP senza
+interfaccia né browser:
+
+```bash
+./alyce-log help
+./alyce-log anonymize app.log                       # -> app.anonymized.log
+./alyce-log anonymize ./logs -r -o ./clean -c rules.json
+```
+
+Se il bit eseguibile è andato perso: `bash alyce-log ...`. Per un comando
+globale: `ln -s "$PWD/alyce-log" ~/.local/bin/alyce-log`. Usa lo stesso JSON
+della pagina Configurazione dell'app (`-c`). Dettagli: README e QUICK-INFO.
+
 ### Note Linux
 
 - **Listener UDP (Network Live Watch)**: usa `UdpClient` standard e funziona

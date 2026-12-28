@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="LogAnalyzer.Maui.csproj" />
   <Project Path="..\LogAnalyzer.Core\LogAnalyzer.Core.csproj" />
+  <Project Path="..\LogAnalyzer.Cli\LogAnalyzer.Cli.csproj" />
   <Project Path="..\LogAnalyzer.Tests\LogAnalyzer.Tests.csproj" />
 </Solution>

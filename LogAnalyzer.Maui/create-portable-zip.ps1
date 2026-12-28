@@ -79,6 +79,26 @@ start "" "%~dp0Application\$exeName"
 "@
     [System.IO.File]::WriteAllText((Join-Path $packageDir "Launch.bat"), $launcher, [System.Text.Encoding]::ASCII)
 
+    # The command-line tool, when the publish output carries it (Application\alyce-log.exe).
+    $hasCli = Test-Path -LiteralPath (Join-Path $appDir "alyce-log.exe")
+    if ($hasCli) {
+        $cliLauncher = @"
+@echo off
+rem Runs the AlyCE command-line tool from wherever this folder has been extracted, e.g.:  alyce-log anonymize app.log
+"%~dp0Application\alyce-log.exe" %*
+"@
+        [System.IO.File]::WriteAllText((Join-Path $packageDir "alyce-log.cmd"), $cliLauncher, [System.Text.Encoding]::ASCII)
+    }
+
+    $cliReadme = if ($hasCli) { @"
+
+Command line:
+  alyce-log.cmd runs the command-line tool (Application\alyce-log.exe), e.g.
+    alyce-log anonymize app.log
+  Run alyce-log.cmd --help for the commands. Add this folder to your PATH to call it from anywhere.
+
+"@ } else { "" }
+
     $readme = @"
 AlyCE Log Analyzer $Version - portable package (Windows x64)
 
@@ -86,7 +106,7 @@ To run:
   Double-click Launch.bat, or run Application\$exeName directly.
 
 No .NET runtime is required; this build is self-contained.
-
+$cliReadme
 Microsoft Edge WebView2 Runtime:
   The app's interface runs in WebView2, which is a separate Windows component. It ships with
   Windows 11 and with most up-to-date Windows 10 installations. This portable package does NOT

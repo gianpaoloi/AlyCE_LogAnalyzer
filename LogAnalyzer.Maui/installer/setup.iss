@@ -43,6 +43,8 @@ MinVersion=10.0.17763
 ; One Setup at a time: a winget upgrade and an in-app update started together must not
 ; install over each other (same files, same Apps & Features entry). The second stops cleanly.
 SetupMutex=com.teamsystem.alyce.loganalyzer.setup
+; Tells running programs that the user's PATH changed (the "clipath" task).
+ChangesEnvironment=yes
 ; AppMutex is deliberately NOT set: the app creates no named mutex, and the in-app updater
 ; launches Setup before closing the app, so an AppMutex check could block or fail the silent
 ; self-update while the app is still shutting down. Add it only with app-side coordination
@@ -53,6 +55,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+; The command-line tool (alyce-log.exe, next to the app). Per-user PATH, so no admin rights; removed on uninstall.
+Name: "clipath"; Description: "Add the alyce-log command-line tool to the PATH of the current user"; GroupDescription: "Command line:"
 
 [Files]
 ; All self-contained publish output (runtime, native libs, assets)
@@ -73,6 +77,9 @@ Name: "{autodesktop}\{#MyAppName}";                      Filename: "{app}\{#MyAp
 ; and the entry is removed with the app (uninsdeletekey).
 ; ---------------------------------------------------------------------------
 [Registry]
+; alyce-log on the user's PATH (task "clipath"). Appended only when not there yet, so reinstalls and updates do not stack entries.
+Root: HKA; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; \
+  Tasks: clipath; Check: CliNotOnPath
 Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.log\shell\AlyCELogAnalyzer"; \
   ValueType: string; ValueName: ""; ValueData: "Open with {#MyAppName}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.log\shell\AlyCELogAnalyzer"; \
@@ -154,6 +161,56 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
     WriteInstallChannel;
+end;
+
+{ ---------------------------------------------------------------------------
+  alyce-log on the user's PATH
+
+  The [Registry] entry above appends the install folder to HKCU\Environment\Path. These
+  helpers keep it idempotent (an update or reinstall does not add it twice) and
+  take it out again on uninstall, leaving the rest of the PATH untouched.
+  --------------------------------------------------------------------------- }
+function CliDir: String;
+begin
+  Result := ExpandConstant('{app}');
+end;
+
+function CliNotOnPath: Boolean;
+var
+  Paths: String;
+begin
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', Paths) then
+    Result := True
+  else
+    Result := Pos(';' + Uppercase(CliDir) + ';', ';' + Uppercase(Paths) + ';') = 0;
+end;
+
+procedure RemoveCliFromPath;
+var
+  Paths: String;
+  Dir: String;
+  P: Integer;
+begin
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', Paths) then
+    Exit;
+  Dir := CliDir;
+  Paths := ';' + Paths + ';';
+  P := Pos(';' + Uppercase(Dir) + ';', Uppercase(Paths));
+  while P > 0 do
+  begin
+    Delete(Paths, P, Length(Dir) + 1);
+    P := Pos(';' + Uppercase(Dir) + ';', Uppercase(Paths));
+  end;
+  { Strip exactly the two sentinels added above, so the user's own separators are left as they were. }
+  Delete(Paths, 1, 1);
+  Delete(Paths, Length(Paths), 1);
+  RegWriteExpandStringValue(HKCU, 'Environment', 'Path', Paths);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    RemoveCliFromPath;
 end;
 
 { True when the key holds a real version; an empty or all-zero "pv" is left behind by an uninstall. }

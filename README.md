@@ -19,6 +19,7 @@ Self-contained on every platform: no .NET runtime to install.
 - [Features](#features)
 - [System requirements](#system-requirements)
 - [Install](#install) — Windows: [winget](#install-via-winget-pending-submission) · [manual](#manual-install) · [Linux and macOS](#linux-and-macos)
+- [Command line](#command-line-anonymize-logs-without-the-ui) — anonymize files and folders without the UI
 - [Staying up to date](#staying-up-to-date) — the built-in updater
 - [Build from source](#build-from-source)
 - [Versioning](#versioning) — how a git tag becomes a release · [setting the version](#setting-the-version)
@@ -212,7 +213,9 @@ The ZIP extracts to a single folder:
 ```
 AlyCE-LogAnalyzer-{version}-win-x64/
 ├── Application/       the app and its runtime
+│   └── alyce-log.exe  the command-line tool, next to the app
 ├── Launch.bat         starts it from wherever you extracted it
+├── alyce-log.cmd      runs the command-line tool (see "Command line" below)
 └── README.txt         usage instructions
 ```
 
@@ -241,7 +244,8 @@ the terminal. If your extractor dropped the executable bit from the script, star
 `bash AlyCE-LogAnalyzer.sh`. The server only ever binds to `127.0.0.1` — it has no authentication,
 by design, so it is not reachable from the network.
 
-Known differences from the Windows desktop app:
+The archive also contains the command-line tool (`cli/` plus the `alyce-log` wrapper), e.g.
+`./alyce-log anonymize app.log`; see [Command line](#command-line-anonymize-logs-without-the-ui). from the Windows desktop app:
 
 - **No `.log` file association** — double-clicking a log file does not open the app. Load files by
   path with the built-in file browser, or drag them onto the page; drag & drop uploads the file
@@ -271,6 +275,51 @@ The short install-and-run help published on every release page comes from the te
 Load time, memory and the anonymizer's cost by log size (1 – 500 MB, up to 1M lines), with charts and
 instructions to repeat the [BenchmarkDotNet](https://benchmarkdotnet.org/) runs, are in
 [`docs/benchmarks.md`](docs/benchmarks.md). Anonymizer details: [`docs/anonymizer-benchmarks.md`](docs/anonymizer-benchmarks.md).
+
+---
+
+## Command line: anonymize logs without the UI
+
+`LogAnalyzer.Cli` builds `alyce-log`, a console tool that anonymizes log files, folders and ZIP archives
+with the same engine and the same JSON rules as the app's **Anonymize** option — no window is opened, so it
+works in scripts and scheduled jobs. It is **not a separate download**: it ships in every app package, versioned with the app.
+
+| Package | Location | Run it with |
+|---|---|---|
+| Windows installer | `{app}\alyce-log.exe` | `alyce-log` (the setup's "add to PATH" task, on by default; open a new terminal) |
+| Windows portable ZIP | `Application\alyce-log.exe` | `alyce-log.cmd` in the extracted folder |
+| Linux / macOS `.tar.gz` | `cli/` | `./alyce-log` (or `bash alyce-log`); global: `ln -s "$PWD/alyce-log" ~/.local/bin/alyce-log` |
+| Source | `LogAnalyzer.Cli` | `dotnet run --project LogAnalyzer.Cli -- ...` |
+
+`alyce-log help` lists the commands and `alyce-log <command> --help` shows one command's options. Anonymizing is
+the only command today; the tool is structured as commands so others can be added later.
+
+The rules file (`-c`) is the same JSON as the app's Config page (comments and trailing commas allowed).
+`--exact-literals` mirrors turning the Config page's per-category "replace all" switch off. The CLI works line
+by line, so the app's field-level "replace all" pseudonyms (every Username/Company/Environment value) do not apply.
+
+```powershell
+dotnet run --project LogAnalyzer.Cli -- anonymize <file|folder|wildcard>... [options]
+
+alyce-log anonymize app.log                                   # new file: app.anonymized.log
+alyce-log anonymize app.log -o clean\app.log -c rules.json    # explicit output + rules file
+alyce-log anonymize C:\logs -r -o C:\clean --app-config       # whole folder (recursive), structure kept
+alyce-log anonymize C:\logs\*.log --in-place --backup -c rules.json   # overwrite, keep .bak copies
+alyce-log anonymize 2026-06-30.zip                            # ZIPs are rewritten as ZIPs
+```
+
+| Option | Meaning |
+|---|---|
+| *(default)* | write `<name>.anonymized<ext>` next to each source; the source is untouched |
+| `-o, --output <path>` | a file name (single input file) or a folder |
+| `--in-place`, `--backup` | overwrite the source, optionally keeping `<name>.bak` |
+| `-f, --force` | overwrite outputs that already exist |
+| `-r, --recursive`, `--include <list>` | sub-folders; which file names to take from folders and ZIPs |
+| `-c, --config <file>`, `--app-config`, `--keep-ips`, `--exact-literals` | rules file, rules saved in the app, keep IP addresses, replace only listed literals |
+| `-n, --dry-run`, `-q, --quiet` | show the plan only; print only errors |
+
+Exit code `0` = ok, `1` = some file failed, `2` = bad arguments or rules (nothing written). The full
+reference is in [QUICK-INFO → Command line](QUICK-INFO.md#command-line-anonymize-files-without-the-ui).
 
 ---
 
@@ -667,6 +716,7 @@ the release afterwards.
 | `LogAnalyzer.Maui` | `net10.0-windows10.0.19041.0` | **Main** — Windows desktop app (MAUI + Blazor Hybrid) |
 | `LogAnalyzer.Core` | `net10.0` | Shared business logic, log parsing and the whole UI |
 | `LogAnalyzer` | `net10.0` | Alternative Blazor Server variant (self-hosted web app) |
+| `LogAnalyzer.Cli` | `net10.0` | `alyce-log` console tool: anonymize files, folders and ZIPs without the UI |
 | `LogAnalyzer.Tests` | `net10.0` | Unit tests for `LogAnalyzer.Core` |
 
 Everything is on .NET 10, so the .NET 10 SDK is the only prerequisite — building *and* running the tests

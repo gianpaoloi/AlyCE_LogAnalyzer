@@ -153,6 +153,20 @@ jobs:
             -p:InformationalVersion="$env:VERSION"
 
       # ---------------------------------------------------------------
+      # 7a. Publish the command-line tool into the same publish output
+      # ---------------------------------------------------------------
+      # alyce-log.exe sits next to LogAnalyzer.Maui.exe and shares its .NET runtime (no second runtime, no
+      # separate setup), so the installer and the portable ZIP, both made from this folder, ship it as is.
+      - name: Add command-line tool (alyce-log)
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: |
+          $publish = "LogAnalyzer.Maui/bin/Release/net10.0-windows10.0.19041.0/win-x64/publish"
+          # Publishes the CLI, merges it into the app folder and runs it once (--version, anonymize --help).
+          ./LogAnalyzer.Maui/add-cli-to-publish.ps1 -PublishDir $publish -Version "$env:VERSION"
+
+      # ---------------------------------------------------------------
       # 7b. Check the Quick Info documents are in the publish output
       # ---------------------------------------------------------------
       # Quick Info shows QUICK-INFO.<language>.md (English, Italian, Albanian) from the app folder, and both
@@ -161,10 +175,10 @@ jobs:
         shell: pwsh
         run: |
           $publish = "LogAnalyzer.Maui/bin/Release/net10.0-windows10.0.19041.0/win-x64/publish"
-          $missing = @('QUICK-INFO.md', 'QUICK-INFO.it.md', 'QUICK-INFO.sq.md') |
+          $missing = @('QUICK-INFO.md', 'QUICK-INFO.it.md', 'QUICK-INFO.sq.md', 'alyce-log.exe') |
               Where-Object { -not (Test-Path -LiteralPath (Join-Path $publish $_)) }
           if ($missing) { throw "Missing from the publish output: $($missing -join ', ')" }
-          Write-Host "Quick Info documents present in the publish output."
+          Write-Host "Quick Info documents and the command-line tool are present in the publish output."
 
       # ---------------------------------------------------------------
       # 8. Package the portable (redistributable) ZIP
@@ -412,6 +426,8 @@ jobs:
           }
           $notes.Add("")
           $notes.Add("The Windows downloads contain the same self-contained desktop build; the Linux/macOS archives contain the self-hosted web build of the same version. No .NET runtime is required either way.")
+          $notes.Add("")
+          $notes.Add("Every download also includes the **command-line tool** ``alyce-log`` (``anonymize`` today): as ``alyce-log.exe`` in the Windows installation folder (the installer can add it to your PATH) and next to the app in the portable ZIP (``alyce-log.cmd``), and as ``./alyce-log`` in the Linux/macOS archives. Run ``alyce-log --help``; see QUICK-INFO -> Command line.")
           $notes.Add("")
 
           # Linux/macOS install-and-run help, kept as a template in the repo so the
