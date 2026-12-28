@@ -320,6 +320,7 @@ alyce-log anonymize 2026-06-30.zip                            # ZIPs are rewritt
 
 Exit code `0` = ok, `1` = some file failed, `2` = bad arguments or rules (nothing written). The full
 reference is in [QUICK-INFO → Command line](QUICK-INFO.md#command-line-anonymize-files-without-the-ui).
+Design notes and the CLI-library decision (read before adding commands): [`docs/cli-design.md`](docs/cli-design.md).
 
 ---
 
