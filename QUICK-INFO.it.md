@@ -300,12 +300,12 @@ Non sono in questo database: il cookie di sessione di Grafana e i percorsi recen
 
 ### Costo dell'anonimizzatore
 
-Selezionando **Anonimizza** durante il caricamento ogni riga viene riscritta, quindi il caricamento è più lento e usa più risorse. Misurato su un log di 400.000 righe (~100 MB) con un insieme tipico di regole (e-mail, IP, host, utenti, clienti):
+Selezionando **Anonimizza** durante il caricamento ogni riga viene riscritta, quindi il caricamento è più lento e usa più risorse. Misurato con BenchmarkDotNet su log da 10.000 a 1.000.000 di righe (fino a 250 MB) con un insieme tipico di regole (e-mail, IP, host, utenti, clienti). Grafici e come ripetere la misura: `docs/anonymizer-benchmarks.md`:
 
 | | Tempo | Memoria allocata durante il caricamento | Memoria mantenuta dopo |
 |---|---|---|---|
 | Anonimizza disattivo | 1× | 1× | 1× |
-| Anonimizza attivo | circa 1,5–2,5× | circa 2–3× | circa +10 % |
+| Anonimizza attivo | circa 1,3–2× | circa 1,3–1,7× | circa +10 % |
 
 Le allocazioni extra sono temporanee (le recupera il garbage collector); il picco del working set cambia di poco. Il costo cresce con il numero di righe, la lunghezza dei messaggi e il numero di regole regex personalizzate; una regola che non trova nulla viene saltata rapidamente. La pagina **Risorse** mostra se l'ultimo caricamento è stato anonimizzato, accanto a durata e righe al secondo, per fare il confronto. **Anonimizza** sui log già caricati (Explorer → Avanzate) paga lo stesso costo una volta e tiene in memoria entrambe le copie delle voci fino alla fine.
 
@@ -335,6 +335,22 @@ Per tornare al testo integrato, elimina la riga: al successivo avvio l'app la re
 5. La cronologia di utilizzo, i prompt dell'AI, i preset di Grafana e l'indirizzo di Grafana si spostano con il file. Il cookie di sessione di Grafana e i percorsi recenti vanno impostati di nuovo.
 
 Nella versione web le chiavi sono protette con le chiavi del server: vale la stessa regola.
+
+## Prestazioni
+
+Misurate con BenchmarkDotNet su log sintetici da 1 MB a 500 MB. I tempi dipendono dalla macchina: conta l'andamento e i rapporti. Tabelle complete e come ripetere le misure: `docs/benchmarks.md`.
+
+- Il **caricamento** cresce linearmente con il file: circa 100–130 MB/s e circa 2,6 MB di memoria temporanea per ogni MB di log. **Anonimizza** aggiunge circa il 30–75% di tempo e il 30% di allocazioni sui file grandi (500 MB: 4,6 s → 8,1 s).
+- **Filtri e triage** su un log già caricato restano sotto il mezzo secondo anche a 500 MB.
+- L'**esportazione** è l'altra operazione pesante (1,3–1,5 s a 500 MB) perché l'intero file viene costruito in memoria.
+
+![Tempo di caricamento per dimensione del file](docs/benchmarks/size-load-time.svg)
+
+![Throughput di caricamento per dimensione del file](docs/benchmarks/size-load-throughput.svg)
+
+![Memoria allocata durante il caricamento](docs/benchmarks/size-load-allocations.svg)
+
+![Operazioni su un log caricato, per dimensione del file](docs/benchmarks/size-ops-time.svg)
 
 ## Risoluzione dei problemi
 

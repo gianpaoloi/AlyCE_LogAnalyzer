@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<rect width="760" height="420" fill="#ffffff"/>
+<text x="380" y="26" text-anchor="middle" font-size="16" font-weight="600" fill="#222">Anonymizing one text, by kind of message</text>
+<line x1="78" y1="334" x2="736" y2="334" stroke="#e3e3e3"/>
+<text x="70" y="338" text-anchor="end" fill="#555">0</text>
+<line x1="78" y1="278.4" x2="736" y2="278.4" stroke="#e3e3e3"/>
+<text x="70" y="282.4" text-anchor="end" fill="#555">400</text>
+<line x1="78" y1="222.8" x2="736" y2="222.8" stroke="#e3e3e3"/>
+<text x="70" y="226.8" text-anchor="end" fill="#555">800</text>
+<line x1="78" y1="167.2" x2="736" y2="167.2" stroke="#e3e3e3"/>
+<text x="70" y="171.2" text-anchor="end" fill="#555">1200</text>
+<line x1="78" y1="111.6" x2="736" y2="111.6" stroke="#e3e3e3"/>
+<text x="70" y="115.6" text-anchor="end" fill="#555">1600</text>
+<line x1="78" y1="56" x2="736" y2="56" stroke="#e3e3e3"/>
+<text x="70" y="60" text-anchor="end" fill="#555">2000</text>
+<text x="16" y="195" transform="rotate(-90 16 195)" text-anchor="middle" fill="#555">nanoseconds per call</text>
+<rect x="87.4" y="330.85" width="35.6" height="3.15" fill="#4c8bf5"/>
+<text x="105.2" y="326.85" text-anchor="middle" font-size="10" fill="#333">23</text>
+<rect x="125" y="315.84" width="35.6" height="18.16" fill="#f5883b"/>
+<text x="142.8" y="311.84" text-anchor="middle" font-size="10" fill="#333">131</text>
+<text x="125" y="348" text-anchor="end" transform="rotate(-30 125 348)" fill="#555">PlainMessage</text>
+<rect x="181.4" y="260.45" width="35.6" height="73.55" fill="#4c8bf5"/>
+<text x="199.2" y="256.45" text-anchor="middle" font-size="10" fill="#333">529</text>
+<rect x="219" y="234.17" width="35.6" height="99.83" fill="#f5883b"/>
+<text x="236.8" y="230.17" text-anchor="middle" font-size="10" fill="#333">718</text>
+<text x="219" y="348" text-anchor="end" transform="rotate(-30 219 348)" fill="#555">MessageWithIp</text>
+<rect x="275.4" y="258.58" width="35.6" height="75.42" fill="#4c8bf5"/>
+<text x="293.2" y="254.58" text-anchor="middle" font-size="10" fill="#333">543</text>
+<rect x="313" y="260.15" width="35.6" height="73.85" fill="#f5883b"/>
+<text x="330.8" y="256.15" text-anchor="middle" font-size="10" fill="#333">531</text>
+<text x="313" y="348" text-anchor="end" transform="rotate(-30 313 348)" fill="#555">MessageWithEmail</text>
+<rect x="369.4" y="313.47" width="35.6" height="20.53" fill="#4c8bf5"/>
+<text x="387.2" y="309.47" text-anchor="middle" font-size="10" fill="#333">148</text>
+<rect x="407" y="246.44" width="35.6" height="87.56" fill="#f5883b"/>
+<text x="424.8" y="242.44" text-anchor="middle" font-size="10" fill="#333">630</text>
+<text x="407" y="348" text-anchor="end" transform="rotate(-30 407 348)" fill="#555">MessageWithHost</text>
+<rect x="463.4" y="274.9" width="35.6" height="59.1" fill="#4c8bf5"/>
+<text x="481.2" y="270.9" text-anchor="middle" font-size="10" fill="#333">425</text>
+<rect x="501" y="165.9" width="35.6" height="168.1" fill="#f5883b"/>
+<text x="518.8" y="161.9" text-anchor="middle" font-size="10" fill="#333">1209</text>
+<text x="501" y="348" text-anchor="end" transform="rotate(-30 501 348)" fill="#555">MessageWithUser</text>
+<rect x="557.4" y="137" width="35.6" height="197" fill="#4c8bf5"/>
+<text x="575.2" y="133" text-anchor="middle" font-size="10" fill="#333">1417</text>
+<rect x="595" y="110.73" width="35.6" height="223.27" fill="#f5883b"/>
+<text x="612.8" y="106.73" text-anchor="middle" font-size="10" fill="#333">1606</text>
+<text x="595" y="348" text-anchor="end" transform="rotate(-30 595 348)" fill="#555">LongException</text>
+<rect x="651.4" y="333.16" width="35.6" height="0.84" fill="#4c8bf5"/>
+<text x="669.2" y="329.16" text-anchor="middle" font-size="10" fill="#333">6</text>
+<rect x="689" y="333.37" width="35.6" height="0.63" fill="#f5883b"/>
+<text x="706.8" y="329.37" text-anchor="middle" font-size="10" fill="#333">5</text>
+<text x="689" y="348" text-anchor="end" transform="rotate(-30 689 348)" fill="#555">RepeatedField</text>
+<rect x="78" y="400" width="12" height="12" fill="#4c8bf5"/><text x="96" y="410" fill="#333">Empty rules</text>
+<rect x="195" y="400" width="12" height="12" fill="#f5883b"/><text x="213" y="410" fill="#333">Example rules</text>
+</svg>

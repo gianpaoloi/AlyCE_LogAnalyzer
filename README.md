@@ -266,6 +266,14 @@ The short install-and-run help published on every release page comes from the te
 
 ---
 
+## Performance
+
+Load time, memory and the anonymizer's cost by log size (1 – 500 MB, up to 1M lines), with charts and
+instructions to repeat the [BenchmarkDotNet](https://benchmarkdotnet.org/) runs, are in
+[`docs/benchmarks.md`](docs/benchmarks.md). Anonymizer details: [`docs/anonymizer-benchmarks.md`](docs/anonymizer-benchmarks.md).
+
+---
+
 ## Staying up to date
 
 The desktop app checks for a newer release on its own. Once per run it asks GitHub for the latest

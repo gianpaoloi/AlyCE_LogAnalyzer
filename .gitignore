@@ -19,3 +19,6 @@ Example-Logs/large/
 
 # Real hostnames/usernames used by Example-Logs/anonymize.ps1 - never commit
 Example-Logs/anonymize.local.json
+
+# BenchmarkDotNet output
+BenchmarkDotNet.Artifacts/
