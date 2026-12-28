@@ -66,6 +66,11 @@
     private IReadOnlyList<TopBarMenuItem> ConfigItems =>
     [
         new("anonymizer", L["config.anonymizerHeading"], "/config", Icon: "visibility_off"),
+        new("load-limits", L["config.limits.heading"], "/config/load-limits", Icon: "speed"),
+        new("live", L["config.live.heading"], "/config/live", Icon: "sensors"),
+        new("updates", L["config.updates.heading"], "/config/updates", Icon: "system_update"),
+        new("appearance", L["config.appearance.heading"], "/config/appearance", Icon: "tune"),
+        new("data", L["config.data.heading"], "/config/data", Icon: "storage"),
     ];
 
     // Read on each render, so the labels follow the language in use.

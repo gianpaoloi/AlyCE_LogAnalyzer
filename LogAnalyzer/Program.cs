@@ -76,6 +76,8 @@ var database = new AppDatabase();
 BuiltInText.Apply(database);
 builder.Services.AddSingleton(database);
 builder.Services.AddSingleton<AnonymizerSettings>();
+builder.Services.AddSingleton<LoadLimitsSettings>();
+builder.Services.AddSingleton<PreferencesSettings>();
 builder.Services.AddSingleton<AiDataRepository>();
 builder.Services.AddScoped<AiLegacyImport>();
 builder.Services.AddScoped<AiSettingsStore>();
@@ -91,7 +93,8 @@ builder.Services.AddSingleton<ISecretProtector>(sp => SecretProtectorFactory.Cre
 // Update check against this project's GitHub releases. Singleton so one server asks GitHub once per
 // interval rather than once per visitor — anonymous API calls are rate limited per IP address.
 builder.Services.AddSingleton(sp => new UpdateChecker(
-    UpdateOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>())));
+    UpdateOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>()),
+    db: sp.GetRequiredService<LogAnalyzer.Services.Storage.AppDatabase>()));
 // Nothing here can install anything: this host is a published folder someone replaces, and the
 // browser showing the UI is usually not even on the machine running it.
 builder.Services.AddSingleton<IUpdateInstaller>(_ => new UnsupportedUpdateInstaller(

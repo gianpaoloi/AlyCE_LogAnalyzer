@@ -155,7 +155,7 @@
     private readonly CancellationTokenSource _refreshCts = new();
 
     /// <summary>The received events and everything collected from them. See <see cref="LiveEntryBuffer"/>.</summary>
-    private readonly LiveEntryBuffer _buffer = new();
+    private LiveEntryBuffer _buffer = default!;
 
     private bool _starting;     // guards against a second Start while the socket is being bound
 
@@ -183,9 +183,12 @@
 
     protected override void OnInitialized()
     {
+        _buffer = new LiveEntryBuffer(State.LiveBufferSize);
         // The buffer is per-page, so a fresh page has nothing to hold still: follow the stream again
-        // even if auto-scroll was off when the user navigated away.
-        State.NetworkAutoScroll = true;
+        // even if auto-scroll was off when the user navigated away — unless the configuration says
+        // a new page should start paused.
+        State.NetworkAutoScroll = State.NetworkAutoScrollOnOpen;
+        _buffer.Freeze(!State.NetworkAutoScroll);
         // The text filter does survive navigation, so the buffer has to start out agreeing with the box.
         _buffer.TextFilter = State.NetworkText;
 

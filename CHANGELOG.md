@@ -32,6 +32,15 @@ tag is collected under *Unreleased* until it is moved under a version heading.
   (gear icon in the top bar); "replace all occurrences" checkboxes choose between replacing every user/IP
   found (or every occurrence of the listed literals) and only the listed values. Company and Environment
   values become `company-N` / `environment-N`, and saving the config re-applies it to a reloadable load.
+- **More Configuration pages.** The gear menu in the top bar now also has "Load limits" (the RAM thresholds
+  that make a load warn, ask for confirmation or refuse, and the number of entries that triggers a warning;
+  they apply to the next load) and "Data & history" (clear recent folders, live files and favourites, forget
+  the Grafana sign-in, delete Grafana presets, and see where the database is). The same page can export the
+  whole configuration database to a file and import such a file back.
+- **"Live & Network" and "Appearance" configuration pages.** Set the starting values of the live views (read the
+  file from the beginning, how many entries they keep, UDP port, listen on all interfaces) and of the grids (rows
+  per page in the Explorer, columns shown by default); Appearance also links to the Language and Skin pages.
+
 - **Anonymize already-loaded logs.** The Explorer's Advanced panel has an "Anonymize" button, enabled while
   the loaded logs are not anonymized, that applies the saved rules to them in place (uploads and pasted
   text included). Downloads then contain the anonymized lines.

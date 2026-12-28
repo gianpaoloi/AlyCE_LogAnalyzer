@@ -9,6 +9,34 @@ namespace LogAnalyzer.Services;
 /// </summary>
 public sealed class SessionState
 {
+    /// <param name="preferences">What a new session starts with (columns, paging, live and network defaults). Built-in values when null.</param>
+    public SessionState(PreferencesSettings? preferences = null)
+    {
+        var p = preferences?.Current ?? new Preferences();
+        ExplorerPageSize = p.ExplorerPageSize;
+        LiveBufferSize = p.LiveBufferSize;
+        _explorerColumns = _liveColumns = _networkColumns = p.DefaultColumns.ToList();
+        LiveFromStart = p.LiveFromStart;
+        NetworkPort = p.NetworkPort;
+        NetworkAllInterfaces = p.NetworkAllInterfaces;
+        LiveAutoScrollOnOpen = p.LiveAutoScroll;
+        NetworkAutoScrollOnOpen = p.NetworkAutoScroll;
+        LiveAutoScroll = LiveAutoScrollOnOpen;
+        NetworkAutoScroll = NetworkAutoScrollOnOpen;
+    }
+
+    /// <summary>Value of <see cref="LiveAutoScroll"/> each time the Live page opens.</summary>
+    public bool LiveAutoScrollOnOpen { get; set; }
+
+    /// <summary>Value of <see cref="NetworkAutoScroll"/> each time the Network page opens.</summary>
+    public bool NetworkAutoScrollOnOpen { get; set; }
+
+    /// <summary>Rows per page of the Explorer grid.</summary>
+    public int ExplorerPageSize { get; set; }
+
+    /// <summary>How many of the newest entries the Live pages keep; read when a page opens.</summary>
+    public int LiveBufferSize { get; set; }
+
     // ---- Shared ----
     /// <summary>Collapsed state of the load-files panel, on the pages that allow collapsing it.</summary>
     public bool LoadPanelCollapsed { get; set; }

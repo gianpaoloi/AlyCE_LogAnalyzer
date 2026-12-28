@@ -21,18 +21,25 @@ namespace LogAnalyzer.Services;
 public sealed class LogStore
 {
     private readonly ILogger<LogStore> _log;
-    private readonly LoadGuardrailOptions _guardrail;
+    private readonly LoadGuardrailOptions _guardrailDefault;
+    private readonly LoadLimitsSettings? _limits;
     private readonly AnonymizerSettings _anonymizerSettings;
+
+    // The limits the user edited win over the configured ones; read per use so a change applies to the next load.
+    private LoadGuardrailOptions _guardrail => _limits?.Current ?? _guardrailDefault;
 
     /// <summary>
     /// Writes to the app log through the standard logging pipeline. Null in tests, where nothing
     /// is written. <paramref name="guardrail"/> defaults to the built-in thresholds.
     /// <paramref name="anonymizer"/> supplies the rules used when <see cref="AnonymizeOnLoad"/> is on.
+    /// <paramref name="limits"/> holds the thresholds edited in the app and overrides <paramref name="guardrail"/>.
     /// </summary>
-    public LogStore(ILogger<LogStore>? logger = null, LoadGuardrailOptions? guardrail = null, AnonymizerSettings? anonymizer = null)
+    public LogStore(ILogger<LogStore>? logger = null, LoadGuardrailOptions? guardrail = null, AnonymizerSettings? anonymizer = null,
+                    LoadLimitsSettings? limits = null)
     {
         _log = logger ?? NullLogger<LogStore>.Instance;
-        _guardrail = guardrail ?? new LoadGuardrailOptions();
+        _guardrailDefault = guardrail ?? new LoadGuardrailOptions();
+        _limits = limits;
         _anonymizerSettings = anonymizer ?? new AnonymizerSettings();
     }
 

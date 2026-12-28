@@ -52,7 +52,8 @@ public sealed class LiveEntryBuffer
 
     // The buffer, as a fixed ring of the newest MaxKept matching entries.
     private readonly object _gate = new();
-    private readonly LogEntry[] _ring = new LogEntry[MaxKept];
+    private readonly LogEntry[] _ring;
+    private readonly int _maxKept;
     private int _ringEnd;      // next slot to write
     private int _ringCount;
 
@@ -65,7 +66,19 @@ public sealed class LiveEntryBuffer
     private readonly HashSet<string> _levelsSeen = new(KnownLevels, StringComparer.OrdinalIgnoreCase);
 
     // Reused by the ingest pre-trim; producer thread only.
-    private readonly List<LogEntry> _keep = new(MaxKept);
+    private readonly List<LogEntry> _keep;
+
+    /// <param name="maxKept">How many of the newest entries to keep; <see cref="MaxKept"/> when omitted. Clamped to 100–100 000.</param>
+    public LiveEntryBuffer(int maxKept = MaxKept)
+    {
+        _maxKept = Math.Clamp(maxKept, MinKeptLimit, MaxKeptLimit);
+        _ring = new LogEntry[_maxKept];
+        _keep = new List<LogEntry>(_maxKept);
+    }
+
+    /// <summary>Bounds of the configurable size: below the lower one a live view is useless, above the upper one the grid cannot keep up.</summary>
+    public const int MinKeptLimit = 100;
+    public const int MaxKeptLimit = 100_000;
 
     // Stable snapshots for the header combos and the logger tree, published as whole immutable
     // objects. Only rebuilt when a new value appears, so a dropdown's selection isn't disturbed on
@@ -209,7 +222,7 @@ public sealed class LiveEntryBuffer
             var e = entries[i];
             if (filtering && !MatchesText(e)) continue;
             matched++;
-            if (_keep.Count < MaxKept) _keep.Add(e);
+            if (_keep.Count < _maxKept) _keep.Add(e);
         }
 
         if (matched > 0)

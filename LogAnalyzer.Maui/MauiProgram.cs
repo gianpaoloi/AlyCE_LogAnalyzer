@@ -63,6 +63,8 @@ public static class MauiProgram
 			BuiltInText.Apply(database);
 			builder.Services.AddSingleton<AppDatabase>(database);
 			builder.Services.AddSingleton<AnonymizerSettings>();
+			builder.Services.AddSingleton<LoadLimitsSettings>();
+			builder.Services.AddSingleton<PreferencesSettings>();
 			builder.Services.AddSingleton<AiDataRepository>();
 			builder.Services.AddScoped<AiLegacyImport>();
 			builder.Services.AddScoped<AiSettingsStore>();
@@ -77,7 +79,8 @@ public static class MauiProgram
 			// Built by a factory rather than by constructor injection because UpdateChecker's other
 			// parameters exist for tests and are not registered services.
 			builder.Services.AddSingleton(sp => new UpdateChecker(
-				UpdateOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>())));
+				UpdateOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>()),
+				db: sp.GetRequiredService<AppDatabase>()));
 			// This host is the one that can actually update itself: it ships as a per-user Inno Setup
 			// package, and re-running that package silently is a supported upgrade.
 			builder.Services.AddSingleton<IUpdateInstaller, WindowsUpdateInstaller>();
