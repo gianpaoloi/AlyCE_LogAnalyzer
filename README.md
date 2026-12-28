@@ -268,6 +268,19 @@ checklist — is in [`docs/esecuzione-linux-macos.md`](docs/esecuzione-linux-mac
 The short install-and-run help published on every release page comes from the template in
 [`docs/release-notes-linux-macos.md`](docs/release-notes-linux-macos.md).
 
+### Verify a download
+
+Every Windows download (installer, portable ZIP) and every Linux/macOS archive carries a signed build-provenance
+attestation, made by the release workflow. It proves the file was built by this repository's workflow from a given
+commit and has not been replaced since. With the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify AlyCE-LogAnalyzer-Setup-{version}.exe --repo gianpaoloi/AlyCE_LogAnalyzer
+```
+
+Use the file name you downloaded; a failure means the file is not the one the workflow produced. The attestation is
+not a code-signing certificate, so Windows SmartScreen and macOS Gatekeeper still warn about an unknown publisher.
+
 ---
 
 ## Performance
