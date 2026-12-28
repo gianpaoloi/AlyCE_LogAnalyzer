@@ -9,6 +9,15 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ## [Unreleased]
 
+### Changed
+
+- **Anonymizer is cheaper.** Regexes are compiled, a vectorized pre-check skips lines that contain none of the
+  listed values, matches are replaced without per-match allocations, repeated short fields (logger, thread id,
+  correlation id) are cached, and the entry's own user name is replaced without building a regex per line.
+  On a 400,000-line log the allocations dropped by roughly 40 % compared with the previous implementation.
+  Anonymizing still costs about 1.3–2× the load time and 1.3–1.7× the allocations of a plain load (about +10 %
+  memory kept): see QUICK-INFO → Configuration → Anonymizer cost.
+
 ### Added
 
 - **Command-line anonymizer (`alyce-log anonymize`).** A new `LogAnalyzer.Cli` console project anonymizes log
@@ -22,17 +31,6 @@ tag is collected under *Unreleased* until it is moved under a version heading.
   `alyce-log.exe` next to the app, sharing its runtime, Linux/macOS archives with an `alyce-log` wrapper). The installer has an "add to PATH" task.
   It always carries the same version as the app (read from the MAUI project, so `set-version.ps1` covers it). It reads the same JSON rules as the Config page (`--config`), plus `--exact-literals`, and is organised as
   commands (`alyce-log help`) so more can be added later.
-
-### Changed
-
-- **Anonymizer is cheaper.** Regexes are compiled, a vectorized pre-check skips lines that contain none of the
-  listed values, matches are replaced without per-match allocations, repeated short fields (logger, thread id,
-  correlation id) are cached, and the entry's own user name is replaced without building a regex per line.
-  On a 400,000-line log the allocations dropped by roughly 40 % compared with the previous implementation.
-  Anonymizing still costs about 1.3–2× the load time and 1.3–1.7× the allocations of a plain load (about +10 %
-  memory kept): see QUICK-INFO → Configuration → Anonymizer cost.
-
-### Added
 
 - **Anonymizer benchmarks.** A `LogAnalyzer.Benchmarks` project (BenchmarkDotNet) measures the anonymizer on logs
   from 10k to 1M lines and renders the charts in `docs/anonymizer-benchmarks.md`. File-size benchmarks (1 – 500 MB:
