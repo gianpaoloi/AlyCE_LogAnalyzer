@@ -330,8 +330,16 @@ verde (info), arancio (warning) e rosso (error); ala viola sfumata sul lato
 **destro** del documento, che lo abbraccia dal basso; sfondo navy con angoli
 arrotondati. Anteprima vettoriale del concept:
 [`assets/alyce-logo-concept-v1.svg`](assets/alyce-logo-concept-v1.svg)
-(ricostruzione SVG del concept approvato; il PNG originale 1600×1600 non è
-nel repo perché il connettore GitHub accetta solo file di testo UTF-8).
+(riproduzione vettoriale fedele del PNG approvato 1600×1600: silhouette
+dell'ala tracciata dai pixel dell'originale, proporzioni, pallini, righe e
+colori campionati dall'immagine; verificata con confronto fianco a fianco
+del rendering SVG contro il PNG. Il PNG originale non è nel repo perché il
+connettore GitHub accetta solo file di testo UTF-8, niente binari: per
+aggiungerlo identico byte per byte dal clone locale, salvare il file
+approvato come `docs/assets/alyce-logo-concept-approved.png` ed eseguire
+`git add docs/assets/alyce-logo-concept-approved.png`,
+`git commit -m "docs: add approved logo concept PNG"` e `git push` sul
+branch `docs/logo-restyling-roadmap`.)
 
 ![Concept logo AlyCE](assets/alyce-logo-concept-v1.svg)
 
@@ -356,6 +364,9 @@ Sono previste **tre varianti** del logo:
   tutto campo. Verificata renderizzandola a 16/24/32/48/64 px: a 16 px
   documento, pallino e ala restano distinguibili. Usare questa variante
   solo per la favicon 16×16; da 32 px in su usare il logo completo.
+  Alternativa in attesa di scelta:
+  [`assets/alyce-logo-favicon-16-dots.svg`](assets/alyce-logo-favicon-16-dots.svg)
+  — solo i tre puntini colorati, nessuna linea.
 
 ![Variante semplificata favicon 16x16](assets/alyce-logo-favicon-16.svg)
 
