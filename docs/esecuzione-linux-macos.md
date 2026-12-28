@@ -335,10 +335,10 @@ nel repo perché il connettore GitHub accetta solo file di testo UTF-8).
 
 ![Concept logo AlyCE](assets/alyce-logo-concept-v1.svg)
 
-Sono previste **due varianti** del logo:
+Sono previste **tre varianti** del logo:
 
 - **Su sfondo navy** (concept sopra): per icona dell'app, installer e
-  favicon, dove serve un fondo definito e riconoscibile.
+  favicon da 32 px in su, dove serve un fondo definito e riconoscibile.
 - **Su sfondo trasparente**:
   [`assets/alyce-logo-concept-v1-transparent.svg`](assets/alyce-logo-concept-v1-transparent.svg)
   — stessa ricostruzione vettoriale senza il riquadro navy, per README,
@@ -346,6 +346,30 @@ Sono previste **due varianti** del logo:
   fondo chiaro perde definizione, quindi per gli sfondi chiari valutare un
   bordo/ombra sottile attorno al documento oppure una variante con
   documento indaco.
+- **Semplificata per favicon 16×16**:
+  [`assets/alyce-logo-favicon-16.svg`](assets/alyce-logo-favicon-16.svg)
+  — preparata il 28 dicembre 2026 dopo la prova di leggibilità (a 16 px
+  il logo completo è illeggibile: restano solo macchie bianca e viola;
+  da 32 px in su si legge bene e da 48 px si distinguono i tre pallini).
+  Ala viola ingrandita e dominante a destra, documento bianco senza
+  righe salvo una spessa, un solo pallino rosso grande, sfondo navy a
+  tutto campo. Verificata renderizzandola a 16/24/32/48/64 px: a 16 px
+  documento, pallino e ala restano distinguibili. Usare questa variante
+  solo per la favicon 16×16; da 32 px in su usare il logo completo.
+
+![Variante semplificata favicon 16x16](assets/alyce-logo-favicon-16.svg)
+
+- **Alternativa semplificata per favicon 16×16, solo puntini**:
+  [`assets/alyce-logo-favicon-16-dots.svg`](assets/alyce-logo-favicon-16-dots.svg)
+  — preparata il 28 dicembre 2026 su richiesta del proprietario: stessa
+  ala dominante e documento bianco su navy, ma **nessuna linea** e i tre
+  puntini di severità grandi in colonna (verde, arancio, rosso).
+  Verificata renderizzandola a 16/24/32/48/64 px su fondo chiaro e scuro:
+  a 16 px i tre puntini restano distinguibili. Le due varianti 16×16 sono
+  entrambe candidate, **in attesa di scelta** del proprietario prima
+  dell'attuazione; da 32 px in su resta il logo completo.
+
+![Variante semplificata favicon 16x16 solo puntini](assets/alyce-logo-favicon-16-dots.svg)
 
 Passi di attuazione, da completare **prima** di taggare la prossima release
 (punto 10), in un branch dedicato:
@@ -361,9 +385,9 @@ Passi di attuazione, da completare **prima** di taggare la prossima release
   installer, ZIP portable e winget mostrino la nuova icona.
 - [ ] Aggiornare README (variante trasparente) e social preview del
   repository GitHub, verificando il contrasto su tema chiaro e scuro.
-- [ ] Verificare la leggibilità a 16×16 e 32×32 px (pallini di severità e
-  ala devono restare distinguibili; se serve, variante semplificata per le
-  dimensioni piccole).
+- [ ] Verificare la leggibilità a 16×16 e 32×32 px sulle icone definitive
+  (la variante semplificata per la favicon 16×16 è già preparata, vedi
+  sopra; da 32 px in su usare il logo completo).
 - [ ] Solo quando il nuovo logo entra davvero in app/installer, aggiungere
   la voce in `CHANGELOG.md` (regola in vigore: changelog solo per modifiche
   ad app o installer, non per roadmap/documentazione).
