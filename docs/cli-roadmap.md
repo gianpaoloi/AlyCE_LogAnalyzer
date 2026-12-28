@@ -71,6 +71,31 @@ sequences, so the same TUI is expected to run on all three; the points below are
 - **Cost/risk:** a fully interactive TUI is far more expensive to keep identical across platforms than commands
   that print and exit, which is why it comes last in the order above.
 
+## Open decision: tool name `ala` instead of `alyce-log`
+
+Proposal: rename the executable from `alyce-log` to `ala` (AlyCE Log Analyzer). Not decided; record the outcome here.
+
+| | `alyce-log` (today) | `ala` |
+|---|---|---|
+| Typing | Long for daily use | Short |
+| Recognisability | Clearly tied to the product | Cryptic on its own; needs the docs |
+| Collisions | Unlikely | A three-letter name is more likely to clash with an existing command or alias on a user's PATH. Check `where ala` / `which ala` on Windows, Linux and macOS before choosing |
+| Consistency | Matches `alyce-log.cmd`, wrapper and docs already shipped | Everything below has to change |
+
+What a rename touches (all small, but must move together):
+- `LogAnalyzer.Cli.csproj` `AssemblyName`, and `CliHost.ToolName` (help and usage text print it).
+- `packaging/alyce-log` wrapper and its `.gitattributes` entry, the `cli/alyce-log` path in `build-web-archives.ps1`.
+- `add-cli-to-publish.ps1` (merge rule `alyce-log.*`, the smoke test), `create-portable-zip.ps1` (`alyce-log.cmd` and its README text), `create-release-package.ps1`.
+- `release.yml` (step 7a/7b, release-notes text), `ci.yml` smoke test.
+- `setup.iss` is not tied to the name (the PATH entry is the install folder), but check the task text.
+- README, QUICK-INFO (EN/IT/SQ), `docs/release-notes-linux-macos.md`, `docs/esecuzione-linux-macos.md`, CHANGELOG, `copilot-instructions.md`, these design docs.
+- Tests that assert the tool name in help output.
+
+Recommended approach if renamed: make `ala` the primary name and keep `alyce-log` as a compatibility alias for at least
+one release (a second `.cmd`/wrapper that forwards to `ala`, or a second apphost), so existing scripts do not break, and
+note the rename in the CHANGELOG. Because nothing has been released with the CLI yet, the cheapest moment to decide is
+**before the first release that ships it**; after that, an alias is needed.
+
 ## Per-command checklist
 
 - Engine/logic in Core, testable through `CliHost.Run` with injected writers.
