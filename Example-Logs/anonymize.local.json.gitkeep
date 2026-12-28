@@ -1,0 +1,14 @@
+{
+  "literals": {
+    "real-app-hosts": ["app-srv.example.test"],
+    "real-sql-hosts": ["sql-host-1"],
+    "RealDatabaseNames": ["DemoDatabase"],
+    "realcustomers": ["acmegroup"]
+  },
+  "users": ["j.doe", "a.smith"],
+  "ips": { "192.0.2.50": "203.0.113.10" },
+  "regex": [
+    { "pattern": "(?i)\\bDOE JOHN\\b", "replacement": "ROSSI MARIO" }
+  ],
+  "keepEmails": "(?i)^maintainer@"
+}
