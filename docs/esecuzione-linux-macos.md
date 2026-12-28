@@ -375,6 +375,35 @@ Sono previste **tre varianti** del logo:
 
 ![Variante semplificata favicon 16x16](assets/alyce-logo-favicon-16.svg)
 
+**Icone `.ico` v2 fornite dal proprietario il 28 dicembre 2026**
+(`icone_ico-v2.zip`, logo con ala a destra e pallini di severità). Quattro
+file `.ico` multi-risoluzione, ciascuno con 16, 32, 48, 64, 128 e 256 px:
+
+- `icona_trasparente.ico` — sfondo trasparente;
+- `icona_blu_navy_squircle.ico` — sfondo blu navy, angoli arrotondati
+  (squircle), coerente con il concept approvato;
+- `icona_blu_navy_circolare.ico` — sfondo blu navy circolare;
+- `icona_blu_navy_quadrata.ico` — sfondo blu navy quadrato.
+
+Destinazione suggerita nel repo: `docs/assets/icone-ico-v2/` (archivio delle
+icone fornite, accanto agli SVG del concept); al momento dell'attuazione,
+l'icona scelta per installer/eseguibile va copiata anche nella posizione
+usata da Inno Setup/packaging. I file `.ico`/`.zip` sono binari e **non sono
+committabili tramite il connettore GitHub** usato da Muse (accetta solo file
+di testo UTF-8, niente binari): vanno aggiunti dal clone locale sul branch
+`docs/logo-restyling-roadmap` con:
+
+```bash
+git fetch origin
+git checkout docs/logo-restyling-roadmap
+git pull
+mkdir -p docs/assets/icone-ico-v2
+unzip -o /percorso/icone_ico-v2.zip -d docs/assets/icone-ico-v2
+git add docs/assets/icone-ico-v2
+git commit -m "docs: add owner-provided v2 ICO logo icons"
+git push
+```
+
 Passi di attuazione, da completare **prima** di taggare la prossima release
 (punto 10), in un branch dedicato:
 
@@ -385,7 +414,8 @@ Passi di attuazione, da completare **prima** di taggare la prossima release
 - [ ] Rigenerare le favicon web (`LogAnalyzer/wwwroot/favicon.png` e
   `LogAnalyzer.Maui/wwwroot/favicon.png`) e lo splash
   (`LogAnalyzer.Maui/Resources/Splash/splash.svg`).
-- [ ] Aggiornare l'icona dell'installer Inno Setup e verificare che
+- [ ] Aggiornare l'icona dell'installer Inno Setup (candidata: una delle
+  `.ico` v2 in `docs/assets/icone-ico-v2/`, vedi sopra) e verificare che
   installer, ZIP portable e winget mostrino la nuova icona.
 - [ ] Aggiornare README (variante trasparente) e social preview del
   repository GitHub, verificando il contrasto su tema chiaro e scuro.
