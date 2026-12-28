@@ -34,6 +34,16 @@
     "it": "Includere DEBUG usa molta più memoria",
     "sq": "Përfshirja e DEBUG përdor shumë më tepër memorie"
   },
+  "load.anonymize": {
+    "en": "Anonymize",
+    "it": "Anonimizza",
+    "sq": "Anonimizo"
+  },
+  "load.anonymizeTip": {
+    "en": "Replace names, hosts, IP addresses and e-mails while loading, using the rules in Config (gear icon). Applies to the next load.",
+    "it": "Sostituisce nomi, host, indirizzi IP ed e-mail durante il caricamento, secondo le regole in Config (icona ingranaggio). Vale per il prossimo caricamento.",
+    "sq": "Zëvendëson emrat, hostet, adresat IP dhe e-mail-et gjatë ngarkimit, sipas rregullave te Config (ikona e ingranazhit). Vlen për ngarkimin e radhës."
+  },
   "load.cancel": {
     "en": "Cancel",
     "it": "Annulla",

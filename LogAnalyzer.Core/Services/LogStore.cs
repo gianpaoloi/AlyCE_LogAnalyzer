@@ -22,15 +22,75 @@ public sealed class LogStore
 {
     private readonly ILogger<LogStore> _log;
     private readonly LoadGuardrailOptions _guardrail;
+    private readonly AnonymizerSettings _anonymizerSettings;
 
     /// <summary>
     /// Writes to the app log through the standard logging pipeline. Null in tests, where nothing
     /// is written. <paramref name="guardrail"/> defaults to the built-in thresholds.
+    /// <paramref name="anonymizer"/> supplies the rules used when <see cref="AnonymizeOnLoad"/> is on.
     /// </summary>
-    public LogStore(ILogger<LogStore>? logger = null, LoadGuardrailOptions? guardrail = null)
+    public LogStore(ILogger<LogStore>? logger = null, LoadGuardrailOptions? guardrail = null, AnonymizerSettings? anonymizer = null)
     {
         _log = logger ?? NullLogger<LogStore>.Instance;
         _guardrail = guardrail ?? new LoadGuardrailOptions();
+        _anonymizerSettings = anonymizer ?? new AnonymizerSettings();
+    }
+
+    /// <summary>
+    /// Anonymizes the text of every line as it is loaded (see <see cref="AnonymizerSettings"/>). Off by default;
+    /// read when a load starts, so a reload picks up the current choice.
+    /// </summary>
+    public bool AnonymizeOnLoad { get; set; }
+
+    private LogParser NewLoadParser()
+    {
+        DatasetAnonymized = AnonymizeOnLoad;
+        return new() { Anonymizer = AnonymizeOnLoad ? _anonymizerSettings.GetAnonymizer() : null };
+    }
+
+    /// <summary>True when the loaded lines have been anonymized, at load time or afterwards by <see cref="AnonymizeLoadedAsync"/>.</summary>
+    public bool DatasetAnonymized { get; private set; }
+
+    /// <summary>
+    /// Anonymizes the lines already loaded with the saved rules, replacing the dataset. Works for every
+    /// kind of load, including uploads and pasted text that cannot be re-read.
+    /// </summary>
+    public async Task AnonymizeLoadedAsync()
+    {
+        var current = _data;
+        if (IsLoading || current.Stats is null || DatasetAnonymized) return;
+
+        var anonymizer = _anonymizerSettings.GetAnonymizer();
+        var dataset = await Task.Run(() =>
+        {
+            var sources = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+            var source = current.Entries;
+            var result = new LogEntry[source.Count];
+            Parallel.For(0, source.Count, i =>
+            {
+                var e = source[i];
+                result[i] = new LogEntry
+                {
+                    Time = e.Time,
+                    Level = e.Level,
+                    ThreadId = anonymizer.Text(e.ThreadId) ?? "",
+                    Environment = anonymizer.Environment(e.Environment),
+                    Username = anonymizer.User(e.Username),
+                    Company = anonymizer.Company(e.Company),
+                    Cid = anonymizer.Text(e.Cid),
+                    Message = anonymizer.Text(e.Message, e.Username) ?? "",
+                    Logger = anonymizer.Text(e.Logger) ?? "",
+                    SourceFile = sources.GetOrAdd(e.SourceFile, s => anonymizer.Text(s) ?? ""),
+                };
+            });
+
+            return BuildDataset(result.ToList(), current.Stats.FileCount, current.LoadedPath ?? "",
+                                current.IsPartial, current.ExpectedEntries);
+        });
+
+        _data = dataset;
+        DatasetAnonymized = true;
+        RaiseDataset();
     }
 
     private const int MaxEstimatedCapacity = 4_000_000;
@@ -201,6 +261,7 @@ public sealed class LogStore
 
         _reloadSource = null;
         _data = LogDataset.Empty;
+        DatasetAnonymized = false;
         LoadError = null;
         LoadWarning = null;
         LoadRestrictionNote = null;
@@ -373,7 +434,7 @@ public sealed class LogStore
         // Each page is parsed as it arrives and the lines so far are published now and then, so the
         // Overview, Explorer and Triage show them while the rest of the range is still downloading.
         var label = query.Label;
-        var parser = new LogParser();
+        var parser = NewLoadParser();
         var entries = new List<LogEntry>();
         DateTime? newest = null;
         long lastPublish = 0;
@@ -1051,7 +1112,7 @@ public sealed class LogStore
             try
             {
                 Parallel.For(0, sources.Count, options,
-                    () => new LogParser(),
+                    () => NewLoadParser(),
                     (index, _, parser) => { ParseOne(index, parser); return parser; },
                     _ => { });
             }
@@ -1064,7 +1125,7 @@ public sealed class LogStore
         }
         else
         {
-            var parser = new LogParser();
+            var parser = NewLoadParser();
             for (var i = 0; i < sources.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();

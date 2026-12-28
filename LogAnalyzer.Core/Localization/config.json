@@ -1,0 +1,41 @@
+{
+  "config.title": { "en": "Configuration", "it": "Configurazione", "sq": "Konfigurimi" },
+  "config.pageTitle": { "en": "Configuration", "it": "Configurazione", "sq": "Konfigurimi" },
+  "layout.config": { "en": "Configuration", "it": "Configurazione", "sq": "Konfigurimi" },
+  "config.anonymizerHeading": { "en": "Anonymizer", "it": "Anonimizzatore", "sq": "Anonimizuesi" },
+  "config.anonymizerIntro": {
+    "en": "Rules applied to the logs when \"Anonymize\" is ticked in a load panel. Literals become \"category-N\", users \"user-N\", e-mails \"email-N@example.test\". Custom regex rules run first; e-mails matching keepEmails are left alone.",
+    "it": "Regole applicate ai log quando \"Anonimizza\" è selezionato in un pannello di caricamento. I literal diventano \"categoria-N\", gli utenti \"user-N\", le e-mail \"email-N@example.test\". Le regole regex personalizzate vengono applicate per prime; le e-mail che corrispondono a keepEmails restano invariate.",
+    "sq": "Rregullat që zbatohen mbi logjet kur \"Anonimizo\" është e zgjedhur në një panel ngarkimi. Literalet bëhen \"kategori-N\", përdoruesit \"user-N\", e-mail-et \"email-N@example.test\". Rregullat regex të personalizuara ekzekutohen të parat; e-mail-et që përputhen me keepEmails mbeten të pandryshuara."
+  },
+  "config.replaceAllLiteralsFor": { "en": "Replace all occurrences ({0})", "it": "Sostituisci tutte le occorrenze ({0})", "sq": "Zëvendëso të gjitha shfaqjet ({0})" },
+  "config.replaceAllLiteralsTip": {
+    "en": "On: every occurrence of the listed values, even inside longer words and ignoring case. Off: only exact whole-word matches of the listed values.",
+    "it": "Attivo: ogni occorrenza dei valori elencati, anche dentro parole più lunghe e senza distinguere maiuscole. Disattivo: solo corrispondenze esatte a parola intera dei valori elencati.",
+    "sq": "Aktiv: çdo shfaqje e vlerave të listuara, edhe brenda fjalëve më të gjata dhe pa dalluar shkronjat. Joaktiv: vetëm përputhje të sakta të fjalës së plotë."
+  },
+  "config.replaceAllUsers": { "en": "Replace all occurrences (users)", "it": "Sostituisci tutte le occorrenze (users)", "sq": "Zëvendëso të gjitha shfaqjet (users)" },
+  "config.replaceAllUsersTip": {
+    "en": "On: every user name found in the logs is replaced (and repeated inside that entry's message). Off: only the listed users.",
+    "it": "Attivo: ogni nome utente trovato nei log viene sostituito (anche se ripetuto nel messaggio della stessa voce). Disattivo: solo gli utenti elencati.",
+    "sq": "Aktiv: çdo emër përdoruesi i gjetur në logje zëvendësohet (edhe kur përsëritet në mesazhin e së njëjtës hyrje). Joaktiv: vetëm përdoruesit e listuar."
+  },
+  "config.replaceAllIps": { "en": "Replace all occurrences (ips)", "it": "Sostituisci tutte le occorrenze (ips)", "sq": "Zëvendëso të gjitha shfaqjet (ips)" },
+  "config.replaceAllIpsTip": {
+    "en": "On: every IPv4 address in the logs is replaced (listed ones by their mapping, the others by a generated 10.255.x.y address). Off: only the listed addresses.",
+    "it": "Attivo: ogni indirizzo IPv4 nei log viene sostituito (quelli elencati con la loro corrispondenza, gli altri con un indirizzo 10.255.x.y generato). Disattivo: solo gli indirizzi elencati.",
+    "sq": "Aktiv: çdo adresë IPv4 në logje zëvendësohet (ato të listuara me përputhjen e tyre, të tjerat me një adresë 10.255.x.y të gjeneruar). Joaktiv: vetëm adresat e listuara."
+  },
+  "config.json": { "en": "Rules (JSON)", "it": "Regole (JSON)", "sq": "Rregullat (JSON)" },
+  "config.loadExample": { "en": "Load example", "it": "Carica esempio", "sq": "Ngarko shembull" },
+  "config.loadExampleTip": { "en": "Fills the editor with a sample configuration. Nothing is stored until you press Save.", "it": "Riempie l'editor con una configurazione di esempio. Nulla viene salvato finché non premi Salva.", "sq": "Plotëson redaktorin me një konfigurim shembull. Asgjë nuk ruhet derisa të shtypësh Ruaj." },
+  "config.resetDefault": { "en": "Reset to default", "it": "Ripristina predefiniti", "sq": "Rikthe te parazgjedhurat" },
+  "config.resetDefaultTip": { "en": "Replaces the saved configuration with the default one (empty rules) and saves it.", "it": "Sostituisce la configurazione salvata con quella predefinita (nessuna regola) e la salva.", "sq": "Zëvendëson konfigurimin e ruajtur me atë të parazgjedhur (rregulla bosh) dhe e ruan." },
+  "config.save": { "en": "Save", "it": "Salva", "sq": "Ruaj" },
+  "config.reset": { "en": "Reset to saved", "it": "Ripristina i valori salvati", "sq": "Rikthe të ruajturat" },
+  "config.saved": { "en": "Saved. It applies to the next load.", "it": "Salvato. Vale dal prossimo caricamento.", "sq": "U ruajt. Vlen për ngarkimin e radhës." },
+  "config.savedApplied": { "en": "Saved. The loaded logs are being reloaded with the new rules.", "it": "Salvato. I log caricati vengono ricaricati con le nuove regole.", "sq": "U ruajt. Log-et e ngarkuar po ringarkohen me rregullat e reja." },
+  "config.invalidJson": { "en": "The JSON is not valid: {0}", "it": "Il JSON non è valido: {0}", "sq": "JSON nuk është i vlefshëm: {0}" },
+  "config.invalidRule": { "en": "A rule cannot be used: {0}", "it": "Una regola non è utilizzabile: {0}", "sq": "Një rregull nuk mund të përdoret: {0}" },
+  "config.saveFailed": { "en": "The configuration could not be saved: {0}", "it": "Non è stato possibile salvare la configurazione: {0}", "sq": "Konfigurimi nuk mund të ruhej: {0}" }
+}

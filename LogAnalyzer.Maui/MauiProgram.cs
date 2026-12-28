@@ -62,6 +62,7 @@ public static class MauiProgram
 			var database = new AppDatabase();
 			BuiltInText.Apply(database);
 			builder.Services.AddSingleton<AppDatabase>(database);
+			builder.Services.AddSingleton<AnonymizerSettings>();
 			builder.Services.AddSingleton<AiDataRepository>();
 			builder.Services.AddScoped<AiLegacyImport>();
 			builder.Services.AddScoped<AiSettingsStore>();

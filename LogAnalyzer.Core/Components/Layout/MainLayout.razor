@@ -35,6 +35,10 @@
                 <TopBarMenu Icon="palette" Title="@(L["layout.skin"])" Items="@_skinItems"
                             Current="@_activeSkinName" Selected="OnSkinSelected" />
             </div>
+            <div class="skin-quick">
+                @* A dropdown like its neighbours; for now its only entry is the anonymizer settings. *@
+                <TopBarMenu Icon="settings" Title="@(L["layout.config"])" Items="@ConfigItems" />
+            </div>
         </div>
 
         <article class="content px-4">
@@ -58,6 +62,11 @@
 
     private int _langVersion;
     private IReadOnlyList<TopBarMenuItem> _languageItems = Array.Empty<TopBarMenuItem>();
+
+    private IReadOnlyList<TopBarMenuItem> ConfigItems =>
+    [
+        new("anonymizer", L["config.anonymizerHeading"], "/config", Icon: "visibility_off"),
+    ];
 
     // Read on each render, so the labels follow the language in use.
     private IReadOnlyList<TopBarMenuItem> CommunityItems =>

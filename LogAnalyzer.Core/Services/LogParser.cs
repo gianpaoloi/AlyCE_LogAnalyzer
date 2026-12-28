@@ -76,6 +76,11 @@ public sealed class LogParser
         return s;
     }
 
+    /// <summary>When set, message, company and user name are anonymized as each line is parsed. May be shared between parsers.</summary>
+    public LogAnonymizer? Anonymizer { get; set; }
+    private string? _anonSourceIn;
+    private string _anonSourceOut = "";
+
     /// <summary>Returns null when the line is blank or not valid JSON.</summary>
     public LogEntry? TryParse(ReadOnlySpan<byte> utf8Line, string sourceFile)
     {
@@ -110,6 +115,26 @@ public sealed class LogParser
         catch (JsonException)
         {
             return null;
+        }
+
+        if (Anonymizer is { } anonymizer)
+        {
+            message = anonymizer.Text(message, username);
+            company = anonymizer.Company(company);
+            environment = anonymizer.Environment(environment);
+            threadId = anonymizer.Text(threadId);
+            cid = anonymizer.Text(cid);
+            logger = anonymizer.Text(logger);
+            username = anonymizer.User(username);
+
+            // The source name (file names inside a ZIP often carry the customer) is the same for a whole file, so it is cached.
+            if (!string.Equals(sourceFile, _anonSourceIn, StringComparison.Ordinal))
+            {
+                _anonSourceIn = sourceFile;
+                _anonSourceOut = anonymizer.Text(sourceFile) ?? "";
+            }
+
+            sourceFile = _anonSourceOut;
         }
 
         return new LogEntry

@@ -75,6 +75,7 @@ builder.Services.AddScoped<Localizer>();
 var database = new AppDatabase();
 BuiltInText.Apply(database);
 builder.Services.AddSingleton(database);
+builder.Services.AddSingleton<AnonymizerSettings>();
 builder.Services.AddSingleton<AiDataRepository>();
 builder.Services.AddScoped<AiLegacyImport>();
 builder.Services.AddScoped<AiSettingsStore>();

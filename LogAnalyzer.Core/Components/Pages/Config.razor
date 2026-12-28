@@ -1,0 +1,178 @@
+@page "/config"
+@inject AnonymizerSettings Settings
+@inject LogStore Store
+@inject Localizer L
+
+<PageTitle>@(L["config.pageTitle"])</PageTitle>
+
+<RadzenText TextStyle="TextStyle.H4">@(L["config.title"])</RadzenText>
+
+<RadzenCard Variant="Variant.Outlined" class="rz-mt-3">
+    <RadzenText TextStyle="TextStyle.H6">@(L["config.anonymizerHeading"])</RadzenText>
+    <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mb-3">@(L["config.anonymizerIntro"])</RadzenText>
+
+    <RadzenStack Gap="0.5rem" class="rz-mb-3">
+        @foreach (var category in Categories)
+        {
+            var name = category;
+            var id = "cfgLit-" + name;
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+                <RadzenCheckBox TValue="bool" Value="@LiteralOn(name)" Change="@((bool v) => _literalFlags[name] = v)" Name="@id" />
+                <RadzenLabel Text="@(L["config.replaceAllLiteralsFor", name])" Component="@id" title="@(L["config.replaceAllLiteralsTip"])" />
+            </RadzenStack>
+        }
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenCheckBox @bind-Value="_replaceUsers" Name="cfgUsers" />
+            <RadzenLabel Text="@(L["config.replaceAllUsers"])" Component="cfgUsers" title="@(L["config.replaceAllUsersTip"])" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenCheckBox @bind-Value="_replaceIps" Name="cfgIps" />
+            <RadzenLabel Text="@(L["config.replaceAllIps"])" Component="cfgIps" title="@(L["config.replaceAllIpsTip"])" />
+        </RadzenStack>
+    </RadzenStack>
+
+    <RadzenLabel Text="@(L["config.json"])" Component="cfgJson" />
+    <RadzenTextArea @bind-Value="_json" Immediate="true" Name="cfgJson" Rows="18" spellcheck="false"
+                    Style="width:100%; font-family:Consolas,monospace;" />
+
+    @if (_error is not null)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-text-danger rz-mt-2">@_error</RadzenText>
+    }
+    else if (_saved)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-success rz-mt-2">@(L[_applied ? "config.savedApplied" : "config.saved"])</RadzenText>
+    }
+
+    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.6rem" class="rz-mt-3">
+        <RadzenButton Text="@(L["config.save"])" Icon="save" Click="Save" ButtonStyle="ButtonStyle.Primary" />
+        <RadzenButton Text="@(L["config.reset"])" Icon="undo" Click="Load" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined" />
+        <RadzenButton Text="@(L["config.loadExample"])" Icon="description" Click="LoadExample" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
+                      title="@(L["config.loadExampleTip"])" />
+        <RadzenButton Text="@(L["config.resetDefault"])" Icon="restart_alt" Click="ResetToDefault" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined"
+                      title="@(L["config.resetDefaultTip"])" />
+    </RadzenStack>
+</RadzenCard>
+
+@code {
+    private async Task ResetToDefault()
+    {
+        try
+        {
+            Settings.Save(AnonymizerConfig.Empty());
+        }
+        catch (Exception ex)
+        {
+            _error = L["config.saveFailed", ex.Message];
+            return;
+        }
+
+        Load();
+        _saved = true;
+        await ApplyToLoadedAsync();
+    }
+
+    // The loaded entries were anonymized with the old rules, so the only way to apply new ones now is to read the files again.
+    private async Task ApplyToLoadedAsync()
+    {
+        _applied = false;
+        if (!Store.IsLoaded || !Store.AnonymizeOnLoad || !Store.CanReload) return;
+
+        _applied = true;
+        await Store.ReloadAsync(CancellationToken.None);
+    }
+
+    private bool _applied;
+
+    private void LoadExample()
+    {
+        var example = AnonymizerConfig.Example();
+        _json = example.ToJson();
+        _literalFlags = new Dictionary<string, bool>(example.ReplaceAllLiterals);
+        _replaceUsers = example.ReplaceAllUsers;
+        _replaceIps = example.ReplaceAllIps;
+        _error = null;
+        _saved = false;
+    }
+
+    private string _json = "";
+    private Dictionary<string, bool> _literalFlags = new();
+    private bool _replaceUsers;
+    private bool _replaceIps;
+    private string? _error;
+    private bool _saved;
+
+    // The categories follow what is typed in the editor; the last parse that worked is kept while the JSON is broken.
+    private string? _categoriesFor;
+    private IReadOnlyList<string> _categories = Array.Empty<string>();
+
+    private IReadOnlyList<string> Categories
+    {
+        get
+        {
+            if (!ReferenceEquals(_categoriesFor, _json) && _categoriesFor != _json)
+            {
+                _categoriesFor = _json;
+                try { _categories = AnonymizerConfig.Parse(_json).Literals.Keys.ToList(); }
+                catch (System.Text.Json.JsonException) { /* keep the previous list */ }
+            }
+
+            return _categories;
+        }
+    }
+
+    private bool LiteralOn(string category) => !_literalFlags.TryGetValue(category, out var on) || on;
+
+    protected override void OnInitialized() => Load();
+
+    private void Load()
+    {
+        var config = Settings.GetConfig();
+        _json = config.ToJson();
+        _literalFlags = new Dictionary<string, bool>(config.ReplaceAllLiterals);
+        _replaceUsers = config.ReplaceAllUsers;
+        _replaceIps = config.ReplaceAllIps;
+        _error = null;
+        _saved = false;
+    }
+
+    private async Task Save()
+    {
+        _saved = false;
+        AnonymizerConfig config;
+        try
+        {
+            config = AnonymizerConfig.Parse(_json);
+        }
+        catch (System.Text.Json.JsonException ex)
+        {
+            _error = L["config.invalidJson", ex.Message];
+            return;
+        }
+
+        config.ReplaceAllLiterals = config.Literals.Keys.ToDictionary(k => k, LiteralOn);
+        config.ReplaceAllUsers = _replaceUsers;
+        config.ReplaceAllIps = _replaceIps;
+
+        try
+        {
+            Settings.Save(config);
+        }
+        catch (ArgumentException ex)
+        {
+            _error = L["config.invalidRule", ex.Message];
+            return;
+        }
+        catch (Exception ex)
+        {
+            _error = L["config.saveFailed", ex.Message];
+            return;
+        }
+
+        // Shows the normalized form, so what is stored is what is on screen.
+        _json = config.ToJson();
+        _error = null;
+        _saved = true;
+        await ApplyToLoadedAsync();
+    }
+}
