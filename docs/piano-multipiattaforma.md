@@ -551,10 +551,14 @@ Cosa contiene la Fase A sul branch:
   self-contained per `linux-x64`/`osx-arm64`/`osx-x64`, aggiunge i launcher e
   produce `AlyCE-LogAnalyzer-<versione>-<rid>.tar.gz` con `web-archives.json`
   (nome + SHA256).
-- **A.1 Workflow**: CI a matrice Windows/Linux/macOS e step release per gli
-  archivi sono pronti in `docs/multipiattaforma-fase-a/` (patch + file completi)
-  ma **da applicare a mano**: il connettore GitHub usato per il branch non ha il
-  permesso `workflows` (403 dell'API). Istruzioni in quella cartella.
+- **A.1 Workflow**: patch applicata da Gianpaolo il 28 dicembre 2026 (PR #31,
+  branch `ci/multipiattaforma-workflows`): CI Windows/Ubuntu verde, con fix
+  collaterale `LogWatcher` su Linux (creation time non è birth time senza btime:
+  duplicati nel tail). Il job macOS automatico è stato cancellato da GitHub
+  senza partire (capacità runner arm64), quindi il testing macOS diventa
+  **facoltativo/manuale** (`workflow_dispatch`, input `run_macos`; patch in
+  `docs/ci-macos-manuale/`, da applicare in locale: il connettore non ha il
+  permesso `workflows`).
 - **Fix collaterale (app, con voce in CHANGELOG)**: `UpdateDownload.SafeFileName`
   ora applica entrambi i separatori di path e l'insieme di caratteri invalidi
   Windows su ogni OS; prima su Linux/macOS un nome asset `..\..\evil.exe`
@@ -572,7 +576,7 @@ Cosa contiene la Fase A sul branch:
 Verifiche fatte: publish `linux-x64` self-contained eseguito, launcher avviato,
 HTTP 200 sulla home, chiusura pulita; suite test con runner in-process su Linux
 (conteggi nel report del branch). Non verificato qui: macOS (nessuna macchina
-Apple; il job CI `macos-latest` è il controllo alla prima PR), publish
+Apple; il job CI macOS manuale è il controllo quando lanciato), publish
 `osx-*` eseguito su macOS, prima release vera con lo step archivi.
 
 Punti di decisione restanti: applicare la patch workflow e aprire la PR della
