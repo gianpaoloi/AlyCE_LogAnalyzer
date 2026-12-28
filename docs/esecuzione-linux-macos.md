@@ -335,6 +335,18 @@ nel repo perché il connettore GitHub accetta solo file di testo UTF-8).
 
 ![Concept logo AlyCE](assets/alyce-logo-concept-v1.svg)
 
+Sono previste **due varianti** del logo:
+
+- **Su sfondo navy** (concept sopra): per icona dell'app, installer e
+  favicon, dove serve un fondo definito e riconoscibile.
+- **Su sfondo trasparente**:
+  [`assets/alyce-logo-concept-v1-transparent.svg`](assets/alyce-logo-concept-v1-transparent.svg)
+  — stessa ricostruzione vettoriale senza il riquadro navy, per README,
+  splash e usi su sfondi vari. Nota di contrasto: il documento bianco su
+  fondo chiaro perde definizione, quindi per gli sfondi chiari valutare un
+  bordo/ombra sottile attorno al documento oppure una variante con
+  documento indaco.
+
 Passi di attuazione, da completare **prima** di taggare la prossima release
 (punto 10), in un branch dedicato:
 
@@ -347,7 +359,8 @@ Passi di attuazione, da completare **prima** di taggare la prossima release
   (`LogAnalyzer.Maui/Resources/Splash/splash.svg`).
 - [ ] Aggiornare l'icona dell'installer Inno Setup e verificare che
   installer, ZIP portable e winget mostrino la nuova icona.
-- [ ] Aggiornare README e social preview del repository GitHub.
+- [ ] Aggiornare README (variante trasparente) e social preview del
+  repository GitHub, verificando il contrasto su tema chiaro e scuro.
 - [ ] Verificare la leggibilità a 16×16 e 32×32 px (pallini di severità e
   ala devono restare distinguibili; se serve, variante semplificata per le
   dimensioni piccole).

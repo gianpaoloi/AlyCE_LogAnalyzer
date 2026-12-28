@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AlyCE LogAnalyzer - concept logo approvato il 28 dicembre 2026.
+     Documento di log con pallini di severita' (verde/arancio/rosso),
+     ala viola sul lato destro, sfondo trasparente (variante senza
+     riquadro navy, per README/splash/sfondi vari). Ricostruzione vettoriale
+     del concept PNG 1600x1600, da rifinire prima della release. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="wing" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#2b2bb8"/>
+      <stop offset="0.55" stop-color="#5b3df0"/>
+      <stop offset="1" stop-color="#8a5cff"/>
+    </linearGradient>
+    <linearGradient id="wing2" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#23239e"/>
+      <stop offset="1" stop-color="#6a45f5"/>
+    </linearGradient>
+  </defs>
+  <!-- documento di log -->
+  <rect x="78" y="118" width="238" height="292" rx="26" fill="#ffffff"/>
+  <circle cx="118" cy="198" r="11" fill="#12b76a"/>
+  <rect x="142" y="191" width="140" height="14" rx="7" fill="#2e2ea6"/>
+  <circle cx="118" cy="264" r="11" fill="#f79009"/>
+  <rect x="142" y="257" width="112" height="14" rx="7" fill="#2e2ea6"/>
+  <circle cx="118" cy="330" r="11" fill="#f04438"/>
+  <rect x="142" y="323" width="96" height="14" rx="7" fill="#2e2ea6"/>
+  <!-- ala viola sul lato destro -->
+  <path fill="url(#wing2)" d="M150 412 C250 408 300 360 330 290 C355 232 405 205 448 196 C430 262 385 318 322 356 C392 348 428 330 446 318 C432 378 375 414 300 420 C240 424 185 418 150 412 Z"/>
+  <path fill="url(#wing)" d="M168 410 C255 400 285 330 320 268 C352 212 402 160 438 92 C442 168 405 238 348 282 C392 268 424 246 444 226 C430 300 372 356 300 386 C250 406 200 412 168 410 Z"/>
+</svg>
