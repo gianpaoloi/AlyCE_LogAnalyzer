@@ -321,3 +321,36 @@ passi extra: lo step 10b gira a ogni tag. Restano fuori da questo processo,
 come decisioni separate: spike Photino (Fase B), shell desktop, packaging
 nativo e notarizzazione (Fase C) — vedi
 [`piano-multipiattaforma.md`](piano-multipiattaforma.md).
+
+### D. Restyling logo — da fare prima della prossima release
+
+Concept approvato dal proprietario il 28 dicembre 2026, **non ancora
+attuato**: documento di log bianco con righe indaco e pallini di severità
+verde (info), arancio (warning) e rosso (error); ala viola sfumata sul lato
+**destro** del documento, che lo abbraccia dal basso; sfondo navy con angoli
+arrotondati. Anteprima vettoriale del concept:
+[`assets/alyce-logo-concept-v1.svg`](assets/alyce-logo-concept-v1.svg)
+(ricostruzione SVG del concept approvato; il PNG originale 1600×1600 non è
+nel repo perché il connettore GitHub accetta solo file di testo UTF-8).
+
+![Concept logo AlyCE](assets/alyce-logo-concept-v1.svg)
+
+Passi di attuazione, da completare **prima** di taggare la prossima release
+(punto 10), in un branch dedicato:
+
+- [ ] Vettorializzare definitivamente il concept in SVG pulito e sostituire
+  `LogAnalyzer.Maui/Resources/AppIcon/appicon.svg` e `appiconfg.svg`
+  (foreground senza sfondo, secondo la convenzione MAUI in
+  `LogAnalyzer.Maui/ICON_SETUP.md`).
+- [ ] Rigenerare le favicon web (`LogAnalyzer/wwwroot/favicon.png` e
+  `LogAnalyzer.Maui/wwwroot/favicon.png`) e lo splash
+  (`LogAnalyzer.Maui/Resources/Splash/splash.svg`).
+- [ ] Aggiornare l'icona dell'installer Inno Setup e verificare che
+  installer, ZIP portable e winget mostrino la nuova icona.
+- [ ] Aggiornare README e social preview del repository GitHub.
+- [ ] Verificare la leggibilità a 16×16 e 32×32 px (pallini di severità e
+  ala devono restare distinguibili; se serve, variante semplificata per le
+  dimensioni piccole).
+- [ ] Solo quando il nuovo logo entra davvero in app/installer, aggiungere
+  la voce in `CHANGELOG.md` (regola in vigore: changelog solo per modifiche
+  ad app o installer, non per roadmap/documentazione).
