@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     Publishes LogAnalyzer (Blazor Server on loopback) self-contained for linux-x64,
-    osx-arm64 and osx-x64, adds the launcher scripts from this folder, and packs each
+    osx-arm64 and osx-x64, adds the launcher scripts from this folder and the
+    command-line tool (cli/ plus the alyce-log launcher), and packs each
     publish output as AlyCE-LogAnalyzer-<version>-<rid>.tar.gz in the output folder.
 
     Cross-publishing is deliberate: this runs inside the existing Windows release job,
@@ -43,6 +44,21 @@ foreach ($rid in $Rids) {
         -p:DebugSymbols=false `
         -p:InformationalVersion="$Version"
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for $rid" }
+
+    # The command-line tool (alyce-log) rides along in cli/, with a launcher at the archive root.
+    # It is a separate self-contained publish so it does not depend on the web host's files.
+    Write-Host "Publishing command-line tool for $rid..."
+    dotnet publish (Join-Path $repoRoot "LogAnalyzer.Cli/LogAnalyzer.Cli.csproj") `
+        -c Release `
+        --runtime $rid `
+        --self-contained `
+        -p:PublishTrimmed=false `
+        -p:DebugType=none `
+        -p:DebugSymbols=false `
+        -p:InformationalVersion="$Version" `
+        -o (Join-Path $publishDir "cli")
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish (CLI) failed for $rid" }
+    Copy-Item (Join-Path $PSScriptRoot "alyce-log") $publishDir
 
     # Launchers live next to the server binary in the archive.
     Copy-Item (Join-Path $PSScriptRoot "AlyCE-LogAnalyzer.sh") $publishDir

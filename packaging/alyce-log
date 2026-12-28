@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# AlyCE Log Analyzer — command-line tool launcher (Linux/macOS).
+#
+# Runs the self-contained CLI that sits in the cli/ folder next to this script, so
+#   ./alyce-log anonymize app.log
+# works without installing anything. To use it from anywhere, link it into your PATH:
+#   ln -s "$PWD/alyce-log" ~/.local/bin/alyce-log
+# (the link is followed, so the script still finds cli/ in the extracted folder).
+set -u
+
+src="${BASH_SOURCE[0]}"
+while [ -L "$src" ]; do
+    dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    case "$src" in /*) ;; *) src="$dir/$src" ;; esac
+done
+here="$(cd -P "$(dirname "$src")" && pwd)"
+bin="$here/cli/alyce-log"
+
+if [ ! -x "$bin" ]; then
+    # Archives built on another OS can lose the executable bit.
+    chmod +x "$bin" 2>/dev/null || true
+fi
+if [ ! -x "$bin" ]; then
+    echo "alyce-log: $bin not found. Extract the whole archive and keep the cli folder next to this script." >&2
+    exit 1
+fi
+
+exec "$bin" "$@"

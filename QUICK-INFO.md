@@ -335,6 +335,56 @@ To go back to the built-in text, delete the row. The next start inserts the buil
 
 In the web version the keys are protected with the server's own keys, so the same rule applies.
 
+## Command line: anonymize files without the UI
+
+The `alyce-log` tool (project `LogAnalyzer.Cli`) anonymizes log files, whole folders and ZIP archives from a terminal, using the same rules and the same engine as the app's **Anonymize** option. It opens no window, so it fits scripts and scheduled jobs. It is not a separate download: it ships inside every app package, next to the app executable, sharing its runtime, and has the same version as the app.
+
+| Package | Where it is | How to run it |
+|---|---|---|
+| Windows installer | `{app}\alyce-log.exe` | the setup has an **"Add the command-line tool to PATH"** task (on by default; removed on uninstall). Open a new terminal and run `alyce-log` |
+| Windows portable ZIP | `Application\alyce-log.exe` | `alyce-log.cmd` at the root of the extracted folder |
+| Linux / macOS `.tar.gz` | `cli/` | `./alyce-log` in the extracted folder (use `bash alyce-log` if the executable bit was lost); for a global command: `ln -s "$PWD/alyce-log" ~/.local/bin/alyce-log` |
+| From source | | `dotnet run --project LogAnalyzer.Cli -- anonymize <inputs> [options]` |
+
+```powershell
+alyce-log help                  # list the commands
+alyce-log anonymize --help      # options of one command
+alyce-log --version
+```
+
+Today the only command is `anonymize`; the tool is organised as commands (`alyce-log <command> ...`) so more can be added without changing how it is called.
+
+**Inputs** — any mix of files, folders and wildcards (`C:\logs\*.log`). A folder takes the files matching `--include` (default `*.log;*.log.*;*.txt;*.xml;*.json;*.jsonl;*.zip`); add `-r` for sub-folders. A ZIP is rewritten as a ZIP and every matching entry inside is anonymized.
+
+**Where the result goes** — by default the source is never touched:
+
+| Option | Result |
+|---|---|
+| *(none)* | a new file next to each source: `app.log` → `app.anonymized.log` (`--suffix` changes the tag) |
+| `-o, --output <path>` | for one input file, a file name; otherwise a folder (the sub-folder structure of an input folder is kept) |
+| `--in-place` | overwrites the source; add `--backup` to keep the original as `app.log.bak` |
+| `-f, --force` | allows overwriting outputs that already exist (otherwise the run stops before writing anything) |
+
+**Rules** — `-c, --config <file>` reads a JSON file in the format of the Config page (`literals`, `users`, `ips`, `regex`, `keepEmails`); `--app-config` uses the rules saved in the app on this computer, including its "replace all" switches; `--keep-ips` leaves IP addresses alone except the ones listed in the rules; `--exact-literals` replaces only the exact literals listed (the Config page's per-category "replace all" switch turned off). The `-c` file is exactly the JSON of the Config page (comments and trailing commas are accepted), so you can export it from the app and reuse it. With neither `-c` nor `--app-config` only e-mail addresses and IPv4 addresses are replaced.
+
+The CLI works on text lines, not on parsed fields: the app's field-level "replace all" pseudonyms (every Username / Company / Environment value) are not applied; listed users, customers, e-mails, IPs, literals and regex are.
+
+**Other options** — `-n, --dry-run` lists what would be done and writes nothing; `-q, --quiet` prints only errors; `-h, --help`.
+
+```powershell
+alyce-log anonymize app.log                                   # -> app.anonymized.log
+alyce-log anonymize C:\logs -r -o C:\clean --app-config       # whole folder, structure kept
+alyce-log anonymize C:\logs\*.log --in-place --backup -c rules.json
+alyce-log anonymize 2026-06-30.zip -o clean.zip -c rules.json
+```
+
+Good to know:
+
+- The same value gets the same stand-in in every file of one run, so the files stay correlatable with each other.
+- Each file is rewritten line by line and moved into place only when complete; the encoding (UTF-8, or UTF-16/32 with a byte-order mark) and the line endings are kept.
+- Rules apply to one line at a time, so a pattern cannot match across lines. Files in a ZIP that `--include` does not match are copied unchanged and counted in the summary.
+- Exit code: `0` ok, `1` some file failed, `2` wrong arguments or rules (nothing was written).
+
 ## Performance
 
 Measured with BenchmarkDotNet on synthetic logs from 1 MB to 500 MB. Times depend on the machine, so read the trend and the ratios. Full tables and how to repeat the runs: `docs/benchmarks.md`.

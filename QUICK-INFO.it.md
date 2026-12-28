@@ -336,6 +336,56 @@ Per tornare al testo integrato, elimina la riga: al successivo avvio l'app la re
 
 Nella versione web le chiavi sono protette con le chiavi del server: vale la stessa regola.
 
+## Riga di comando: anonimizzare i file senza interfaccia
+
+Lo strumento `alyce-log` (progetto `LogAnalyzer.Cli`) anonimizza file di log, intere cartelle e archivi ZIP da terminale, con le stesse regole e lo stesso motore dell'opzione **Anonimizza** dell'app. Non apre nessuna finestra, quindi va bene per script e attività pianificate. Non è un download separato: è incluso in ogni pacchetto dell'app, accanto all'eseguibile dell'app, con cui condivide il runtime, e ha la stessa versione dell'app.
+
+| Pacchetto | Dove si trova | Come eseguirlo |
+|---|---|---|
+| Installer Windows | `{app}\alyce-log.exe` | il setup ha l'attività **"Aggiungi lo strumento da riga di comando al PATH"** (attiva di default; rimossa alla disinstallazione). Apri un nuovo terminale ed esegui `alyce-log` |
+| ZIP portabile Windows | `Application\alyce-log.exe` | `alyce-log.cmd` nella radice della cartella estratta |
+| Linux / macOS `.tar.gz` | `cli/` | `./alyce-log` nella cartella estratta (`bash alyce-log` se il bit eseguibile è andato perso); per un comando globale: `ln -s "$PWD/alyce-log" ~/.local/bin/alyce-log` |
+| Dai sorgenti | | `dotnet run --project LogAnalyzer.Cli -- anonymize <input> [opzioni]` |
+
+```powershell
+alyce-log help                  # elenco dei comandi
+alyce-log anonymize --help      # opzioni di un comando
+alyce-log --version
+```
+
+Oggi l'unico comando è `anonymize`; lo strumento è organizzato a comandi (`alyce-log <comando> ...`) così se ne potranno aggiungere altri senza cambiare il modo di invocarlo.
+
+**Input** — file, cartelle e caratteri jolly in qualsiasi combinazione (`C:\logs\*.log`). Una cartella prende i file che corrispondono a `--include` (predefinito `*.log;*.log.*;*.txt;*.xml;*.json;*.jsonl;*.zip`); con `-r` anche le sottocartelle. Uno ZIP viene riscritto come ZIP e ogni voce corrispondente al suo interno viene anonimizzata.
+
+**Dove va il risultato** — per impostazione predefinita l'originale non viene mai toccato:
+
+| Opzione | Risultato |
+|---|---|
+| *(nessuna)* | un nuovo file accanto a ogni originale: `app.log` → `app.anonymized.log` (`--suffix` cambia l'etichetta) |
+| `-o, --output <percorso>` | con un solo file in input, un nome di file; altrimenti una cartella (la struttura delle sottocartelle viene mantenuta) |
+| `--in-place` | sovrascrive l'originale; con `--backup` conserva l'originale come `app.log.bak` |
+| `-f, --force` | consente di sovrascrivere output già esistenti (altrimenti l'esecuzione si ferma prima di scrivere qualsiasi cosa) |
+
+**Regole** — `-c, --config <file>` legge un file JSON nel formato della pagina Configurazione (`literals`, `users`, `ips`, `regex`, `keepEmails`); `--app-config` usa le regole salvate nell'app su questo computer, compresi i suoi interruttori "sostituisci tutto"; `--keep-ips` lascia stare gli indirizzi IP, tranne quelli elencati nelle regole; `--exact-literals` sostituisce solo i letterali elencati (l'interruttore "sostituisci tutto" per categoria della pagina Configurazione disattivato). Il file di `-c` è esattamente il JSON della pagina Configurazione (commenti e virgole finali sono accettati), quindi puoi esportarlo dall'app e riusarlo. Senza `-c` né `--app-config` vengono sostituiti solo gli indirizzi e-mail e IPv4.
+
+La CLI lavora su righe di testo, non su campi analizzati: gli pseudonimi "sostituisci tutto" a livello di campo dell'app (ogni valore di Utente / Azienda / Ambiente) non vengono applicati; utenti e clienti elencati, e-mail, IP, letterali e regex sì.
+
+**Altre opzioni** — `-n, --dry-run` elenca cosa verrebbe fatto senza scrivere nulla; `-q, --quiet` stampa solo gli errori; `-h, --help`.
+
+```powershell
+alyce-log anonymize app.log                                   # -> app.anonymized.log
+alyce-log anonymize C:\logs -r -o C:\clean --app-config       # intera cartella, struttura mantenuta
+alyce-log anonymize C:\logs\*.log --in-place --backup -c rules.json
+alyce-log anonymize 2026-06-30.zip -o clean.zip -c rules.json
+```
+
+Da sapere:
+
+- Lo stesso valore ottiene lo stesso sostituto in tutti i file di una esecuzione, quindi i file restano correlabili tra loro.
+- Ogni file viene riscritto riga per riga e messo al suo posto solo a lavoro finito; codifica (UTF-8, o UTF-16/32 con BOM) e fine riga vengono mantenute.
+- Le regole si applicano a una riga alla volta, quindi un pattern non può estendersi su più righe. I file in uno ZIP non corrispondenti a `--include` vengono copiati invariati e contati nel riepilogo.
+- Codice di uscita: `0` ok, `1` qualche file è fallito, `2` argomenti o regole errati (non è stato scritto nulla).
+
 ## Prestazioni
 
 Misurate con BenchmarkDotNet su log sintetici da 1 MB a 500 MB. I tempi dipendono dalla macchina: conta l'andamento e i rapporti. Tabelle complete e come ripetere le misure: `docs/benchmarks.md`.

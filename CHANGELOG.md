@@ -9,6 +9,20 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ## [Unreleased]
 
+### Added
+
+- **Command-line anonymizer (`alyce-log anonymize`).** A new `LogAnalyzer.Cli` console project anonymizes log
+  files, whole folders (`-r` for sub-folders, `--include` to pick file names), wildcards and ZIP archives
+  without opening any UI, using the same engine and JSON rules as the app (`--config <file>` or
+  `--app-config`). The result is a new `<name>.anonymized<ext>` file by default, `-o` for a chosen file or
+  folder (structure kept), or `--in-place` (with `--backup`) to overwrite. Also `--force`, `--dry-run`,
+  `--quiet`; encoding and line endings are preserved, files are replaced atomically, and the same value gets
+  the same stand-in across all files of a run. See README → Command line and QUICK-INFO → Command line.
+  The CLI is not a separate download: it ships inside every app package (Windows installer and portable ZIP in
+  `alyce-log.exe` next to the app, sharing its runtime, Linux/macOS archives with an `alyce-log` wrapper). The installer has an "add to PATH" task.
+  It always carries the same version as the app (read from the MAUI project, so `set-version.ps1` covers it). It reads the same JSON rules as the Config page (`--config`), plus `--exact-literals`, and is organised as
+  commands (`alyce-log help`) so more can be added later.
+
 ### Changed
 
 - **Anonymizer is cheaper.** Regexes are compiled, a vectorized pre-check skips lines that contain none of the

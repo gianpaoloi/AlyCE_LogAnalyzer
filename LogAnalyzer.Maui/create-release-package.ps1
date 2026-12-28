@@ -109,6 +109,16 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "  [OK] Publish completed successfully" -ForegroundColor Green
 
+# The command-line tool goes next to the app (sharing its runtime), as in the release workflow.
+Write-Host ""
+Write-Host "Adding command-line tool (alyce-log)..." -ForegroundColor Cyan
+& (Join-Path $projectPath "add-cli-to-publish.ps1") -PublishDir $publishPath
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "CLI publish failed!" -ForegroundColor Red
+    exit 1
+}
+Write-Host "  [OK] alyce-log added" -ForegroundColor Green
+
 # Create output directory if it doesn't exist
 if (-not (Test-Path $packagePath)) {
     New-Item -ItemType Directory -Path $packagePath | Out-Null

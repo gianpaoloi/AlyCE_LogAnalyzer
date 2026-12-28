@@ -336,6 +336,56 @@ Për t'u kthyer te teksti i integruar, fshi rreshtin: në nisjen e radhës aplik
 
 Në versionin web, çelësat mbrohen me çelësat e vetë serverit: vlen e njëjta rregull.
 
+## Rreshti i komandës: anonimizo skedarë pa ndërfaqe
+
+Mjeti `alyce-log` (projekti `LogAnalyzer.Cli`) anonimizon skedarë logjesh, dosje të plota dhe arkiva ZIP nga terminali, me të njëjtat rregulla dhe të njëjtin motor si opsioni **Anonimizo** i aplikacionit. Nuk hap asnjë dritare, ndaj përshtatet për skripte dhe detyra të planifikuara. Nuk është shkarkim i veçantë: përfshihet në çdo paketë të aplikacionit, pranë ekzekutueshmes së aplikacionit, duke ndarë runtime-in me të, dhe ka të njëjtin version me aplikacionin.
+
+| Paketa | Ku ndodhet | Si ekzekutohet |
+|---|---|---|
+| Instaluesi Windows | `{app}\alyce-log.exe` | setup-i ka detyrën **"Shto mjetin e rreshtit të komandës në PATH"** (aktive si parazgjedhje; hiqet gjatë çinstalimit). Hap një terminal të ri dhe ekzekuto `alyce-log` |
+| ZIP portabël Windows | `Application\alyce-log.exe` | `alyce-log.cmd` në rrënjën e dosjes së nxjerrë |
+| Linux / macOS `.tar.gz` | `cli/` | `./alyce-log` në dosjen e nxjerrë (`bash alyce-log` nëse bit-i i ekzekutimit humbi); për komandë globale: `ln -s "$PWD/alyce-log" ~/.local/bin/alyce-log` |
+| Nga kodi burimor | | `dotnet run --project LogAnalyzer.Cli -- anonymize <hyrjet> [opsionet]` |
+
+```powershell
+alyce-log help                  # lista e komandave
+alyce-log anonymize --help      # opsionet e një komande
+alyce-log --version
+```
+
+Sot e vetmja komandë është `anonymize`; mjeti është i organizuar me komanda (`alyce-log <komanda> ...`) që të shtohen të tjera pa ndryshuar mënyrën e thirrjes.
+
+**Hyrjet** — çdo kombinim skedarësh, dosjesh dhe simbolesh zëvendësuese (`C:\logs\*.log`). Një dosje merr skedarët që përputhen me `--include` (parazgjedhja `*.log;*.log.*;*.txt;*.xml;*.json;*.jsonl;*.zip`); me `-r` edhe nëndosjet. Një ZIP rishkruhet si ZIP dhe çdo hyrje e përputhur brenda tij anonimizohet.
+
+**Ku shkon rezultati** — si parazgjedhje origjinali nuk preket kurrë:
+
+| Opsioni | Rezultati |
+|---|---|
+| *(asnjë)* | një skedar i ri pranë çdo origjinali: `app.log` → `app.anonymized.log` (`--suffix` ndryshon etiketën) |
+| `-o, --output <rruga>` | me një skedar hyrës, një emër skedari; përndryshe një dosje (struktura e nëndosjeve ruhet) |
+| `--in-place` | mbishkruan origjinalin; me `--backup` e ruan origjinalin si `app.log.bak` |
+| `-f, --force` | lejon mbishkrimin e daljeve ekzistuese (përndryshe ekzekutimi ndalon para se të shkruajë ndonjë gjë) |
+
+**Rregullat** — `-c, --config <skedar>` lexon një skedar JSON në formatin e faqes Konfigurimi (`literals`, `users`, `ips`, `regex`, `keepEmails`); `--app-config` përdor rregullat e ruajtura në aplikacion në këtë kompjuter, përfshirë çelësat e tij "zëvendëso të gjitha"; `--keep-ips` i lë adresat IP siç janë, përveç atyre të listuara në rregulla; `--exact-literals` zëvendëson vetëm literalet e listuara (çelësi "zëvendëso të gjitha" për kategori i faqes Konfigurimi i çaktivizuar). Skedari i `-c` është pikërisht JSON-i i faqes Konfigurimi (pranohen komente dhe presje në fund), ndaj mund ta eksportosh nga aplikacioni dhe ta ripërdorësh. Pa `-c` dhe pa `--app-config` zëvendësohen vetëm adresat e-mail dhe IPv4.
+
+CLI punon me rreshta teksti, jo me fusha të analizuara: pseudonimet "zëvendëso të gjitha" në nivel fushe të aplikacionit (çdo vlerë Përdoruesi / Kompanie / Mjedisi) nuk zbatohen; përdoruesit dhe klientët e listuar, e-mail, IP, literalet dhe regex po.
+
+**Opsione të tjera** — `-n, --dry-run` liston çfarë do të bëhej pa shkruar asgjë; `-q, --quiet` printon vetëm gabimet; `-h, --help`.
+
+```powershell
+alyce-log anonymize app.log                                   # -> app.anonymized.log
+alyce-log anonymize C:\logs -r -o C:\clean --app-config       # dosje e plotë, struktura ruhet
+alyce-log anonymize C:\logs\*.log --in-place --backup -c rules.json
+alyce-log anonymize 2026-06-30.zip -o clean.zip -c rules.json
+```
+
+Mirë është ta dish:
+
+- E njëjta vlerë merr të njëjtin zëvendësues në të gjithë skedarët e një ekzekutimi, ndaj skedarët mbeten të lidhshëm me njëri-tjetrin.
+- Çdo skedar rishkruhet rresht pas rreshti dhe vendoset në vend vetëm kur përfundon; kodimi (UTF-8, ose UTF-16/32 me BOM) dhe fundet e rreshtave ruhen.
+- Rregullat zbatohen një rresht në herë, ndaj një model nuk mund të përputhet në disa rreshta. Skedarët në ZIP që `--include` nuk i përputh kopjohen të pandryshuar dhe numërohen në përmbledhje.
+- Kodi i daljes: `0` në rregull, `1` ndonjë skedar dështoi, `2` argumente ose rregulla të gabuara (nuk u shkrua asgjë).
+
 ## Performanca
 
 Matur me BenchmarkDotNet mbi logje sintetike nga 1 MB deri në 500 MB. Kohët varen nga makina, ndaj ka rëndësi trendi dhe raportet. Tabelat e plota dhe si t'i përsërisësh matjet: `docs/benchmarks.md`.

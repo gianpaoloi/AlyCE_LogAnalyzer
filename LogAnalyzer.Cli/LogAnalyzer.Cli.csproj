@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Command-line tool: anonymizes log files without opening any UI. All logic lives in LogAnalyzer.Core (Services/Cli). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>LogAnalyzer.Cli</RootNamespace>
+    <AssemblyName>alyce-log</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <!-- Same version as the UI app: read from its csproj (the one set-version.ps1 maintains), so the two
+         cannot drift. The release workflow additionally stamps the full tag via InformationalVersion. -->
+    <MauiCsproj>$(MSBuildThisFileDirectory)..\LogAnalyzer.Maui\LogAnalyzer.Maui.csproj</MauiCsproj>
+    <Version Condition="Exists('$(MauiCsproj)')">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MauiCsproj)')), '&lt;ApplicationDisplayVersion&gt;([^&lt;]+)&lt;/ApplicationDisplayVersion&gt;').Groups[1].Value)</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LogAnalyzer.Core\LogAnalyzer.Core.csproj" />
+  </ItemGroup>
+
+</Project>
