@@ -130,6 +130,11 @@
                 <div class="res-row" title="@(L["resources.rowsPerSecondTip"])"><span>@L["resources.rowsPerSecond"]</span><span>@load.RowsPerSecond.ToString("N0")</span></div>
                 <div class="res-row" title="@(L["resources.bytesReadTip"])"><span>@L["resources.bytesRead"]</span><span>@(load.Bytes is long bytes ? Format(bytes) : L["resources.notKnown"])</span></div>
                 <div class="res-row" title="@(L["resources.resultTip"])"><span>@L["resources.result"]</span><span>@(load.Succeeded ? L["resources.ok"] : L["resources.failedOrCancelled"])</span></div>
+                <div class="res-row" title="@(L["resources.anonymizationTip"])"><span>@L["resources.anonymization"]</span><span>@(load.Anonymized ? L["resources.anonymizationOn"] : L["resources.off"])</span></div>
+                @if (load.Anonymized)
+                {
+                    <RadzenText TextStyle="TextStyle.Caption" class="rz-color-warning">@L["resources.anonymizationNote"]</RadzenText>
+                }
 
 
                 @if (load.EstimatedEntries > 0)

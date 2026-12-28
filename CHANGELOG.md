@@ -9,7 +9,23 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ## [Unreleased]
 
+### Changed
+
+- **Anonymizer is cheaper.** Regexes are compiled, a vectorized pre-check skips lines that contain none of the
+  listed values, matches are replaced without per-match allocations, repeated short fields (logger, thread id,
+  correlation id) are cached, and the entry's own user name is replaced without building a regex per line.
+  On a 400,000-line log the allocations dropped by roughly 40 % compared with the previous implementation.
+  Anonymizing still costs about 1.5–2.5× the load time and 2–3× the allocations of a plain load (about +10 %
+  memory kept): see QUICK-INFO → Configuration → Anonymizer cost.
+
 ### Added
+
+- **Anonymizer cost on the Resources page and the Config page.** The Resources page shows whether the last load
+  was anonymized (with a note on the expected overhead), and the anonymizer section of the Config page states it.
+
+- **Updates and live auto-scroll settings.** The gear menu has an "Updates" page (turn the check on/off,
+  repository, hours between checks, "Check now"; applied immediately), and the Live page now lets you choose
+  whether File and Network Live Watch start with auto-scroll on when opened.
 
 - **Anonymize while loading.** Every load panel has an "Anonymize" checkbox (off by default) that replaces
   names, hosts, IP addresses and e-mails in the loaded logs. The rules are edited on the new Config page

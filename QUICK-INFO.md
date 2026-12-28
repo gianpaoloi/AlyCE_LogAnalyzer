@@ -297,6 +297,17 @@ The schema version is stored in the file itself (SQLite's `user_version`). A fil
 
 Not in this database: the Grafana session cookie and the recent paths. The cookie is encrypted and kept in the browser profile, because every session needs a new one. The recent paths stay there too, so neither moves with the file.
 
+### Anonymizer cost
+
+Ticking **Anonymize** when loading rewrites every line, so the load is slower and uses more resources. Measured on a 400,000-line, ~100 MB log with a typical rule set (e-mails, IPs, hosts, users, customers):
+
+| | Time | Memory allocated during the load | Memory kept afterwards |
+|---|---|---|---|
+| Anonymize off | 1× | 1× | 1× |
+| Anonymize on | about 1.5–2.5× | about 2–3× | about +10 % |
+
+The extra allocations are temporary (the garbage collector reclaims them); the peak working set barely moves. The cost grows with the number of lines, the length of messages and the number of custom regex rules, and a rule that matches nothing is skipped quickly. The **Resources** page shows whether the last load was anonymized, next to its duration and rows per second, so you can compare. **Anonymize** on already-loaded logs (Explorer → Advanced) pays the same cost once and keeps both copies of the entries in memory until it finishes.
+
 ### Edit a setting by hand
 
 Some settings have no editor in the app yet. For example, the AI system prompts are rows in the `ai_prompt` table, one per prompt and language. The names are `cluster`, `overview`, `spike`, `incident`, `query`, `issue`, `entry` and `triage`.

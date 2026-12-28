@@ -73,13 +73,13 @@ public sealed class LogStore
                 {
                     Time = e.Time,
                     Level = e.Level,
-                    ThreadId = anonymizer.Text(e.ThreadId) ?? "",
+                    ThreadId = anonymizer.Field(e.ThreadId) ?? "",
                     Environment = anonymizer.Environment(e.Environment),
                     Username = anonymizer.User(e.Username),
                     Company = anonymizer.Company(e.Company),
-                    Cid = anonymizer.Text(e.Cid),
+                    Cid = anonymizer.Field(e.Cid),
                     Message = anonymizer.Text(e.Message, e.Username) ?? "",
-                    Logger = anonymizer.Text(e.Logger) ?? "",
+                    Logger = anonymizer.Field(e.Logger) ?? "",
                     SourceFile = sources.GetOrAdd(e.SourceFile, s => anonymizer.Text(s) ?? ""),
                 };
             });
@@ -1041,7 +1041,7 @@ public sealed class LogStore
         {
             var heapDelta = GC.GetTotalMemory(forceFullCollection: false) - heapBefore;
             LastLoad = new LoadMetrics(label, startedUtc, stopwatch.Elapsed, Entries.Count, bytes, LoadError is null,
-                                       estimatedEntries, heapDelta, estimatedRam);
+                                       estimatedEntries, heapDelta, estimatedRam, DatasetAnonymized);
             if (LastLoad.EstimateAccuracy is { } accuracy && LastLoad.HeapBytesPerEntry is { } perEntry)
                 _log.LogInformation($"Load calibration: {Entries.Count:N0} entries vs ~{estimatedEntries:N0} estimated (x{accuracy:F2}), heap delta {perEntry:N0} B/entry");
             ReleaseLoad(cts);

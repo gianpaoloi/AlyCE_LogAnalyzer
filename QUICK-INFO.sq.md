@@ -298,6 +298,17 @@ Versioni i skemës ruhet në vetë skedarin (`user_version` i SQLite). Një sked
 
 Nuk janë në këtë bazë: cookie-t e sesionit të Grafana dhe shtegjet e fundit. Cookie-t janë të enkriptuar dhe mbahen në profilin e shfletuesit, sepse çdo sesion ka nevojë për një të ri. Shtegjet e fundit mbeten aty, kështu që asnjëri nuk lëviz me skedarin.
 
+### Kostoja e anonimizuesit
+
+Kur zgjedh **Anonimizo** gjatë ngarkimit, çdo rresht rishkruhet, ndaj ngarkimi është më i ngadaltë dhe përdor më shumë burime. Matur mbi një log me 400.000 rreshta (~100 MB) me një set tipik rregullash (e-mail, IP, hoste, përdorues, klientë):
+
+| | Koha | Memoria e alokuar gjatë ngarkimit | Memoria e mbajtur pas tij |
+|---|---|---|---|
+| Anonimizo joaktiv | 1× | 1× | 1× |
+| Anonimizo aktiv | rreth 1,5–2,5× | rreth 2–3× | rreth +10 % |
+
+Alokimet shtesë janë të përkohshme (i rikuperon garbage collector-i); maksimumi i working set ndryshon pak. Kostoja rritet me numrin e rreshtave, gjatësinë e mesazheve dhe numrin e rregullave regex të personalizuara; një rregull që nuk gjen asgjë anashkalohet shpejt. Faqja **Burimet** tregon nëse ngarkimi i fundit është anonimizuar, pranë kohëzgjatjes dhe rreshtave në sekondë, që të mund të krahasosh. **Anonimizo** mbi logjet e ngarkuara (Eksploruesi → Të avancuara) paguan të njëjtën kosto një herë dhe mban në memorie të dyja kopjet e hyrjeve deri në fund.
+
 ### Ndryshimi i një cilësimi me dorë
 
 Disa cilësime ende nuk kanë redaktor brenda aplikacionit. Për shembull, promptet e sistemit të AI janë rreshta të tabelës `ai_prompt`, një për çdo prompt dhe gjuhë. Emrat janë `cluster`, `overview`, `spike`, `incident`, `query`, `issue`, `entry` dhe `triage`.
