@@ -155,6 +155,8 @@ else
                         <RadzenTextBox @bind-Value="State.ExplorerLogger" @bind-Value:after="QueueApply" Placeholder="@(L["explorer.loggerContains"])" style="min-width:200px" />
                         <RadzenButton Text="@(L["explorer.search"])" Icon="search" Click="Apply" ButtonStyle="ButtonStyle.Primary" title="@(L["explorer.search.tip"])" />
                         <RadzenButton Text="@(L["explorer.reset"])" Icon="clear" Click="Reset" ButtonStyle="ButtonStyle.Light" title="@(L["explorer.reset.tip"])" />
+                        <RadzenButton Text="@(L["explorer.anonymize"])" Icon="visibility_off" Click="AnonymizeLoaded" ButtonStyle="ButtonStyle.Warning"
+                                      Disabled="@(Store.DatasetAnonymized || Store.IsLoading)" title="@(L["explorer.anonymize.tip"])" />
                         <RadzenSplitButton Text="@(L["explorer.download"])" Icon="download" Click="OnDownload" ButtonStyle="ButtonStyle.Success" title="@(L["explorer.download.tip"])"
                                            Disabled="@(_filtered.Count == 0)">
                             <ChildContent>
@@ -314,6 +316,8 @@ else
         };
         if (Store.IsLoaded) { RefreshDistincts(); Apply(); }
     }
+
+    private async Task AnonymizeLoaded() => await Store.AnonymizeLoadedAsync();
 
     private void RefreshDistincts()
     {

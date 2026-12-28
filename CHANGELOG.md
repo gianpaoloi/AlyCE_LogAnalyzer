@@ -11,6 +11,15 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Added
 
+- **Anonymize while loading.** Every load panel has an "Anonymize" checkbox (off by default) that replaces
+  names, hosts, IP addresses and e-mails in the loaded logs. The rules are edited on the new Config page
+  (gear icon in the top bar); "replace all occurrences" checkboxes choose between replacing every user/IP
+  found (or every occurrence of the listed literals) and only the listed values. Company and Environment
+  values become `company-N` / `environment-N`, and saving the config re-applies it to a reloadable load.
+- **Anonymize already-loaded logs.** The Explorer's Advanced panel has an "Anonymize" button, enabled while
+  the loaded logs are not anonymized, that applies the saved rules to them in place (uploads and pasted
+  text included). Downloads then contain the anonymized lines.
+
 - **Feedback reports now name the operating system and installation mode.** The "open a GitHub
   issue" form shows the exact OS (name and version) and how this copy was installed — Windows
   installer, Windows portable ZIP, Linux/macOS web archive, self-hosted web folder or

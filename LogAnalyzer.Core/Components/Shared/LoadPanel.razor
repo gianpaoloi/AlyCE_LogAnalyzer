@@ -35,8 +35,10 @@
        survives a collapse/expand round-trip. *@
     <div class="@(Collapsed ? "collapse-hidden" : null)">
     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
-        <RadzenCheckBox @bind-Value="Store.IncludeDebug" Name="dbg" Disabled="@Store.IsLoading" />
+        <RadzenCheckBox @bind-Value="Store.IncludeDebug" Name="dbg" Disabled="@(Store.IsLoading || Store.IsLoaded)" />
         <RadzenLabel Text="@(L["load.includeDebug"])" Component="dbg" title="@(L["load.includeDebugTip"])" />
+        <RadzenCheckBox @bind-Value="Store.AnonymizeOnLoad" Name="anon" Disabled="@(Store.IsLoading || Store.IsLoaded)" />
+        <RadzenLabel Text="@(L["load.anonymize"])" Component="anon" title="@(L["load.anonymizeTip"])" />
         @if (Store.IsLoading)
         {
             <LoadProgress />
