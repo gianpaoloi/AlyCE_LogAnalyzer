@@ -1,0 +1,19 @@
+/* The import control is a Radzen button; the hidden file input covers it so a click opens the file dialog. */
+.cfg-import {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    vertical-align: top;
+    overflow: hidden;
+}
+
+.cfg-import ::deep .cfg-import-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 2;
+}

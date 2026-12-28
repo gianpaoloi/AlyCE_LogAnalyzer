@@ -71,6 +71,9 @@ public sealed class PathHistory
         return await SaveAsync(key, list);
     }
 
+    /// <summary>Forgets every stored path of <paramref name="key"/>.</summary>
+    public async Task ClearAsync(string key) => await SaveAsync(key, new List<string>());
+
     private async Task<List<string>> SaveAsync(string key, List<string> list)
     {
         try

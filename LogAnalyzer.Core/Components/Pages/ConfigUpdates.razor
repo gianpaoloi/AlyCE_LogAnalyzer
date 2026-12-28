@@ -1,0 +1,111 @@
+@page "/config/updates"
+@using LogAnalyzer.Services.Updates
+@inject UpdateChecker Updates
+@inject Localizer L
+
+<PageTitle>@(L["config.pageTitle"])</PageTitle>
+
+<RadzenText TextStyle="TextStyle.H4">@(L["config.title"])</RadzenText>
+
+<RadzenCard Variant="Variant.Outlined" class="rz-mt-3">
+    <RadzenText TextStyle="TextStyle.H6">@(L["config.updates.heading"])</RadzenText>
+    <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mb-3">@(L["config.updates.intro"])</RadzenText>
+
+    <RadzenStack Gap="0.8rem" class="rz-mb-3">
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenCheckBox @bind-Value="_enabled" Name="cfgUpdEnabled" />
+            <RadzenLabel Text="@(L["config.updates.enabled"])" Component="cfgUpdEnabled" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenTextBox @bind-Value="_repository" Name="cfgUpdRepo" Style="width:280px" />
+            <RadzenLabel Text="@(L["config.updates.repository"])" Component="cfgUpdRepo" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenNumeric TValue="double" @bind-Value="_hours" Min="1" Max="720" Name="cfgUpdHours" Style="width:130px" />
+            <RadzenLabel Text="@(L["config.updates.interval"])" Component="cfgUpdHours" />
+        </RadzenStack>
+    </RadzenStack>
+
+    @if (_error)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-danger">@(L["config.updates.invalidRepo"])</RadzenText>
+    }
+    else if (_saved)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-success">@(L["config.prefs.saved"])</RadzenText>
+    }
+    @if (_result is not null)
+    {
+        <RadzenText TextStyle="TextStyle.Body2">@ResultText</RadzenText>
+    }
+
+    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.6rem" class="rz-mt-3">
+        <RadzenButton Text="@(L["config.save"])" Icon="save" Click="Save" ButtonStyle="ButtonStyle.Primary" />
+        <RadzenButton Text="@(L["config.updates.checkNow"])" Icon="refresh" Click="CheckNow" Disabled="_checking" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
+        <RadzenButton Text="@(L["config.resetDefault"])" Icon="restart_alt" Click="ResetToDefault" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined" />
+    </RadzenStack>
+</RadzenCard>
+
+@code {
+    private bool _enabled;
+    private string _repository = "";
+    private double _hours;
+    private bool _saved;
+    private bool _error;
+    private bool _checking;
+    private UpdateCheckResult? _result;
+
+    protected override void OnInitialized() => Show(Updates.Options);
+
+    private void Show(UpdateOptions o)
+    {
+        _enabled = o.Enabled;
+        _repository = o.Repository;
+        _hours = Math.Max(1, Math.Round(o.CheckInterval.TotalHours));
+    }
+
+    private string ResultText => _result!.Status switch
+    {
+        UpdateStatus.Disabled => L["config.updates.disabled"],
+        UpdateStatus.UpToDate => L["config.updates.upToDate"],
+        UpdateStatus.UpdateAvailable => L["config.updates.available", _result.Release?.Version.ToString() ?? ""],
+        _ => L["config.updates.failed", _result.Message ?? ""],
+    };
+
+    private void Save()
+    {
+        _saved = false;
+        _result = null;
+        _error = !UpdateChecker.IsValidRepository(_repository);
+        if (_error) return;
+
+        Updates.Configure(_enabled, _repository, _hours);
+        Show(Updates.Options);
+        _saved = true;
+    }
+
+    private void ResetToDefault()
+    {
+        Updates.ResetOptions();
+        Show(Updates.Options);
+        _error = false;
+        _saved = true;
+        _result = null;
+    }
+
+    private async Task CheckNow()
+    {
+        Save();
+        if (_error) return;
+
+        _checking = true;
+        try
+        {
+            _result = await Updates.CheckAsync(force: true);
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+}

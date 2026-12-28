@@ -11,11 +11,24 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Added
 
+- **Updates and live auto-scroll settings.** The gear menu has an "Updates" page (turn the check on/off,
+  repository, hours between checks, "Check now"; applied immediately), and the Live page now lets you choose
+  whether File and Network Live Watch start with auto-scroll on when opened.
+
 - **Anonymize while loading.** Every load panel has an "Anonymize" checkbox (off by default) that replaces
   names, hosts, IP addresses and e-mails in the loaded logs. The rules are edited on the new Config page
   (gear icon in the top bar); "replace all occurrences" checkboxes choose between replacing every user/IP
   found (or every occurrence of the listed literals) and only the listed values. Company and Environment
   values become `company-N` / `environment-N`, and saving the config re-applies it to a reloadable load.
+- **More Configuration pages.** The gear menu in the top bar now also has "Load limits" (the RAM thresholds
+  that make a load warn, ask for confirmation or refuse, and the number of entries that triggers a warning;
+  they apply to the next load) and "Data & history" (clear recent folders, live files and favourites, forget
+  the Grafana sign-in, delete Grafana presets, and see where the database is). The same page can export the
+  whole configuration database to a file and import such a file back.
+- **"Live & Network" and "Appearance" configuration pages.** Set the starting values of the live views (read the
+  file from the beginning, how many entries they keep, UDP port, listen on all interfaces) and of the grids (rows
+  per page in the Explorer, columns shown by default); Appearance also links to the Language and Skin pages.
+
 - **Anonymize already-loaded logs.** The Explorer's Advanced panel has an "Anonymize" button, enabled while
   the loaded logs are not anonymized, that applies the saved rules to them in place (uploads and pasted
   text included). Downloads then contain the anonymized lines.
