@@ -30,6 +30,8 @@ code rules and error messages are covered by tests and would have to be re-expre
 
 ## Rules for new functionality
 
+See also [`cli-roadmap.md`](cli-roadmap.md) for which UI features map to console commands and in what order.
+
 1. **Adding the second command is the trigger to move to System.CommandLine.** Do the migration in the same
    change or just before it, not afterwards. `ICliCommand` is the seam: only `CliHost` and the per-command option
    parsing change; the engines (`LogAnonymizer`, ...) stay in `LogAnalyzer.Core` and keep their tests.
