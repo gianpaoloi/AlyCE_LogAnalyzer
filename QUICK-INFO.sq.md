@@ -300,12 +300,12 @@ Nuk janë në këtë bazë: cookie-t e sesionit të Grafana dhe shtegjet e fundi
 
 ### Kostoja e anonimizuesit
 
-Kur zgjedh **Anonimizo** gjatë ngarkimit, çdo rresht rishkruhet, ndaj ngarkimi është më i ngadaltë dhe përdor më shumë burime. Matur mbi një log me 400.000 rreshta (~100 MB) me një set tipik rregullash (e-mail, IP, hoste, përdorues, klientë):
+Kur zgjedh **Anonimizo** gjatë ngarkimit, çdo rresht rishkruhet, ndaj ngarkimi është më i ngadaltë dhe përdor më shumë burime. Matur me BenchmarkDotNet mbi logje nga 10.000 deri në 1.000.000 rreshta (deri në 250 MB) me një set tipik rregullash (e-mail, IP, hoste, përdorues, klientë). Grafikët dhe si ta përsërisësh matjen: `docs/anonymizer-benchmarks.md`:
 
 | | Koha | Memoria e alokuar gjatë ngarkimit | Memoria e mbajtur pas tij |
 |---|---|---|---|
 | Anonimizo joaktiv | 1× | 1× | 1× |
-| Anonimizo aktiv | rreth 1,5–2,5× | rreth 2–3× | rreth +10 % |
+| Anonimizo aktiv | rreth 1,3–2× | rreth 1,3–1,7× | rreth +10 % |
 
 Alokimet shtesë janë të përkohshme (i rikuperon garbage collector-i); maksimumi i working set ndryshon pak. Kostoja rritet me numrin e rreshtave, gjatësinë e mesazheve dhe numrin e rregullave regex të personalizuara; një rregull që nuk gjen asgjë anashkalohet shpejt. Faqja **Burimet** tregon nëse ngarkimi i fundit është anonimizuar, pranë kohëzgjatjes dhe rreshtave në sekondë, që të mund të krahasosh. **Anonimizo** mbi logjet e ngarkuara (Eksploruesi → Të avancuara) paguan të njëjtën kosto një herë dhe mban në memorie të dyja kopjet e hyrjeve deri në fund.
 
@@ -335,6 +335,22 @@ Për t'u kthyer te teksti i integruar, fshi rreshtin: në nisjen e radhës aplik
 5. Historiku i përdorimit, promptet e AI, preset-et e Grafana dhe adresa e Grafana lëvizin me skedarin. Cookie-t e sesionit të Grafana dhe shtegjet e fundit duhet të vendosen sërish.
 
 Në versionin web, çelësat mbrohen me çelësat e vetë serverit: vlen e njëjta rregull.
+
+## Performanca
+
+Matur me BenchmarkDotNet mbi logje sintetike nga 1 MB deri në 500 MB. Kohët varen nga makina, ndaj ka rëndësi trendi dhe raportet. Tabelat e plota dhe si t'i përsërisësh matjet: `docs/benchmarks.md`.
+
+- **Ngarkimi** rritet linearisht me skedarin: rreth 100–130 MB/s dhe rreth 2,6 MB memorie të përkohshme për çdo MB log. **Anonimizo** shton rreth 30–75% kohë dhe 30% alokime në skedarët e mëdhenj (500 MB: 4,6 s → 8,1 s).
+- **Filtrat dhe triazhimi** mbi një log të ngarkuar mbeten nën gjysmë sekondë edhe në 500 MB.
+- **Eksportimi** është operacioni tjetër i rëndë (1,3–1,5 s në 500 MB) sepse i gjithë skedari ndërtohet në memorie.
+
+![Koha e ngarkimit sipas madhësisë së skedarit](docs/benchmarks/size-load-time.svg)
+
+![Throughput i ngarkimit sipas madhësisë së skedarit](docs/benchmarks/size-load-throughput.svg)
+
+![Memoria e alokuar gjatë ngarkimit](docs/benchmarks/size-load-allocations.svg)
+
+![Operacionet mbi një log të ngarkuar, sipas madhësisë së skedarit](docs/benchmarks/size-ops-time.svg)
 
 ## Zgjidhja e problemeve
 

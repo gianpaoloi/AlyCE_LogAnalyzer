@@ -1,0 +1,287 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+
+namespace LogAnalyzer.Benchmarks;
+
+/// <summary>Turns the BenchmarkDotNet JSON reports into the SVG charts and the markdown table used by the documentation. No dependencies: the SVG is written by hand.</summary>
+public static class ChartWriter
+{
+    private sealed record Row(string Method, Dictionary<string, string> Parameters, double MeanNs, double AllocatedBytes);
+
+    private static readonly string[] Colors = ["#4c8bf5", "#f5883b", "#3fb27f", "#a463f2"];
+
+    public static int Run(string resultsDir, string outDir)
+    {
+        Directory.CreateDirectory(outDir);
+        var load = Read(resultsDir, "LoadScalingBenchmarks");
+        var micro = Read(resultsDir, "AnonymizerBenchmarks");
+        var parser = Read(resultsDir, "ParserBenchmarks");
+        var sizeLoad = Read(resultsDir, "FileSizeLoadBenchmarks");
+        var sizeOps = Read(resultsDir, "FileSizeOperationBenchmarks");
+        if (load.Count == 0 && micro.Count == 0 && sizeLoad.Count == 0 && sizeOps.Count == 0)
+        {
+            Console.Error.WriteLine($"No BenchmarkDotNet *-report-full.json found in {resultsDir}. Run the benchmarks first.");
+            return 1;
+        }
+
+        var md = new StringBuilder();
+        var sizeMd = new StringBuilder();
+
+        if (sizeLoad.Count > 0)
+        {
+            var sizes = sizeLoad.Select(r => int.Parse(r.Parameters["SizeMb"], CultureInfo.InvariantCulture)).Distinct().Order().ToList();
+            List<double?> Series(bool anonymize, Func<Row, double> pick) => sizes.Select(n =>
+                sizeLoad.Where(r => r.Parameters["SizeMb"] == n.ToString(CultureInfo.InvariantCulture)
+                                    && r.Parameters["Anonymize"].Equals(anonymize.ToString(), StringComparison.OrdinalIgnoreCase))
+                        .Select(r => (double?)pick(r)).FirstOrDefault()).ToList();
+
+            var labels = sizes.Select(n => $"{n} MB").ToList();
+            var timeOff = Series(false, r => r.MeanNs / 1e9);
+            var timeOn = Series(true, r => r.MeanNs / 1e9);
+            var allocOff = Series(false, r => r.AllocatedBytes / 1048576.0);
+            var allocOn = Series(true, r => r.AllocatedBytes / 1048576.0);
+            List<double?> Mbps(List<double?> t) => sizes.Select((n, i) => t[i] is { } s ? (double?)(n / s) : null).ToList();
+            var mbpsOff = Mbps(timeOff);
+            var mbpsOn = Mbps(timeOn);
+
+            File.WriteAllText(Path.Combine(outDir, "size-load-time.svg"),
+                LineChart("Load time by file size", "seconds", "file size", labels, [("Anonymize off", timeOff), ("Anonymize on", timeOn)]));
+            File.WriteAllText(Path.Combine(outDir, "size-load-allocations.svg"),
+                LineChart("Memory allocated while loading, by file size", "MB (temporary)", "file size", labels, [("Anonymize off", allocOff), ("Anonymize on", allocOn)]));
+            File.WriteAllText(Path.Combine(outDir, "size-load-throughput.svg"),
+                LineChart("Load throughput by file size", "MB per second", "file size", labels, [("Anonymize off", mbpsOff), ("Anonymize on", mbpsOn)]));
+
+            sizeMd.AppendLine("| File size | Time off (s) | Time on (s) | MB/s off | MB/s on | Allocated off (MB) | Allocated on (MB) |");
+            sizeMd.AppendLine("|---:|---:|---:|---:|---:|---:|---:|");
+            for (var i = 0; i < sizes.Count; i++)
+            {
+                if (timeOff[i] is not { } t0 || timeOn[i] is not { } t1 || allocOff[i] is not { } a0 || allocOn[i] is not { } a1) continue;
+                sizeMd.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                    $"| {sizes[i]} MB | {t0:F2} | {t1:F2} | {sizes[i] / t0:F0} | {sizes[i] / t1:F0} | {a0:F0} | {a1:F0} |"));
+            }
+            sizeMd.AppendLine();
+        }
+
+        if (sizeOps.Count > 0)
+        {
+            var sizes = sizeOps.Select(r => int.Parse(r.Parameters["SizeMb"], CultureInfo.InvariantCulture)).Distinct().Order().ToList();
+            var methods = sizeOps.Select(r => r.Method).Distinct().ToList();
+            var labels = sizes.Select(n => $"{n} MB").ToList();
+            List<double?> Series(string method, Func<Row, double> pick) => sizes.Select(n =>
+                sizeOps.Where(r => r.Method == method && r.Parameters["SizeMb"] == n.ToString(CultureInfo.InvariantCulture))
+                       .Select(r => (double?)pick(r)).FirstOrDefault()).ToList();
+
+            var time = methods.Select(m => (m, Series(m, r => r.MeanNs / 1e9))).ToList();
+            var alloc = methods.Select(m => (m, Series(m, r => r.AllocatedBytes / 1048576.0))).ToList();
+            File.WriteAllText(Path.Combine(outDir, "size-ops-time.svg"),
+                LineChart("Operations on a loaded log, by file size", "seconds", "file size", labels, time));
+            File.WriteAllText(Path.Combine(outDir, "size-ops-allocations.svg"),
+                LineChart("Memory allocated by each operation", "MB (temporary)", "file size", labels, alloc));
+
+            sizeMd.AppendLine("| Operation | " + string.Join(" | ", labels.Select(l => $"{l} time (s) / alloc (MB)")) + " |");
+            sizeMd.AppendLine("|---|" + string.Concat(labels.Select(_ => "---:|")));
+            for (var m = 0; m < methods.Count; m++)
+                sizeMd.AppendLine($"| {methods[m]} | " + string.Join(" | ", sizes.Select((_, i) =>
+                    string.Create(CultureInfo.InvariantCulture, $"{time[m].Item2[i]:F2} / {alloc[m].Item2[i]:F0}"))) + " |");
+            sizeMd.AppendLine();
+        }
+
+        if (load.Count > 0)
+        {
+            var sizes = load.Select(r => int.Parse(r.Parameters["Lines"], CultureInfo.InvariantCulture)).Distinct().Order().ToList();
+            List<double?> Series(bool anonymize, Func<Row, double> pick) => sizes.Select(n =>
+                load.Where(r => r.Parameters["Lines"] == n.ToString(CultureInfo.InvariantCulture)
+                                && r.Parameters["Anonymize"].Equals(anonymize.ToString(), StringComparison.OrdinalIgnoreCase))
+                    .Select(r => (double?)pick(r)).FirstOrDefault()).ToList();
+
+            var labels = sizes.Select(n => n >= 1_000_000 ? $"{n / 1_000_000}M" : $"{n / 1000}k").ToList();
+            var timeOff = Series(false, r => r.MeanNs / 1e9);
+            var timeOn = Series(true, r => r.MeanNs / 1e9);
+            var allocOff = Series(false, r => r.AllocatedBytes / 1048576.0);
+            var allocOn = Series(true, r => r.AllocatedBytes / 1048576.0);
+
+            File.WriteAllText(Path.Combine(outDir, "load-time.svg"),
+                LineChart("Load time by log size", "seconds", "lines in the log", labels, [("Anonymize off", timeOff), ("Anonymize on", timeOn)]));
+            File.WriteAllText(Path.Combine(outDir, "load-allocations.svg"),
+                LineChart("Memory allocated while loading", "MB (temporary)", "lines in the log", labels, [("Anonymize off", allocOff), ("Anonymize on", allocOn)]));
+
+            md.AppendLine("| Lines | Time off (s) | Time on (s) | Time × | Allocated off (MB) | Allocated on (MB) | Allocated × |");
+            md.AppendLine("|---:|---:|---:|---:|---:|---:|---:|");
+            for (var i = 0; i < sizes.Count; i++)
+            {
+                if (timeOff[i] is not { } t0 || timeOn[i] is not { } t1 || allocOff[i] is not { } a0 || allocOn[i] is not { } a1) continue;
+                md.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                    $"| {sizes[i]:N0} | {t0:F2} | {t1:F2} | {t1 / t0:F1}× | {a0:F0} | {a1:F0} | {a1 / a0:F1}× |"));
+            }
+            md.AppendLine();
+        }
+
+        if (micro.Count > 0)
+        {
+            var methods = micro.Select(r => r.Method).Distinct().ToList();
+            List<double?> Series(string rules, Func<Row, double> pick) => methods.Select(m =>
+                micro.Where(r => r.Method == m && r.Parameters["ExampleRules"].Equals(rules, StringComparison.OrdinalIgnoreCase))
+                     .Select(r => (double?)pick(r)).FirstOrDefault()).ToList();
+
+            var nsEmpty = Series("False", r => r.MeanNs);
+            var nsExample = Series("True", r => r.MeanNs);
+            var bytesEmpty = Series("False", r => r.AllocatedBytes);
+            var bytesExample = Series("True", r => r.AllocatedBytes);
+
+            File.WriteAllText(Path.Combine(outDir, "text-time.svg"),
+                BarChart("Anonymizing one text, by kind of message", "nanoseconds per call", methods, [("Empty rules", nsEmpty), ("Example rules", nsExample)]));
+            File.WriteAllText(Path.Combine(outDir, "text-allocations.svg"),
+                BarChart("Memory allocated per call", "bytes per call", methods, [("Empty rules", bytesEmpty), ("Example rules", bytesExample)]));
+
+            md.AppendLine("| Message | Time, empty rules (ns) | Time, example rules (ns) | Allocated, empty (B) | Allocated, example (B) |");
+            md.AppendLine("|---|---:|---:|---:|---:|");
+            for (var i = 0; i < methods.Count; i++)
+                md.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                    $"| {methods[i]} | {nsEmpty[i]:F0} | {nsExample[i]:F0} | {bytesEmpty[i]:F0} | {bytesExample[i]:F0} |"));
+            md.AppendLine();
+        }
+
+        if (parser.Count > 0)
+        {
+            md.AppendLine("| Parsing one line | Time (ns) | Allocated (B) |");
+            md.AppendLine("|---|---:|---:|");
+            foreach (var r in parser.OrderBy(r => r.Parameters["Anonymize"]))
+                md.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                    $"| Anonymize {(r.Parameters["Anonymize"].Equals("True", StringComparison.OrdinalIgnoreCase) ? "on" : "off")} | {r.MeanNs:F0} | {r.AllocatedBytes:F0} |"));
+        }
+
+        if (md.Length > 0) File.WriteAllText(Path.Combine(outDir, "results.md"), md.ToString());
+        if (sizeMd.Length > 0) File.WriteAllText(Path.Combine(outDir, "results-size.md"), sizeMd.ToString());
+        Console.WriteLine(md);
+        Console.WriteLine(sizeMd);
+        Console.WriteLine($"Charts written to {Path.GetFullPath(outDir)}");
+        return 0;
+    }
+
+    private static List<Row> Read(string dir, string benchmarkClass)
+    {
+        var rows = new List<Row>();
+        foreach (var file in Directory.GetFiles(dir, $"*.{benchmarkClass}-report-full.json"))
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            foreach (var b in doc.RootElement.GetProperty("Benchmarks").EnumerateArray())
+            {
+                var parameters = (b.TryGetProperty("Parameters", out var p) ? p.GetString() ?? "" : "")
+                    .Split('&', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(x => x.Split('=', 2)).Where(x => x.Length == 2)
+                    .ToDictionary(x => x[0], x => x[1]);
+                rows.Add(new Row(b.GetProperty("Method").GetString() ?? "", parameters,
+                    b.GetProperty("Statistics").GetProperty("Mean").GetDouble(),
+                    b.GetProperty("Memory").GetProperty("BytesAllocatedPerOperation").GetDouble()));
+            }
+        }
+
+        return rows;
+    }
+
+    private const int W = 760, H = 420, Left = 78, Right = 24, Top = 56, Bottom = 86;
+
+    private static string Fmt(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static double NiceMax(double max)
+    {
+        if (max <= 0) return 1;
+        var pow = Math.Pow(10, Math.Floor(Math.Log10(max)));
+        foreach (var m in new[] { 1, 2, 2.5, 5, 10 }) if (m * pow >= max) return m * pow;
+        return 10 * pow;
+    }
+
+    private static void Header(string title, string yLabel, string xLabel, double yMax, out StringBuilder sb)
+    {
+        sb = new StringBuilder();
+        sb.Append(CultureInfo.InvariantCulture, $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {W} {H}\" width=\"{W}\" height=\"{H}\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"12\">\n");
+        sb.Append(CultureInfo.InvariantCulture, $"<rect width=\"{W}\" height=\"{H}\" fill=\"#ffffff\"/>\n");
+        sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{W / 2}\" y=\"26\" text-anchor=\"middle\" font-size=\"16\" font-weight=\"600\" fill=\"#222\">{WebUtility.HtmlEncode(title)}</text>\n");
+        var plotH = H - Top - Bottom;
+        for (var i = 0; i <= 5; i++)
+        {
+            var y = Top + plotH - plotH * i / 5.0;
+            sb.Append(CultureInfo.InvariantCulture, $"<line x1=\"{Left}\" y1=\"{Fmt(y)}\" x2=\"{W - Right}\" y2=\"{Fmt(y)}\" stroke=\"#e3e3e3\"/>\n");
+            sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{Left - 8}\" y=\"{Fmt(y + 4)}\" text-anchor=\"end\" fill=\"#555\">{Fmt(yMax * i / 5)}</text>\n");
+        }
+
+        sb.Append(CultureInfo.InvariantCulture, $"<text x=\"16\" y=\"{Top + plotH / 2}\" transform=\"rotate(-90 16 {Top + plotH / 2})\" text-anchor=\"middle\" fill=\"#555\">{WebUtility.HtmlEncode(yLabel)}</text>\n");
+        if (xLabel.Length > 0)
+            sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{(Left + W - Right) / 2}\" y=\"{H - 36}\" text-anchor=\"middle\" fill=\"#555\">{WebUtility.HtmlEncode(xLabel)}</text>\n");
+    }
+
+    private static void Legend(StringBuilder sb, IReadOnlyList<string> names)
+    {
+        var x = Left;
+        for (var i = 0; i < names.Count; i++)
+        {
+            sb.Append(CultureInfo.InvariantCulture, $"<rect x=\"{x}\" y=\"{H - 20}\" width=\"12\" height=\"12\" fill=\"{Colors[i % Colors.Length]}\"/>");
+            sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{x + 18}\" y=\"{H - 10}\" fill=\"#333\">{WebUtility.HtmlEncode(names[i])}</text>\n");
+            x += 40 + names[i].Length * 7;
+        }
+    }
+
+    private static string LineChart(string title, string yLabel, string xLabel, IReadOnlyList<string> categories,
+                                    IReadOnlyList<(string Name, List<double?> Values)> series)
+    {
+        var yMax = NiceMax(series.SelectMany(s => s.Values).Where(v => v.HasValue).Select(v => v!.Value).DefaultIfEmpty(1).Max());
+        Header(title, yLabel, xLabel, yMax, out var sb);
+        var plotW = W - Left - Right;
+        var plotH = H - Top - Bottom;
+        double X(int i) => Left + plotW * (i + 0.5) / categories.Count;
+        double Y(double v) => Top + plotH - plotH * v / yMax;
+
+        for (var i = 0; i < categories.Count; i++)
+            sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{Fmt(X(i))}\" y=\"{Top + plotH + 18}\" text-anchor=\"middle\" fill=\"#555\">{WebUtility.HtmlEncode(categories[i])}</text>\n");
+
+        for (var s = 0; s < series.Count; s++)
+        {
+            var color = Colors[s % Colors.Length];
+            var points = series[s].Values.Select((v, i) => (v, i)).Where(p => p.v.HasValue).ToList();
+            sb.Append($"<polyline fill=\"none\" stroke=\"{color}\" stroke-width=\"2.5\" points=\"{string.Join(" ", points.Select(p => $"{Fmt(X(p.i))},{Fmt(Y(p.v!.Value))}"))}\"/>\n");
+            foreach (var (v, i) in points)
+            {
+                // The label goes above the point when this series is the highest at that size and below otherwise;
+                // a fixed side per series made the labels of two crossing or close lines overlap.
+                var isHighest = series.All(o => o.Values[i] is not { } ov || ov <= v!.Value);
+                sb.Append($"<circle cx=\"{Fmt(X(i))}\" cy=\"{Fmt(Y(v!.Value))}\" r=\"4\" fill=\"{color}\"/>\n");
+                sb.Append($"<text x=\"{Fmt(X(i))}\" y=\"{Fmt(isHighest ? Y(v.Value) - 9 : Y(v.Value) + 18)}\" text-anchor=\"middle\" font-size=\"11\" fill=\"{color}\">{Fmt(v.Value)}</text>\n");
+            }
+        }
+
+        Legend(sb, series.Select(s => s.Name).ToList());
+        return sb.Append("</svg>\n").ToString();
+    }
+
+    private static string BarChart(string title, string yLabel, IReadOnlyList<string> groups,
+                                   IReadOnlyList<(string Name, List<double?> Values)> series)
+    {
+        var yMax = NiceMax(series.SelectMany(s => s.Values).Where(v => v.HasValue).Select(v => v!.Value).DefaultIfEmpty(1).Max());
+        Header(title, yLabel, "", yMax, out var sb);
+        var plotW = W - Left - Right;
+        var plotH = H - Top - Bottom;
+        var groupW = plotW / (double)groups.Count;
+        var barW = groupW * 0.8 / series.Count;
+
+        for (var g = 0; g < groups.Count; g++)
+        {
+            var gx = Left + groupW * g + groupW * 0.1;
+            for (var s = 0; s < series.Count; s++)
+            {
+                if (series[s].Values[g] is not { } v) continue;
+                var h = plotH * v / yMax;
+                var x = gx + barW * s;
+                sb.Append($"<rect x=\"{Fmt(x)}\" y=\"{Fmt(Top + plotH - h)}\" width=\"{Fmt(barW - 2)}\" height=\"{Fmt(h)}\" fill=\"{Colors[s % Colors.Length]}\"/>\n");
+                sb.Append($"<text x=\"{Fmt(x + barW / 2 - 1)}\" y=\"{Fmt(Top + plotH - h - 4)}\" text-anchor=\"middle\" font-size=\"10\" fill=\"#333\">{Fmt(Math.Round(v))}</text>\n");
+            }
+
+            var cx = Left + groupW * (g + 0.5);
+            sb.Append($"<text x=\"{Fmt(cx)}\" y=\"{Top + plotH + 14}\" text-anchor=\"end\" transform=\"rotate(-30 {Fmt(cx)} {Top + plotH + 14})\" fill=\"#555\">{WebUtility.HtmlEncode(groups[g])}</text>\n");
+        }
+
+        Legend(sb, series.Select(s => s.Name).ToList());
+        return sb.Append("</svg>\n").ToString();
+    }
+}

@@ -299,12 +299,12 @@ Not in this database: the Grafana session cookie and the recent paths. The cooki
 
 ### Anonymizer cost
 
-Ticking **Anonymize** when loading rewrites every line, so the load is slower and uses more resources. Measured on a 400,000-line, ~100 MB log with a typical rule set (e-mails, IPs, hosts, users, customers):
+Ticking **Anonymize** when loading rewrites every line, so the load is slower and uses more resources. Measured with BenchmarkDotNet on logs from 10,000 to 1,000,000 lines (up to 250 MB) with a typical rule set (e-mails, IPs, hosts, users, customers). Charts and how to repeat the measurement: `docs/anonymizer-benchmarks.md`:
 
 | | Time | Memory allocated during the load | Memory kept afterwards |
 |---|---|---|---|
 | Anonymize off | 1× | 1× | 1× |
-| Anonymize on | about 1.5–2.5× | about 2–3× | about +10 % |
+| Anonymize on | about 1.3–2× | about 1.3–1.7× | about +10 % |
 
 The extra allocations are temporary (the garbage collector reclaims them); the peak working set barely moves. The cost grows with the number of lines, the length of messages and the number of custom regex rules, and a rule that matches nothing is skipped quickly. The **Resources** page shows whether the last load was anonymized, next to its duration and rows per second, so you can compare. **Anonymize** on already-loaded logs (Explorer → Advanced) pays the same cost once and keeps both copies of the entries in memory until it finishes.
 
@@ -334,6 +334,22 @@ To go back to the built-in text, delete the row. The next start inserts the buil
 5. The usage history, the AI prompts, the Grafana presets and the Grafana address move with the file. The Grafana session cookie and the recent paths must be set up again.
 
 In the web version the keys are protected with the server's own keys, so the same rule applies.
+
+## Performance
+
+Measured with BenchmarkDotNet on synthetic logs from 1 MB to 500 MB. Times depend on the machine, so read the trend and the ratios. Full tables and how to repeat the runs: `docs/benchmarks.md`.
+
+- **Loading** grows linearly with the file: about 100–130 MB/s, and about 2.6 MB of temporary memory per MB of log. **Anonymize** adds about 30–75% time and 30% allocations on large files (500 MB: 4.6 s → 8.1 s).
+- **Filtering and triage** on a loaded log stay under half a second even at 500 MB.
+- **Export** is the other heavy operation (1.3–1.5 s at 500 MB) because the whole file is built in memory.
+
+![Load time by file size](docs/benchmarks/size-load-time.svg)
+
+![Load throughput by file size](docs/benchmarks/size-load-throughput.svg)
+
+![Memory allocated while loading](docs/benchmarks/size-load-allocations.svg)
+
+![Operations on a loaded log, by file size](docs/benchmarks/size-ops-time.svg)
 
 ## Troubleshooting
 

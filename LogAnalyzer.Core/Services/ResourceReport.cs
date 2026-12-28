@@ -124,7 +124,7 @@ public static class ResourceReport
             lines.Add(new("Bytes read", load.Bytes is long bytes ? Format(bytes) : "not known"));
             lines.Add(new("Last load result", load.Succeeded ? "ok" : "failed or cancelled"));
             lines.Add(new("Anonymization (last load)",
-                load.Anonymized ? "on (about 1.5–2.5× the time, 2–3× the allocations, +10 % memory kept)" : "off"));
+                load.Anonymized ? "on (about 1.3–2× the time, 1.3–1.7× the allocations, +10 % memory kept)" : "off"));
             if (load.EstimatedEntries > 0)
             {
                 lines.Add(new("Estimated rows (last load)", EstimatedRows(load)));
