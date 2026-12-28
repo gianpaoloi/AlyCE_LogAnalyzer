@@ -226,11 +226,18 @@ GitHub Actions o uno script.
    `git rm -r docs/multipiattaforma-fase-a` in un commit separato o nello
    stesso.
 2. **[tu] Apri la PR** del branch workflow verso `main`.
-3. **[auto] CI a matrice**: `windows-latest`, `ubuntu-latest`,
-   `macos-latest` (`fail-fast: false`). È il primo controllo reale su macOS:
-   qui non c'è una macchina Apple, i test su `macos-latest` sono la verifica.
-4. **[tu] Se il job macOS (o Ubuntu) fallisce**, correggi sul branch workflow e
-   ripusha finché i tre job sono verdi. Windows resta il gate di release.
+3. **[auto] CI a matrice**: `windows-latest` e `ubuntu-latest`
+   (`fail-fast: false`). Il testing macOS è **facoltativo e manuale** dal
+   28 dicembre 2026: il job automatico `macos-latest` è stato cancellato da
+   GitHub senza partire (capacità runner arm64), quindi gira solo su richiesta
+   (patch e istruzioni in `docs/ci-macos-manuale/`, da applicare in locale
+   come la patch workflow: il connettore non ha il permesso `workflows`).
+   Dopo il merge su `main`: Actions → CI → Run workflow → spunta `run_macos`.
+   Consigliato prima di una release o dopo modifiche a percorsi specifici
+   macOS (Keychain, launcher `.command`).
+4. **[tu] Se un job CI fallisce** (Windows/Ubuntu automatici, o macOS lanciato
+   a mano), correggi sul branch e ripusha finché sono verdi. Windows resta il
+   gate di release.
 5. **[tu] Smoke test manuale** prima del merge, se hai le macchine: archivio
    estratto su Linux (launcher, caricamento per path di un log grande,
    listener UDP) e su macOS (doppio click `.command`, sblocco Gatekeeper,
@@ -238,7 +245,8 @@ GitHub Actions o uno script.
    rimanda lo smoke test macOS a dopo la prima release e dichiaralo nelle
    note.
 6. **[tu] Merge della PR workflow** su `main` (decisione tua). Da quel momento
-   CI a matrice e archivi Linux/macOS nelle release sono attivi.
+   CI Windows/Ubuntu, job macOS manuale e archivi Linux/macOS nelle release
+   sono attivi.
 
 ### B. Rilasciare la versione (processo esistente, invariato)
 

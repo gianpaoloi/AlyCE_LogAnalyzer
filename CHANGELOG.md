@@ -26,6 +26,13 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Fixed
 
+- **Live tail no longer duplicates entries on Linux.** The watcher treated a changed file
+  creation time as a rotation signal, but on Linux filesystems without a birth time .NET
+  reports the older of the last status change and the last modification as the "creation"
+  time — both move on every append, so each append restarted the tail from byte 0 and the
+  entries already seen arrived again. The creation-time signal is now used only on Windows
+  and macOS, where it is a real birth time; on Linux the head fingerprint and the shrink
+  check carry rotation detection, as they already did for the common case.
 - **Saved secrets on Linux/macOS now live in the OS keyring.** The web host stored the AI API key
   and the Grafana token/cookie under ASP.NET Core Data Protection, whose keys sit on disk
   unencrypted outside Windows. They now go into the macOS Keychain / Linux Secret Service
