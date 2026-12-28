@@ -328,8 +328,11 @@ Concept approvato dal proprietario il 28 dicembre 2026, **non ancora
 attuato**: documento di log bianco con righe indaco e pallini di severità
 verde (info), arancio (warning) e rosso (error); ala sul lato
 **destro** del documento, che lo abbraccia dal basso coprendo pulito
-l'angolo in basso a destra, divisa in **3 sfumature** distinte di viola
-(chiara in alto, media, scura in basso); sfondo navy con angoli
+l'angolo in basso a destra, divisa in **3 sfumature longitudinali**
+distinte di viola lungo il profilo dell'ala (banda sinistra chiara a
+ridosso del documento, centrale media, destra/esterna scura verso le
+punte, con separazioni curve parallele al profilo e clippate nella
+silhouette); sfondo navy con angoli
 arrotondati. Anteprima vettoriale del concept:
 [`assets/alyce-logo-concept-v1.svg`](assets/alyce-logo-concept-v1.svg)
 (riproduzione vettoriale fedele del PNG approvato 1600×1600: silhouette
