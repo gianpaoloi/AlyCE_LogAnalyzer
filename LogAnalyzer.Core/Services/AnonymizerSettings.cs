@@ -22,6 +22,12 @@ public sealed class AnonymizerSettings
     public AnonymizerSettings(AppDatabase? db = null)
     {
         _db = db;
+        if (db is not null)
+            db.Replaced += () =>
+            {
+                lock (_lock) { _config = null; _anonymizer = null; }
+                Changed?.Invoke();
+            };
     }
 
     /// <summary>Raised after <see cref="Save"/>.</summary>

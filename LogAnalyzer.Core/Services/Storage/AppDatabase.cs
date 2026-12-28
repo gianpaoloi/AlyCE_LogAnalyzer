@@ -202,6 +202,64 @@ public sealed class AppDatabase
         return connection;
     }
 
+    /// <summary>
+    /// Writes a consistent copy of the whole database to <paramref name="destinationPath"/> (which must not exist).
+    /// </summary>
+    public void ExportTo(string destinationPath)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "VACUUM INTO $path";
+        command.Parameters.AddWithValue("$path", destinationPath);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Raised after <see cref="ImportFrom"/> replaced the content, so cached settings can be read again.</summary>
+    public event Action? Replaced;
+
+    /// <summary>
+    /// Replaces the content of this database with the one in <paramref name="sourcePath"/>, a file made by
+    /// <see cref="ExportTo"/>. The file is checked first (it must be an app database, not from a newer version) and
+    /// brought to the current schema; if anything is wrong this database is left as it was.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The file is not an AlyCE database.</exception>
+    public void ImportFrom(string sourcePath)
+    {
+        // Work on a private copy: the file is migrated in place, and the user's original must stay untouched.
+        var copy = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"alyce-import-{Guid.NewGuid():N}.db");
+        File.Copy(sourcePath, copy);
+        try
+        {
+            var source = new AppDatabase(copy, _migrations);
+            try
+            {
+                using var check = source.Open();
+                using var probe = check.CreateCommand();
+                probe.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'app_meta'";
+                if (Convert.ToInt32(probe.ExecuteScalar()) == 0)
+                    throw new InvalidDataException("The file is not an AlyCE Log Analyzer database.");
+            }
+            catch (SqliteException ex)
+            {
+                throw new InvalidDataException("The file is not an AlyCE Log Analyzer database.", ex);
+            }
+
+            using (var target = Open())
+            using (var from = new SqliteConnection(new SqliteConnectionStringBuilder
+                   { DataSource = copy, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
+            {
+                from.Open();
+                from.BackupDatabase(target);
+            }
+        }
+        finally
+        {
+            try { File.Delete(copy); } catch (IOException) { /* a temp file left behind is harmless */ }
+        }
+
+        Replaced?.Invoke();
+    }
+
     /// <summary>A value kept in <c>app_meta</c>, or null when it was never set.</summary>
     public string? GetMeta(string key)
     {

@@ -1,0 +1,121 @@
+@page "/config/data"
+@inject PathHistory History
+@inject GrafanaPresetStore Grafana
+@inject LogAnalyzer.Services.Storage.AppDatabase Database
+@inject Localizer L
+@inject IJSRuntime JS
+
+<PageTitle>@(L["config.pageTitle"])</PageTitle>
+
+<RadzenText TextStyle="TextStyle.H4">@(L["config.title"])</RadzenText>
+
+<RadzenCard Variant="Variant.Outlined" class="rz-mt-3">
+    <RadzenText TextStyle="TextStyle.H6">@(L["config.data.heading"])</RadzenText>
+    <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mb-1">@(L["config.data.intro"])</RadzenText>
+    <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-mb-3">@(L["config.data.location", Database.Path])</RadzenText>
+
+    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.6rem" Wrap="FlexWrap.Wrap">
+        <RadzenButton Text="@(L["config.data.clearFolders"])" Icon="folder_off" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
+                      Click="@(() => Run(L["config.data.clearFolders"], () => History.ClearAsync(PathHistory.LogFolderKey)))" />
+        <RadzenButton Text="@(L["config.data.clearLive"])" Icon="history_toggle_off" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
+                      Click="@(() => Run(L["config.data.clearLive"], () => History.ClearAsync(PathHistory.LiveFileKey)))" />
+        <RadzenButton Text="@(L["config.data.clearFavorites"])" Icon="star_border" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
+                      Click="@(() => Run(L["config.data.clearFavorites"], () => History.ClearAsync(PathHistory.FavoriteKey)))" />
+        <RadzenButton Text="@(L["config.data.forgetGrafana"])" Icon="logout" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined"
+                      Click="@(() => Run(L["config.data.forgetGrafana"], () => Grafana.ForgetSignInAsync()))" />
+        <RadzenButton Text="@(L["config.data.deletePresets"])" Icon="delete_sweep" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined"
+                      Click="@(() => Run(L["config.data.deletePresets"], DeleteAllPresets))" />
+    </RadzenStack>
+
+    @if (_done is not null)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-success rz-mt-3">@(L["config.data.done", _done])</RadzenText>
+    }
+</RadzenCard>
+
+<RadzenCard Variant="Variant.Outlined" class="rz-mt-3">
+    <RadzenText TextStyle="TextStyle.H6">@(L["config.data.backupHeading"])</RadzenText>
+    <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mb-3">@(L["config.data.backupIntro"])</RadzenText>
+
+    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.6rem" Wrap="FlexWrap.Wrap">
+        <RadzenButton Text="@(L["config.data.export"])" Icon="download" ButtonStyle="ButtonStyle.Secondary" Click="ExportDb" />
+        <label class="rz-button rz-button-md rz-secondary rz-shade-default rz-button-icon-left cfg-import" title="@(L["config.data.importTip"])">
+            <span class="rz-button-box"><RadzenIcon Icon="upload" /><span>@(L["config.data.import"])</span></span>
+            <InputFile OnChange="ImportDb" accept=".db,.sqlite,application/octet-stream" class="cfg-import-input" />
+        </label>
+    </RadzenStack>
+
+    @if (_backupError is not null)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-text-danger rz-mt-3">@_backupError</RadzenText>
+    }
+    else if (_backupDone is not null)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-success rz-mt-3">@_backupDone</RadzenText>
+    }
+</RadzenCard>
+
+@code {
+    private const long ImportMaxBytes = 200L * 1024 * 1024;
+    private string? _backupDone;
+    private string? _backupError;
+
+    private async Task ExportDb()
+    {
+        _backupDone = _backupError = null;
+        var temp = Path.Combine(Path.GetTempPath(), $"alyce-export-{Guid.NewGuid():N}.db");
+        try
+        {
+            Database.ExportTo(temp);
+            await using var stream = new FileStream(temp, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.DeleteOnClose);
+            using var streamRef = new DotNetStreamReference(stream);
+            await JS.InvokeVoidAsync("downloadFileFromStream", $"alyce-config-{DateTime.Now:yyyyMMdd-HHmm}.db", streamRef);
+            _backupDone = L["config.data.exported"];
+        }
+        catch (Exception ex)
+        {
+            _backupError = L["config.data.backupFailed", ex.Message];
+            try { File.Delete(temp); } catch (IOException) { }
+        }
+    }
+
+    private async Task ImportDb(InputFileChangeEventArgs e)
+    {
+        _backupDone = _backupError = null;
+        var temp = Path.Combine(Path.GetTempPath(), $"alyce-upload-{Guid.NewGuid():N}.db");
+        try
+        {
+            await using (var target = File.Create(temp))
+            await using (var upload = e.File.OpenReadStream(ImportMaxBytes))
+                await upload.CopyToAsync(target);
+
+            Database.ImportFrom(temp);
+            // An export from an older build carries that build's built-in text; put the current one back.
+            LogAnalyzer.Services.Storage.BuiltInText.Apply(Database);
+            _backupDone = L["config.data.imported"];
+        }
+        catch (Exception ex)
+        {
+            _backupError = L["config.data.backupFailed", ex.Message];
+        }
+        finally
+        {
+            try { File.Delete(temp); } catch (IOException) { }
+        }
+    }
+
+
+    private string? _done;
+
+    private async Task DeleteAllPresets()
+    {
+        foreach (var preset in await Grafana.GetAsync())
+            await Grafana.DeleteAsync(preset.Name);
+    }
+
+    private async Task Run(string label, Func<Task> action)
+    {
+        await action();
+        _done = label;
+    }
+}

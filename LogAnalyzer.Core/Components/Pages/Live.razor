@@ -206,13 +206,14 @@
     /// shared with Network Live Watch — see <see cref="LiveEntryBuffer"/> for the limits that keep a
     /// long watch flat. Per page, so leaving and coming back starts from an empty grid.
     /// </summary>
-    private readonly LiveEntryBuffer _buffer = new();
+    private LiveEntryBuffer _buffer = default!;
 
     private List<string> _recentFiles = new();
     private bool _starting;     // guards against a second Start while a slow path is being opened
 
     protected override void OnInitialized()
     {
+        _buffer = new LiveEntryBuffer(State.LiveBufferSize);
         // Seed the default path only the first time (so a user-edited path survives navigation).
         // The folder itself, not a made-up file name inside it: this used to append a hardcoded
         // "all_2026-06-30.log", so the first Start always failed on a file that never existed.
@@ -220,8 +221,10 @@
         if (string.IsNullOrEmpty(State.LivePath))
             State.LivePath = Config["LogAnalyzer:DefaultLogFolder"];
         // The buffer is per-page, so a fresh page has nothing to hold still: follow the tail again
-        // even if auto-scroll was off when the user navigated away.
-        State.LiveAutoScroll = true;
+        // even if auto-scroll was off when the user navigated away — unless the configuration says
+        // a new page should start paused.
+        State.LiveAutoScroll = State.LiveAutoScrollOnOpen;
+        _buffer.Freeze(!State.LiveAutoScroll);
         // The text filter does survive navigation, so the buffer has to start out agreeing with the box.
         _buffer.TextFilter = State.LiveText;
 

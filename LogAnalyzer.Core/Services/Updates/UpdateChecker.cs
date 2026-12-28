@@ -25,10 +25,14 @@ public sealed class UpdateChecker : IDisposable
     /// </summary>
     private const string ApiVersion = "2022-11-28";
 
-    private readonly UpdateOptions _options;
+    private UpdateOptions _options;
+    private readonly UpdateOptions _defaults;
+    private readonly Storage.AppDatabase? _db;
     private readonly HttpClient _http;
     private readonly ReleaseVersion? _current;
     private readonly string _currentText;
+
+    private const string StoredKey = "updates.options";
 
     // One check at a time, and the result reused until it goes stale. A gate rather than a lock
     // because the work inside is asynchronous.
@@ -44,11 +48,21 @@ public sealed class UpdateChecker : IDisposable
     /// The version to compare against, defaulting to the running build's. Also a test seam: without
     /// it, a test's expectations would depend on the version of whatever assembly runs it.
     /// </param>
+    /// <param name="db">Where the settings edited in the app are kept; they win over <paramref name="options"/>. Null keeps none.</param>
     public UpdateChecker(UpdateOptions? options = null,
                          HttpMessageHandler? handler = null,
-                         string? currentVersion = null)
+                         string? currentVersion = null,
+                         Storage.AppDatabase? db = null)
     {
-        _options = options ?? new UpdateOptions();
+        _defaults = options ?? new UpdateOptions();
+        _db = db;
+        _options = LoadStored() ?? _defaults;
+        if (db is not null)
+            db.Replaced += () =>
+            {
+                _options = LoadStored() ?? _defaults;
+                _nextCheckAfter = DateTimeOffset.MinValue;
+            };
         _currentText = currentVersion ?? AppVersion.Display;
         _current = ReleaseVersion.TryParse(_currentText, out var parsed) ? parsed : null;
 
@@ -67,6 +81,60 @@ public sealed class UpdateChecker : IDisposable
 
     /// <summary>The settings in force, so the UI can link to the right repository.</summary>
     public UpdateOptions Options => _options;
+
+    /// <summary>The settings from configuration, which "reset" returns to.</summary>
+    public UpdateOptions Defaults => _defaults;
+
+    /// <summary>Raised after <see cref="Configure"/>.</summary>
+    public event Action? OptionsChanged;
+
+    private sealed record Stored(bool Enabled, string? Repository, double CheckIntervalHours);
+
+    private UpdateOptions? LoadStored()
+    {
+        try
+        {
+            if (_db?.GetMeta(StoredKey) is { Length: > 0 } json
+                && System.Text.Json.JsonSerializer.Deserialize<Stored>(json) is { } s)
+                return _defaults with
+                {
+                    Enabled = s.Enabled,
+                    Repository = IsValidRepository(s.Repository) ? s.Repository!.Trim() : _defaults.Repository,
+                    CheckInterval = s.CheckIntervalHours > 0 ? TimeSpan.FromHours(Math.Min(s.CheckIntervalHours, 24 * 30)) : _defaults.CheckInterval,
+                };
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            // An unreadable stored value must not stop the app: use the configured settings.
+        }
+
+        return null;
+    }
+
+    /// <summary>True for an <c>owner/name</c> repository, the only form the releases URL is built from.</summary>
+    public static bool IsValidRepository(string? value) =>
+        value is not null && System.Text.RegularExpressions.Regex.IsMatch(value.Trim(), @"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$");
+
+    /// <summary>
+    /// Applies and stores new settings (switch, repository, hours between checks). The next call to
+    /// <see cref="CheckAsync"/> goes to the network again. The request timeout is not editable.
+    /// </summary>
+    /// <exception cref="ArgumentException">The repository is not of the form owner/name.</exception>
+    public void Configure(bool enabled, string repository, double checkIntervalHours)
+    {
+        if (!IsValidRepository(repository))
+            throw new ArgumentException("The repository must be written as owner/name.", nameof(repository));
+
+        var hours = Math.Clamp(checkIntervalHours, 1.0 / 60, 24 * 30);
+        _db?.SetMeta(StoredKey, System.Text.Json.JsonSerializer.Serialize(new Stored(enabled, repository.Trim(), hours)));
+        _options = _defaults with { Enabled = enabled, Repository = repository.Trim(), CheckInterval = TimeSpan.FromHours(hours) };
+        _nextCheckAfter = DateTimeOffset.MinValue;
+        OptionsChanged?.Invoke();
+    }
+
+    /// <summary>Goes back to the configured settings.</summary>
+    public void ResetOptions() =>
+        Configure(_defaults.Enabled, _defaults.Repository, _defaults.CheckInterval.TotalHours);
 
     /// <summary>The running build's version as displayed, even when it could not be parsed.</summary>
     public string CurrentVersion => _currentText;

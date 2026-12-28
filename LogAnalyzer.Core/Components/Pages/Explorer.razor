@@ -192,7 +192,7 @@ else
             }
             <RadzenText TextStyle="TextStyle.Body2" class="rz-mb-2">@L["explorer.entries", _filtered.Count.ToString("N0")]</RadzenText>
 
-            <RadzenDataGrid @ref="_grid" Data="@_filtered" TItem="LogEntry" AllowPaging="true" PageSize="50"
+            <RadzenDataGrid @ref="_grid" Data="@_filtered" TItem="LogEntry" AllowPaging="true" PageSize="@State.ExplorerPageSize"
                             AllowSorting="true"
                             Density="Density.Compact" PagerHorizontalAlign="HorizontalAlign.Center"
                             RowSelect="OpenDetail" AllowColumnResize="true"

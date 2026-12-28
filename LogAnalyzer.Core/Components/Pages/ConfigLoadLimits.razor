@@ -1,0 +1,87 @@
+@page "/config/load-limits"
+@inject LoadLimitsSettings Limits
+@inject Localizer L
+
+<PageTitle>@(L["config.pageTitle"])</PageTitle>
+
+<RadzenText TextStyle="TextStyle.H4">@(L["config.title"])</RadzenText>
+
+<RadzenCard Variant="Variant.Outlined" class="rz-mt-3">
+    <RadzenText TextStyle="TextStyle.H6">@(L["config.limits.heading"])</RadzenText>
+    <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mb-3">@(L["config.limits.intro"])</RadzenText>
+
+    <RadzenStack Gap="0.8rem" class="rz-mb-3">
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenNumeric TValue="int" @bind-Value="_warnPct" Min="0" Max="100" Name="limWarn" Style="width:110px" />
+            <RadzenLabel Text="@(L["config.limits.warn"])" Component="limWarn" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenNumeric TValue="int" @bind-Value="_confirmPct" Min="0" Max="100" Name="limConfirm" Style="width:110px" />
+            <RadzenLabel Text="@(L["config.limits.confirm"])" Component="limConfirm" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenNumeric TValue="int" @bind-Value="_blockPct" Min="0" Max="100" Name="limBlock" Style="width:110px" />
+            <RadzenLabel Text="@(L["config.limits.block"])" Component="limBlock" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenNumeric TValue="long" @bind-Value="_warnEntries" Min="0" Name="limEntries" Style="width:160px" />
+            <RadzenLabel Text="@(L["config.limits.warnEntries"])" Component="limEntries" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenCheckBox @bind-Value="_allowOverride" Name="limOverride" />
+            <RadzenLabel Text="@(L["config.limits.allowOverride"])" Component="limOverride" />
+        </RadzenStack>
+    </RadzenStack>
+
+    @if (_saved)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-success">@(L["config.limits.saved"])</RadzenText>
+    }
+
+    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.6rem" class="rz-mt-3">
+        <RadzenButton Text="@(L["config.save"])" Icon="save" Click="Save" ButtonStyle="ButtonStyle.Primary" />
+        <RadzenButton Text="@(L["config.resetDefault"])" Icon="restart_alt" Click="ResetToDefault" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined"
+                      title="@(L["config.limits.resetTip"])" />
+    </RadzenStack>
+</RadzenCard>
+
+@code {
+    private int _warnPct;
+    private int _confirmPct;
+    private int _blockPct;
+    private long _warnEntries;
+    private bool _allowOverride;
+    private bool _saved;
+
+    protected override void OnInitialized() => Show(Limits.Current);
+
+    private void Show(LoadGuardrailOptions o)
+    {
+        _warnPct = (int)Math.Round(o.WarnFraction * 100);
+        _confirmPct = (int)Math.Round(o.ConfirmFraction * 100);
+        _blockPct = (int)Math.Round(o.BlockFraction * 100);
+        _warnEntries = o.WarnEntries;
+        _allowOverride = o.AllowOverrideBlock;
+    }
+
+    private void Save()
+    {
+        // Saving keeps warn ≤ confirm ≤ block, so show what was really stored.
+        var saved = Limits.Save(new LoadGuardrailOptions
+        {
+            WarnFraction = _warnPct / 100.0,
+            ConfirmFraction = _confirmPct / 100.0,
+            BlockFraction = _blockPct / 100.0,
+            WarnEntries = _warnEntries,
+            AllowOverrideBlock = _allowOverride,
+        });
+        Show(saved);
+        _saved = true;
+    }
+
+    private void ResetToDefault()
+    {
+        Show(Limits.Reset());
+        _saved = true;
+    }
+}

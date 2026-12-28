@@ -1,0 +1,109 @@
+@page "/config/live"
+@inject PreferencesSettings Prefs
+@inject SessionState State
+@inject Localizer L
+
+<PageTitle>@(L["config.pageTitle"])</PageTitle>
+
+<RadzenText TextStyle="TextStyle.H4">@(L["config.title"])</RadzenText>
+
+<RadzenCard Variant="Variant.Outlined" class="rz-mt-3">
+    <RadzenText TextStyle="TextStyle.H6">@(L["config.live.heading"])</RadzenText>
+    <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mb-3">@(L["config.live.intro"])</RadzenText>
+
+    <RadzenStack Gap="0.8rem" class="rz-mb-3">
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenCheckBox @bind-Value="_fromStart" Name="cfgFromStart" />
+            <RadzenLabel Text="@(L["config.live.fromStart"])" Component="cfgFromStart" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenCheckBox @bind-Value="_liveAutoScroll" Name="cfgLiveScroll" />
+            <RadzenLabel Text="@(L["config.live.autoScrollLive"])" Component="cfgLiveScroll" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenCheckBox @bind-Value="_networkAutoScroll" Name="cfgNetScroll" />
+            <RadzenLabel Text="@(L["config.live.autoScrollNetwork"])" Component="cfgNetScroll" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenNumeric TValue="int" @bind-Value="_bufferSize" Min="@LiveEntryBuffer.MinKeptLimit" Max="@LiveEntryBuffer.MaxKeptLimit" Name="cfgBuffer" Style="width:130px" />
+            <RadzenLabel Text="@(L["config.live.bufferSize"])" Component="cfgBuffer" title="@(L["config.live.bufferTip"])" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenNumeric TValue="int" @bind-Value="_port" Min="1" Max="65535" ShowUpDown="false" Name="cfgPort" Style="width:130px" />
+            <RadzenLabel Text="@(L["config.live.port"])" Component="cfgPort" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenCheckBox @bind-Value="_allInterfaces" Name="cfgAllIf" />
+            <RadzenLabel Text="@(L["config.live.allInterfaces"])" Component="cfgAllIf" title="@(L["config.live.allInterfacesTip"])" />
+        </RadzenStack>
+    </RadzenStack>
+
+    @if (_saved)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-success">@(L["config.prefs.saved"])</RadzenText>
+    }
+
+    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.6rem" class="rz-mt-3">
+        <RadzenButton Text="@(L["config.save"])" Icon="save" Click="Save" ButtonStyle="ButtonStyle.Primary" />
+        <RadzenButton Text="@(L["config.resetDefault"])" Icon="restart_alt" Click="ResetToDefault" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined" />
+    </RadzenStack>
+</RadzenCard>
+
+@code {
+    private bool _fromStart;
+    private bool _liveAutoScroll;
+    private bool _networkAutoScroll;
+    private int _bufferSize;
+    private int _port;
+    private bool _allInterfaces;
+    private bool _saved;
+
+    protected override void OnInitialized() => Show(Prefs.Current);
+
+    private void Show(Preferences p)
+    {
+        _fromStart = p.LiveFromStart;
+        _liveAutoScroll = p.LiveAutoScroll;
+        _networkAutoScroll = p.NetworkAutoScroll;
+        _bufferSize = p.LiveBufferSize;
+        _port = p.NetworkPort;
+        _allInterfaces = p.NetworkAllInterfaces;
+    }
+
+    private void Save() => Apply(Prefs.Save(Prefs.Current with
+    {
+        LiveFromStart = _fromStart,
+        LiveAutoScroll = _liveAutoScroll,
+        NetworkAutoScroll = _networkAutoScroll,
+        LiveBufferSize = _bufferSize,
+        NetworkPort = _port,
+        NetworkAllInterfaces = _allInterfaces,
+    }));
+
+    private void ResetToDefault()
+    {
+        var d = new Preferences();
+        Apply(Prefs.Save(Prefs.Current with
+        {
+            LiveFromStart = d.LiveFromStart,
+            LiveAutoScroll = d.LiveAutoScroll,
+            NetworkAutoScroll = d.NetworkAutoScroll,
+            LiveBufferSize = d.LiveBufferSize,
+            NetworkPort = d.NetworkPort,
+            NetworkAllInterfaces = d.NetworkAllInterfaces,
+        }));
+    }
+
+    // The session already holds the values it started with, so the new ones are set on it too.
+    private void Apply(Preferences saved)
+    {
+        Show(saved);
+        State.LiveFromStart = saved.LiveFromStart;
+        State.LiveAutoScrollOnOpen = saved.LiveAutoScroll;
+        State.NetworkAutoScrollOnOpen = saved.NetworkAutoScroll;
+        State.LiveBufferSize = saved.LiveBufferSize;
+        State.NetworkPort = saved.NetworkPort;
+        State.NetworkAllInterfaces = saved.NetworkAllInterfaces;
+        _saved = true;
+    }
+}
