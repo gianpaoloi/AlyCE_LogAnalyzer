@@ -5,8 +5,9 @@ namespace LogAnalyzer.Services;
 /// <param name="EstimatedEntries">What the guardrail predicted for this load (0 when it made no estimate).</param>
 /// <param name="EstimatedRamBytes">Steady-state RAM the guardrail predicted for the loaded dataset (0 when it made no estimate).</param>
 /// <param name="HeapDeltaBytes">Managed heap growth across the load, a cheap RAM-per-entry calibration point (null when not measured).</param>
+/// <param name="Anonymized">The load ran with the anonymizer on, which makes it slower and allocate more (see the Resources page).</param>
 public sealed record LoadMetrics(string Source, DateTime StartedUtc, TimeSpan Duration, long Rows, long? Bytes, bool Succeeded,
-                                 long EstimatedEntries = 0, long? HeapDeltaBytes = null, long EstimatedRamBytes = 0)
+                                 long EstimatedEntries = 0, long? HeapDeltaBytes = null, long EstimatedRamBytes = 0, bool Anonymized = false)
 {
     /// <summary>Actual rows over estimated rows; null without an estimate. Near 1 means <see cref="LoadEstimator.SourceBytesPerEntry"/> is well calibrated.</summary>
     public double? EstimateAccuracy => EstimatedEntries > 0 ? (double)Rows / EstimatedEntries : null;

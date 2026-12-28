@@ -10,6 +10,7 @@
 <RadzenCard Variant="Variant.Outlined" class="rz-mt-3">
     <RadzenText TextStyle="TextStyle.H6">@(L["config.anonymizerHeading"])</RadzenText>
     <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mb-3">@(L["config.anonymizerIntro"])</RadzenText>
+    <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" class="rz-mb-3">@(L["config.anonymizerCost"])</RadzenAlert>
 
     <RadzenStack Gap="0.5rem" class="rz-mb-3">
         @foreach (var category in Categories)

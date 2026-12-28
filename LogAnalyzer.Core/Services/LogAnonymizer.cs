@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Buffers;
+using System.Text;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
@@ -139,12 +141,33 @@ public sealed class LogAnonymizer
         @"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\.?\d)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, MatchTimeout);
 
+    // Past this many listed values the alternation is left interpreted: compiling a huge one costs more than it saves.
+    private const int CompileUpToValues = 500;
+    private const int MaxCachedFields = 50_000;
+    private const int MaxCachedFieldLength = 256;
+
+    /// <summary>
+    /// A pattern plus a cheap vectorized pre-check. Most lines contain none of the listed values, so the regex
+    /// (and the allocations of its replace) only runs when the pre-check finds a candidate.
+    /// </summary>
+    private sealed record Needle(Regex Rx, SearchValues<string> Quick, SpanEvaluator Evaluator)
+    {
+        public string Apply(string text) =>
+            text.AsSpan().ContainsAny(Quick) ? ReplaceMatches(Rx, text, Evaluator) : text;
+    }
+
     private readonly List<(Regex Rx, string Replacement)> _rules = new();
     private readonly Regex? _keepEmails;
-    private readonly List<(Regex Rx, Dictionary<string, string> Map)> _literals = new();
+    private readonly List<Needle> _literals = new();
     private readonly bool _allUsers;
     private readonly bool _allIps;
-    private readonly Regex? _usersRx;
+    private readonly Needle? _usersRx;
+    private readonly SpanEvaluator _emailEvaluator;
+    private readonly SpanEvaluator _ipEvaluator;
+    private readonly ConcurrentDictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> _emailLookup;
+    private readonly ConcurrentDictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> _ipLookup;
+    private readonly ConcurrentDictionary<string, string> _fieldCache = new(StringComparer.Ordinal);
+    private int _fieldCacheSize;
     private readonly Dictionary<string, string> _userMap = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _ipMap = new(StringComparer.Ordinal);
 
@@ -167,15 +190,20 @@ public sealed class LogAnonymizer
 
     private LogAnonymizer(AnonymizerConfig config)
     {
+        _emailEvaluator = EvaluateEmail;
+        _ipEvaluator = EvaluateIp;
+        _emailLookup = _emails.GetAlternateLookup<ReadOnlySpan<char>>();
+        _ipLookup = _dynamicIps.GetAlternateLookup<ReadOnlySpan<char>>();
+
         foreach (var rule in config.Regex)
         {
-            try { _rules.Add((new Regex(rule.Pattern, RegexOptions.CultureInvariant, MatchTimeout), rule.Replacement)); }
+            try { _rules.Add((new Regex(rule.Pattern, RegexOptions.CultureInvariant | RegexOptions.Compiled, MatchTimeout), rule.Replacement)); }
             catch (ArgumentException ex) { throw new ArgumentException($"Invalid regex \"{rule.Pattern}\": {ex.Message}", ex); }
         }
 
         if (config.KeepEmails is { } keep)
         {
-            try { _keepEmails = new Regex(keep, RegexOptions.CultureInvariant, MatchTimeout); }
+            try { _keepEmails = new Regex(keep, RegexOptions.CultureInvariant | RegexOptions.Compiled, MatchTimeout); }
             catch (ArgumentException ex) { throw new ArgumentException($"Invalid keepEmails regex: {ex.Message}", ex); }
         }
 
@@ -200,14 +228,14 @@ public sealed class LogAnonymizer
             var map = new Dictionary<string, string>(replaceAll ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
             for (var i = 0; i < distinct.Count; i++) map.TryAdd(distinct[i], $"{label}-{i + 1}");
 
-            _literals.Add((BuildAlternation(distinct, ignoreCase: replaceAll, wholeWord: !replaceAll), map));
+            _literals.Add(BuildNeedle(distinct, map, ignoreCase: replaceAll, wholeWord: !replaceAll));
         }
 
         _allUsers = config.ReplaceAllUsers;
         var users = config.Users.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         for (var i = 0; i < users.Count; i++) _userMap[users[i]] = $"user-{i + 1}";
         _userCounter = users.Count;
-        if (users.Count > 0) _usersRx = BuildAlternation(users, ignoreCase: true, wholeWord: true);
+        if (users.Count > 0) _usersRx = BuildNeedle(users, _userMap, ignoreCase: true, wholeWord: true);
 
         _allIps = config.ReplaceAllIps;
         foreach (var (real, fake) in config.Ips) _ipMap[real.Trim()] = fake;
@@ -223,14 +251,60 @@ public sealed class LogAnonymizer
         return label == "customers" ? "company" : label;
     }
 
-    private static Regex BuildAlternation(IEnumerable<string> values, bool ignoreCase, bool wholeWord)
+    private static Needle BuildNeedle(List<string> values, Dictionary<string, string> map, bool ignoreCase, bool wholeWord)
     {
         // Longest first, so a value that contains another one wins over it.
         var body = string.Join("|", values.OrderByDescending(v => v.Length).Select(Regex.Escape));
         var pattern = wholeWord ? $@"(?<!\w)(?:{body})(?!\w)" : $"(?:{body})";
-        var options = RegexOptions.CultureInvariant | (ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None);
-        return new Regex(pattern, options, MatchTimeout);
+        var options = RegexOptions.CultureInvariant
+            | (ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None)
+            | (values.Count <= CompileUpToValues ? RegexOptions.Compiled : RegexOptions.None);
+        var rx = new Regex(pattern, options, MatchTimeout);
+        var quick = SearchValues.Create(values.ToArray(), ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        var lookup = map.GetAlternateLookup<ReadOnlySpan<char>>();
+        return new Needle(rx, quick, span => lookup.TryGetValue(span, out var stand) ? stand : span.ToString());
     }
+
+    /// <summary>
+    /// Anonymizes a short, highly repeated field (logger, thread id, correlation id). The same few values come back on
+    /// every line, so the result is remembered; the memory is bounded by <see cref="MaxCachedFields"/> entries.
+    /// </summary>
+    public string? Field(string? text)
+    {
+        if (string.IsNullOrEmpty(text) || text.Length > MaxCachedFieldLength) return Text(text);
+        if (_fieldCache.TryGetValue(text, out var hit)) return hit;
+
+        var result = Text(text) ?? "";
+        if (Volatile.Read(ref _fieldCacheSize) < MaxCachedFields && _fieldCache.TryAdd(text, result))
+            Interlocked.Increment(ref _fieldCacheSize);
+        return result;
+    }
+
+    /// <summary>Replaces whole-word, case-insensitive occurrences without building a regex per call (user names are many).</summary>
+    private static string ReplaceWord(string text, string word, string replacement)
+    {
+        var index = text.IndexOf(word, StringComparison.OrdinalIgnoreCase);
+        if (index < 0) return text;
+
+        StringBuilder? sb = null;
+        var copied = 0;
+        while (index >= 0)
+        {
+            var end = index + word.Length;
+            if ((index == 0 || !IsWordChar(text[index - 1])) && (end == text.Length || !IsWordChar(text[end])))
+            {
+                sb ??= new StringBuilder(text.Length);
+                sb.Append(text, copied, index - copied).Append(replacement);
+                copied = end;
+            }
+
+            index = end >= text.Length ? -1 : text.IndexOf(word, end, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return sb is null ? text : sb.Append(text, copied, text.Length - copied).ToString();
+    }
+
+    private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_';
 
     /// <summary>
     /// Anonymizes free text. <paramref name="knownUser"/> is the entry's own user name: when "all users" is on it is
@@ -242,24 +316,21 @@ public sealed class LogAnonymizer
 
         try
         {
-            foreach (var (rx, replacement) in _rules) text = rx.Replace(text, replacement);
+            foreach (var (rx, replacement) in _rules)
+                if (rx.IsMatch(text)) text = rx.Replace(text, replacement);
 
-            if (text.Contains('@')) text = EmailRx.Replace(text, EvaluateEmail);
+            if (text.Contains('@')) text = ReplaceMatches(EmailRx, text, _emailEvaluator);
 
-            foreach (var (rx, map) in _literals)
-                text = rx.Replace(text, m => map.TryGetValue(m.Value, out var stand) ? stand : m.Value);
+            foreach (var literal in _literals) text = literal.Apply(text);
 
-            if (_usersRx is not null)
-                text = _usersRx.Replace(text, m => _userMap.TryGetValue(m.Value, out var stand) ? stand : m.Value);
+            if (_usersRx is not null) text = _usersRx.Apply(text);
 
-            if (_allUsers && !string.IsNullOrEmpty(knownUser) && !_userMap.ContainsKey(knownUser)
-                && text.Contains(knownUser, StringComparison.OrdinalIgnoreCase))
-            {
-                text = Regex.Replace(text, $@"(?<!\w){Regex.Escape(knownUser)}(?!\w)", PseudonymForUser(knownUser),
-                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
-            }
+            if (_allUsers && !string.IsNullOrEmpty(knownUser) && !_userMap.ContainsKey(knownUser))
+                text = ReplaceWord(text, knownUser, PseudonymForUser(knownUser));
 
-            if (_allIps || _ipMap.Count > 0) text = IpRx.Replace(text, EvaluateIp);
+            // An address needs a dot and a digit; skipping the regex for the many lines without them saves most of its cost.
+            if ((_allIps || _ipMap.Count > 0) && text.Contains('.') && text.AsSpan().IndexOfAnyInRange('0', '9') >= 0)
+                text = ReplaceMatches(IpRx, text, _ipEvaluator);
         }
         catch (RegexMatchTimeoutException)
         {
@@ -299,22 +370,45 @@ public sealed class LogAnonymizer
             ? listed
             : _dynamicUsers.GetOrAdd(user, _ => $"user-{Interlocked.Increment(ref _userCounter)}");
 
-    private string EvaluateEmail(Match match)
+    private string EvaluateEmail(ReadOnlySpan<char> email)
     {
-        if (_keepEmails is not null && _keepEmails.IsMatch(match.Value)) return match.Value;
-        return _emails.GetOrAdd(match.Value, _ => $"email-{Interlocked.Increment(ref _emailCounter)}@example.test");
+        if (_keepEmails is not null && _keepEmails.IsMatch(email)) return email.ToString();
+        if (_emailLookup.TryGetValue(email, out var known)) return known;
+        return _emails.GetOrAdd(email.ToString(), _ => $"email-{Interlocked.Increment(ref _emailCounter)}@example.test");
     }
 
-    private string EvaluateIp(Match match)
+    private string EvaluateIp(ReadOnlySpan<char> ip)
     {
-        var ip = match.Value;
-        if (_ipMap.TryGetValue(ip, out var mapped)) return mapped;
-        if (!_allIps || ip == "0.0.0.0" || ip.StartsWith("127.", StringComparison.Ordinal)) return ip;
+        if (_ipMap.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(ip, out var mapped)) return mapped;
+        if (!_allIps || ip.SequenceEqual("0.0.0.0") || ip.StartsWith("127.", StringComparison.Ordinal)) return ip.ToString();
+        if (_ipLookup.TryGetValue(ip, out var known)) return known;
 
-        return _dynamicIps.GetOrAdd(ip, _ =>
+        return _dynamicIps.GetOrAdd(ip.ToString(), _ =>
         {
             var n = Interlocked.Increment(ref _ipCounter) - 1;
             return string.Create(CultureInfo.InvariantCulture, $"10.255.{n / 250 % 250 + 1}.{n % 250 + 1}");
         });
+    }
+
+    private delegate string SpanEvaluator(ReadOnlySpan<char> match);
+
+    [ThreadStatic] private static StringBuilder? _scratch;
+
+    /// <summary>
+    /// <see cref="Regex.Replace(string, MatchEvaluator)"/> allocates a Match per hit and a delegate per call; this walks the
+    /// matches without allocating and only builds a new string when something was actually replaced.
+    /// </summary>
+    private static string ReplaceMatches(Regex rx, string text, SpanEvaluator evaluate)
+    {
+        StringBuilder? sb = null;
+        var copied = 0;
+        foreach (var match in rx.EnumerateMatches(text))
+        {
+            sb ??= (_scratch ??= new StringBuilder()).Clear();
+            sb.Append(text, copied, match.Index - copied).Append(evaluate(text.AsSpan(match.Index, match.Length)));
+            copied = match.Index + match.Length;
+        }
+
+        return sb is null ? text : sb.Append(text, copied, text.Length - copied).ToString();
     }
 }

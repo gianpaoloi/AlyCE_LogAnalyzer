@@ -122,9 +122,9 @@ public sealed class LogParser
             message = anonymizer.Text(message, username);
             company = anonymizer.Company(company);
             environment = anonymizer.Environment(environment);
-            threadId = anonymizer.Text(threadId);
-            cid = anonymizer.Text(cid);
-            logger = anonymizer.Text(logger);
+            threadId = anonymizer.Field(threadId);
+            cid = anonymizer.Field(cid);
+            logger = anonymizer.Field(logger);
             username = anonymizer.User(username);
 
             // The source name (file names inside a ZIP often carry the customer) is the same for a whole file, so it is cached.

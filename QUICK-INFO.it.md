@@ -298,6 +298,17 @@ La versione dello schema è memorizzata nel file stesso (`user_version` di SQLit
 
 Non sono in questo database: il cookie di sessione di Grafana e i percorsi recenti. Il cookie è cifrato e resta nel profilo del browser, perché ogni sessione ne richiede uno nuovo. Anche i percorsi recenti restano lì, quindi nessuno dei due si sposta con il file.
 
+### Costo dell'anonimizzatore
+
+Selezionando **Anonimizza** durante il caricamento ogni riga viene riscritta, quindi il caricamento è più lento e usa più risorse. Misurato su un log di 400.000 righe (~100 MB) con un insieme tipico di regole (e-mail, IP, host, utenti, clienti):
+
+| | Tempo | Memoria allocata durante il caricamento | Memoria mantenuta dopo |
+|---|---|---|---|
+| Anonimizza disattivo | 1× | 1× | 1× |
+| Anonimizza attivo | circa 1,5–2,5× | circa 2–3× | circa +10 % |
+
+Le allocazioni extra sono temporanee (le recupera il garbage collector); il picco del working set cambia di poco. Il costo cresce con il numero di righe, la lunghezza dei messaggi e il numero di regole regex personalizzate; una regola che non trova nulla viene saltata rapidamente. La pagina **Risorse** mostra se l'ultimo caricamento è stato anonimizzato, accanto a durata e righe al secondo, per fare il confronto. **Anonimizza** sui log già caricati (Explorer → Avanzate) paga lo stesso costo una volta e tiene in memoria entrambe le copie delle voci fino alla fine.
+
 ### Modificare un'impostazione a mano
 
 Alcune impostazioni non hanno ancora un editor nell'app. Ad esempio, i prompt di sistema dell'AI sono righe della tabella `ai_prompt`, una per prompt e lingua. I nomi sono `cluster`, `overview`, `spike`, `incident`, `query`, `issue`, `entry` e `triage`.
