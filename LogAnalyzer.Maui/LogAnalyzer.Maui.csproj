@@ -19,6 +19,7 @@
 
         <!-- App Identifier -->
         <ApplicationId>com.teamsystem.alyce.loganalyzer</ApplicationId>
+        <ApplicationIcon Condition="$(TargetFramework.Contains('-windows'))">alyce.ico</ApplicationIcon>
 
         <!-- Versions -->
         <!-- Fallback only: the release workflow overrides both with the git tag (see README
