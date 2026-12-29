@@ -27,6 +27,7 @@ AppUpdatesURL={#MyAppURL}
 DefaultDirName={localappdata}\TeamSystem\AlyCE Log Analyzer
 DefaultGroupName=TeamSystem\AlyCE Log Analyzer
 AllowNoIcons=yes
+SetupIconFile=alyce.ico
 OutputDir=..\dist
 OutputBaseFilename=AlyCE-LogAnalyzer-Setup-{#MyAppVersion}
 Compression=lzma

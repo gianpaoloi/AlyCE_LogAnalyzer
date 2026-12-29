@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8B3DF5" />
+      <stop offset="100%" stop-color="#7B2CBF" />
+    </linearGradient>
+
+    
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F7F7FB" />
+      <stop offset="100%" stop-color="#FFFFFF" />
+    </linearGradient>
+
+    
+    <linearGradient id="wingSpine" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6D28D9" />
+      <stop offset="45%" stop-color="#8B3DF5" />
+      <stop offset="100%" stop-color="#A78BFA" />
+    </linearGradient>
+
+    
+    <linearGradient id="feather1" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6D28D9" />
+      <stop offset="55%" stop-color="#7C3AED" />
+      <stop offset="100%" stop-color="#9F67FF" />
+    </linearGradient>
+
+    <linearGradient id="feather2" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#5B21B6" />
+      <stop offset="50%" stop-color="#6338F2" />
+      <stop offset="100%" stop-color="#8B5CF6" />
+    </linearGradient>
+
+    <linearGradient id="feather3" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4338CA" />
+      <stop offset="55%" stop-color="#4F46E5" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+
+    <linearGradient id="feather4" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3730A3" />
+      <stop offset="60%" stop-color="#3B42F6" />
+      <stop offset="100%" stop-color="#4F46E5" />
+    </linearGradient>
+
+    <linearGradient id="feather5" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2E1A80" />
+      <stop offset="65%" stop-color="#3730A3" />
+      <stop offset="100%" stop-color="#4338CA" />
+    </linearGradient>
+
+    
+    <clipPath id="cardClip">
+      <rect x="106" y="102" width="222" height="278" rx="28" ry="28" />
+    </clipPath>
+  </defs>
+
+  
+  <rect x="106" y="102" width="222" height="278" rx="28" ry="28" fill="url(#cardBg)" stroke="url(#borderGrad)" stroke-width="8" />
+
+  
+  <g clip-path="url(#cardClip)">
+    
+    <circle cx="141" cy="180" r="9.5" fill="#109A50" />
+    <rect x="163" y="173" width="136" height="14" rx="7" fill="#27248A" />
+
+    
+    <circle cx="141" cy="240" r="9.5" fill="#F58220" />
+    <rect x="163" y="233" width="124" height="14" rx="7" fill="#27248A" />
+
+    
+    <circle cx="141" cy="300" r="9.5" fill="#F0000D" />
+    <rect x="163" y="293" width="106" height="14" rx="7" fill="#27248A" />
+  </g>
+
+  
+  <g>
+    
+    <path d="M 192 380
+             C 242 376, 290 364, 348 344
+             C 332 362, 304 374, 270 378
+             C 240 381, 214 381, 192 380 Z" fill="url(#feather5)" />
+
+    
+    <path d="M 188 378
+             C 238 368, 298 344, 392 292
+             C 374 322, 340 344, 298 358
+             C 258 372, 220 378, 188 378 Z" fill="url(#feather4)" />
+    <path d="M 232 364 C 282 346, 336 322, 378 298 C 344 322, 296 348, 232 364 Z" fill="#60A5FA" opacity="0.22" />
+
+    
+    <path d="M 182 376
+             C 232 356, 302 318, 422 232
+             C 406 272, 368 308, 320 332
+             C 272 356, 222 374, 182 376 Z" fill="url(#feather3)" />
+    <path d="M 226 354 C 282 324, 348 286, 408 242 C 364 282, 306 322, 226 354 Z" fill="#818CF8" opacity="0.25" />
+
+    
+    <path d="M 176 376
+             C 226 346, 294 292, 434 170
+             C 424 218, 386 266, 336 302
+             C 284 340, 224 370, 176 376 Z" fill="url(#feather2)" />
+    <path d="M 222 344 C 276 302, 348 246, 418 182 C 370 236, 306 292, 222 344 Z" fill="#A78BFA" opacity="0.28" />
+
+    
+    <path d="M 164 380
+             C 210 378, 238 350, 248 296
+             C 258 242, 300 206, 356 164
+             C 392 136, 416 108, 426 84
+             C 430 128, 410 176, 372 216
+             C 332 258, 286 296, 252 332
+             C 226 360, 198 378, 164 380 Z" fill="url(#feather1)" />
+
+    
+    <path d="M 164 380
+             C 206 378, 232 348, 242 296
+             C 252 240, 292 204, 346 164
+             C 378 140, 404 114, 426 84
+             C 410 124, 380 158, 342 190
+             C 298 228, 266 258, 254 306
+             C 242 354, 210 378, 164 380 Z" fill="url(#wingSpine)" />
+
+    
+    <path d="M 248 308 C 288 278, 336 240, 396 190 C 354 232, 308 270, 256 312 Z" fill="#1E1B4B" opacity="0.28" />
+    <path d="M 244 334 C 286 308, 336 276, 396 238 C 352 272, 306 304, 252 336 Z" fill="#1E1B4B" opacity="0.30" />
+    <path d="M 234 354 C 276 336, 324 314, 376 286 C 334 314, 290 336, 244 354 Z" fill="#1E1B4B" opacity="0.28" />
+    <path d="M 220 368 C 258 358, 298 346, 336 332 C 304 348, 266 360, 228 368 Z" fill="#1E1B4B" opacity="0.25" />
+  </g>
+</svg>
