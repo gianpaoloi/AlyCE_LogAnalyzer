@@ -8,6 +8,7 @@ text you explicitly send to an AI provider from the Triage page (the AI link in 
 On Windows it is a desktop app built with .NET MAUI + Blazor Hybrid; on Linux and macOS it runs
 as the self-hosted web build in your browser (see [Linux and macOS](#linux-and-macos)).
 Self-contained on every platform: no .NET runtime to install.
+A companion command-line tool, `ala`, anonymizes logs without opening the UI (see [Command line](#command-line-anonymize-logs-without-the-ui)).
 
 ![The Overview page: entry counts, error and warning totals, time span, and log volume stacked by level](docs/screenshots/01-overview.png)
 
@@ -166,6 +167,8 @@ menu on the left.
   stream in while the download runs, and Cancel keeps what is loaded
 - Remembered Grafana sign-in, protected by the OS credential store (DPAPI on Windows, Keychain on
   macOS, Secret Service on Linux), plus saved import presets
+- Command-line tool `ala` (included in every download) that anonymizes files, folders and ZIPs without the UI —
+  see [Command line](#command-line-anonymize-logs-without-the-ui)
 - Tells you when a new version has been released, and installs it for you
 
 ## System Requirements
@@ -245,7 +248,9 @@ the terminal. If your extractor dropped the executable bit from the script, star
 by design, so it is not reachable from the network.
 
 The archive also contains the command-line tool (`cli/` plus the `ala` wrapper), e.g.
-`./ala anonymize app.log`; see [Command line](#command-line-anonymize-logs-without-the-ui). from the Windows desktop app:
+`./ala anonymize app.log`; see [Command line](#command-line-anonymize-logs-without-the-ui).
+
+Differences from the Windows desktop app:
 
 - **No `.log` file association** — double-clicking a log file does not open the app. Load files by
   path with the built-in file browser, or drag them onto the page; drag & drop uploads the file
