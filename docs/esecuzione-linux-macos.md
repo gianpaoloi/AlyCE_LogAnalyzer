@@ -358,7 +358,13 @@ Sono previste **tre varianti** del logo:
   splash e usi su sfondi vari. Il documento ha un bordo viola
   (`#8a2be1`, come in `icona_trasparente.ico`, aggiunto il 29 dicembre
   2026) così resta definito anche su fondo chiaro; verificare comunque
-  il contrasto su tema chiaro e scuro all'attuazione.
+  il contrasto su tema chiaro e scuro all'attuazione. Sempre il
+  29 dicembre 2026 l'ala di questa variante è stata ridisegnata il più
+  simile possibile a quella dell'ico: ala piumata larga a strati con
+  separazioni tra le piume, gradiente viola lucido e riflesso; è una
+  ricostruzione vettoriale, la resa lucida dell'ico resta approssimata.
+  Le varianti navy e favicon mantengono per ora l'ala stilizzata
+  approvata: all'attuazione decidere se allinearle.
 - **Semplificata per favicon 16×16**:
   [`assets/alyce-logo-favicon-16.svg`](assets/alyce-logo-favicon-16.svg)
   — preparata il 28 dicembre 2026 dopo la prova di leggibilità (a 16 px
