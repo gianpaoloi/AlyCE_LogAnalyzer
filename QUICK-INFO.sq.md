@@ -379,6 +379,29 @@ ala anonymize C:\logs\*.log --in-place --backup -c rules.json
 ala anonymize 2026-06-30.zip -o clean.zip -c rules.json
 ```
 
+Shembull `rules.json` (çdo seksion është opsional):
+
+```json
+{
+  "literals": {
+    "real-app-hosts": ["app-srv.example.test"],
+    "realcustomers": ["acmegroup"]
+  },
+  "users": ["j.doe", "a.smith"],
+  "ips": { "192.0.2.50": "203.0.113.10" },
+  "regex": [
+    { "pattern": "(?i)\\bDOE JOHN\\b", "replacement": "ROSSI MARIO" }
+  ],
+  "keepEmails": "(?i)^maintainer@"
+}
+```
+
+- `literals` — vlera reale për t'u fshehur, të grupuara sipas një emri kategorie që zgjedh ti. Çdo vlerë bëhet `<kategoria>-N` (`app-srv.example.test` → `real-app-hosts-1`), gjithmonë e njëjta. Çdo shfaqje zëvendësohet, pa dallim shkronjash të mëdha/vogla dhe edhe brenda fjalëve më të gjata; me `--exact-literals` vetëm fjalë të plota.
+- `users` — emra përdoruesish për t'u fshehur; secili bëhet `user-N`.
+- `ips` — adresa IPv4 reale → adresa e shfaqur në vend të saj. Adresat e tjera zëvendësohen automatikisht (veç me `--keep-ips`).
+- `regex` — rregulla të personalizuara, të zbatuara të parat. `pattern` është shprehje e rregullt .NET (në JSON dyfisho backslash-et), `replacement` teksti i ri; `$1` tregon grupin e parë.
+- `keepEmails` — shprehje e rregullt: adresat e-mail që përputhen mbeten të pandryshuara, të gjitha të tjerat zëvendësohen.
+
 Mirë është ta dish:
 
 - E njëjta vlerë merr të njëjtin zëvendësues në të gjithë skedarët e një ekzekutimi, ndaj skedarët mbeten të lidhshëm me njëri-tjetrin.

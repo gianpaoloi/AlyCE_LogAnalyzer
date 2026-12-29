@@ -379,6 +379,29 @@ ala anonymize C:\logs\*.log --in-place --backup -c rules.json
 ala anonymize 2026-06-30.zip -o clean.zip -c rules.json
 ```
 
+Esempio di `rules.json` (ogni sezione è facoltativa):
+
+```json
+{
+  "literals": {
+    "real-app-hosts": ["app-srv.example.test"],
+    "realcustomers": ["acmegroup"]
+  },
+  "users": ["j.doe", "a.smith"],
+  "ips": { "192.0.2.50": "203.0.113.10" },
+  "regex": [
+    { "pattern": "(?i)\\bDOE JOHN\\b", "replacement": "ROSSI MARIO" }
+  ],
+  "keepEmails": "(?i)^maintainer@"
+}
+```
+
+- `literals` — valori reali da nascondere, raggruppati per un nome di categoria a scelta. Ogni valore diventa `<categoria>-N` (`app-srv.example.test` → `real-app-hosts-1`), sempre lo stesso. Ogni occorrenza viene sostituita, senza distinguere maiuscole/minuscole e anche dentro parole più lunghe; con `--exact-literals` solo parole intere.
+- `users` — nomi utente da nascondere; ognuno diventa `user-N`.
+- `ips` — indirizzo IPv4 reale → indirizzo mostrato al suo posto. Gli altri indirizzi vengono sostituiti automaticamente (salvo `--keep-ips`).
+- `regex` — regole personalizzate, applicate per prime. `pattern` è un'espressione regolare .NET (nel JSON raddoppia i backslash), `replacement` il nuovo testo; `$1` indica il primo gruppo.
+- `keepEmails` — espressione regolare: gli indirizzi e-mail che corrispondono restano invariati, tutti gli altri vengono sostituiti.
+
 Da sapere:
 
 - Lo stesso valore ottiene lo stesso sostituto in tutti i file di una esecuzione, quindi i file restano correlabili tra loro.
