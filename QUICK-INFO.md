@@ -337,22 +337,22 @@ In the web version the keys are protected with the server's own keys, so the sam
 
 ## Command line: anonymize files without the UI
 
-The `alyce-log` tool (project `LogAnalyzer.Cli`) anonymizes log files, whole folders and ZIP archives from a terminal, using the same rules and the same engine as the app's **Anonymize** option. It opens no window, so it fits scripts and scheduled jobs. It is not a separate download: it ships inside every app package, next to the app executable, sharing its runtime, and has the same version as the app.
+The `ala` tool (project `LogAnalyzer.Cli`) anonymizes log files, whole folders and ZIP archives from a terminal, using the same rules and the same engine as the app's **Anonymize** option. It opens no window, so it fits scripts and scheduled jobs. It is not a separate download: it ships inside every app package, next to the app executable, sharing its runtime, and has the same version as the app.
 
 | Package | Where it is | How to run it |
 |---|---|---|
-| Windows installer | `{app}\alyce-log.exe` | the setup has an **"Add the command-line tool to PATH"** task (on by default; removed on uninstall). Open a new terminal and run `alyce-log` |
-| Windows portable ZIP | `Application\alyce-log.exe` | `alyce-log.cmd` at the root of the extracted folder |
-| Linux / macOS `.tar.gz` | `cli/` | `./alyce-log` in the extracted folder (use `bash alyce-log` if the executable bit was lost); for a global command: `ln -s "$PWD/alyce-log" ~/.local/bin/alyce-log` |
+| Windows installer | `{app}\ala.exe` | the setup has an **"Add the command-line tool to PATH"** task (on by default; removed on uninstall). Open a new terminal and run `ala` |
+| Windows portable ZIP | `Application\ala.exe` | `ala.cmd` at the root of the extracted folder |
+| Linux / macOS `.tar.gz` | `cli/` | `./ala` in the extracted folder (use `bash ala` if the executable bit was lost); for a global command: `ln -s "$PWD/ala" ~/.local/bin/ala` |
 | From source | | `dotnet run --project LogAnalyzer.Cli -- anonymize <inputs> [options]` |
 
 ```powershell
-alyce-log help                  # list the commands
-alyce-log anonymize --help      # options of one command
-alyce-log --version
+ala help                  # list the commands
+ala anonymize --help      # options of one command
+ala --version
 ```
 
-Today the only command is `anonymize`; the tool is organised as commands (`alyce-log <command> ...`) so more can be added without changing how it is called.
+Today the only command is `anonymize`; the tool is organised as commands (`ala <command> ...`) so more can be added without changing how it is called.
 
 **Inputs** — any mix of files, folders and wildcards (`C:\logs\*.log`). A folder takes the files matching `--include` (default `*.log;*.log.*;*.txt;*.xml;*.json;*.jsonl;*.zip`); add `-r` for sub-folders. A ZIP is rewritten as a ZIP and every matching entry inside is anonymized.
 
@@ -372,10 +372,10 @@ The CLI works on text lines, not on parsed fields: the app's field-level "replac
 **Other options** — `-n, --dry-run` lists what would be done and writes nothing; `-q, --quiet` prints only errors; `-h, --help`.
 
 ```powershell
-alyce-log anonymize app.log                                   # -> app.anonymized.log
-alyce-log anonymize C:\logs -r -o C:\clean --app-config       # whole folder, structure kept
-alyce-log anonymize C:\logs\*.log --in-place --backup -c rules.json
-alyce-log anonymize 2026-06-30.zip -o clean.zip -c rules.json
+ala anonymize app.log                                   # -> app.anonymized.log
+ala anonymize C:\logs -r -o C:\clean --app-config       # whole folder, structure kept
+ala anonymize C:\logs\*.log --in-place --backup -c rules.json
+ala anonymize 2026-06-30.zip -o clean.zip -c rules.json
 ```
 
 Good to know:

@@ -1,4 +1,4 @@
-# alyce-log: roadmap for UI-equivalent features (analysis)
+# ala: roadmap for UI-equivalent features (analysis)
 
 Companion to [`cli-design.md`](cli-design.md). Question analysed (2026-12): can the console tool offer
 functionality similar to the MAUI/Blazor UI, using Spectre.Console? This is a feasibility analysis, not code:
@@ -46,7 +46,7 @@ displays; it does not reproduce the graphical layout of the Blazor pages.
    `--format json` for scripts).
 3. `tail` / `listen` with Spectre `Live`, opt-in.
 4. A full interactive TUI only if there is real demand.
-5. Optional first spike: `alyce-log triage <file>` with Spectre, to measure package size and rendering before
+5. Optional first spike: `ala triage <file>` with Spectre, to measure package size and rendering before
    committing to the dependency.
 
 ## Cross-platform notes for an interactive TUI (Windows, Linux, macOS)
@@ -56,7 +56,7 @@ sequences, so the same TUI is expected to run on all three; the points below are
 
 - **Works everywhere:** tables, colours, `Live`, progress, `SelectionPrompt`, `Console.ReadKey` (handled by .NET on
   Unix too). The Linux (x64) and macOS (arm64/x64) archives are self-contained, so no runtime install is needed;
-  the tool starts with `./alyce-log` from the extracted folder.
+  the tool starts with `./ala` from the extracted folder.
 - **Terminal quality:** on Windows prefer Windows Terminal; the legacy `conhost` renders colours/Unicode worse.
   Spectre detects colour and Unicode support; with `TERM=dumb`, redirected output or CI it must fall back to plain
   output.
@@ -71,9 +71,9 @@ sequences, so the same TUI is expected to run on all three; the points below are
 - **Cost/risk:** a fully interactive TUI is far more expensive to keep identical across platforms than commands
   that print and exit, which is why it comes last in the order above.
 
-## Open decision: tool name `ala` instead of `alyce-log`
+## Decision: tool name `ala` (formerly `alyce-log`)
 
-Proposal: rename the executable from `alyce-log` to `ala` (AlyCE Log Analyzer). Not decided; record the outcome here.
+Decided: the executable is renamed from `alyce-log` to `ala` (AlyCE Log Analyzer). The rest of this document uses `ala`; the code and other docs listed below still have to be moved over.
 
 | | `alyce-log` (today) | `ala` |
 |---|---|---|

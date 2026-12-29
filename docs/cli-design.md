@@ -1,6 +1,6 @@
-# alyce-log: design notes and CLI-library decision
+# ala: design notes and CLI-library decision
 
-Context for anyone adding a command to `alyce-log` (project `LogAnalyzer.Cli`, logic in
+Context for anyone adding a command to `ala` (project `LogAnalyzer.Cli`, logic in
 `LogAnalyzer.Core/Services/Cli`). Read this before changing how arguments are parsed or how output looks.
 
 ## How it is built today
@@ -36,7 +36,7 @@ See also [`cli-roadmap.md`](cli-roadmap.md) for which UI features map to console
    change or just before it, not afterwards. `ICliCommand` is the seam: only `CliHost` and the per-command option
    parsing change; the engines (`LogAnonymizer`, ...) stay in `LogAnalyzer.Core` and keep their tests.
 2. **Keep the contract when migrating:** the existing `anonymize` option names and short forms, exit codes
-   0/1/2, "nothing is written when arguments or rules are invalid", and `alyce-log help` / `<command> --help`.
+   0/1/2, "nothing is written when arguments or rules are invalid", and `ala help` / `<command> --help`.
    `AnonymizeCommandTests` must pass unchanged apart from the harness.
 3. **Spectre.Console is opt-in.** If it is added, use it only behind an explicit switch (for example
    `--progress`) or when output is an interactive terminal; never change the default plain output, and keep

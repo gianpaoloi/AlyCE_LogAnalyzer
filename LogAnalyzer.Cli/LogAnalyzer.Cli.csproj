@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>LogAnalyzer.Cli</RootNamespace>
-    <AssemblyName>alyce-log</AssemblyName>
+    <AssemblyName>ala</AssemblyName>
     <IsPackable>false</IsPackable>
     <!-- Same version as the UI app: read from its csproj (the one set-version.ps1 maintains), so the two
          cannot drift. The release workflow additionally stamps the full tag via InformationalVersion. -->

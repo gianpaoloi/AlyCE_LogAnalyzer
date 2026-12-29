@@ -30,7 +30,7 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 - **Build provenance attestations.** The release workflow now signs a provenance attestation for the installer, the
   portable ZIP and the Linux/macOS archives, so a download can be checked with `gh attestation verify <file> --repo
   gianpaoloi/AlyCE_LogAnalyzer`. See README → Verify a download.
-- **Command-line anonymizer (`alyce-log anonymize`).** A new `LogAnalyzer.Cli` console project anonymizes log
+- **Command-line anonymizer (`ala anonymize`).** A new `LogAnalyzer.Cli` console project anonymizes log
   files, whole folders (`-r` for sub-folders, `--include` to pick file names), wildcards and ZIP archives
   without opening any UI, using the same engine and JSON rules as the app (`--config <file>` or
   `--app-config`). The result is a new `<name>.anonymized<ext>` file by default, `-o` for a chosen file or
@@ -38,9 +38,9 @@ tag is collected under *Unreleased* until it is moved under a version heading.
   `--quiet`; encoding and line endings are preserved, files are replaced atomically, and the same value gets
   the same stand-in across all files of a run. See README → Command line and QUICK-INFO → Command line.
   The CLI is not a separate download: it ships inside every app package (Windows installer and portable ZIP in
-  `alyce-log.exe` next to the app, sharing its runtime, Linux/macOS archives with an `alyce-log` wrapper). The installer has an "add to PATH" task.
+  `ala.exe` next to the app, sharing its runtime, Linux/macOS archives with an `ala` wrapper). The installer has an "add to PATH" task.
   It always carries the same version as the app (read from the MAUI project, so `set-version.ps1` covers it). It reads the same JSON rules as the Config page (`--config`), plus `--exact-literals`, and is organised as
-  commands (`alyce-log help`) so more can be added later.
+  commands (`ala help`) so more can be added later.
 
 - **Anonymizer benchmarks.** A `LogAnalyzer.Benchmarks` project (BenchmarkDotNet) measures the anonymizer on logs
   from 10k to 1M lines and renders the charts in `docs/anonymizer-benchmarks.md`. File-size benchmarks (1 – 500 MB:

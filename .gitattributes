@@ -1,4 +1,4 @@
 # Launchers run on Linux/macOS: a CRLF checkout (Windows runner, autocrlf) would make bash fail on "\r".
 *.sh text eol=lf
 *.command text eol=lf
-packaging/alyce-log text eol=lf
+packaging/ala text eol=lf
