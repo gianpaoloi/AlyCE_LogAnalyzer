@@ -98,6 +98,29 @@ Se il bit eseguibile è andato perso: `bash ala ...`. Per un comando
 globale: `ln -s "$PWD/ala" ~/.local/bin/ala`. Usa lo stesso JSON
 della pagina Configurazione dell'app (`-c`). Dettagli: README e QUICK-INFO.
 
+Esempio di `rules.json` (ogni sezione è facoltativa):
+
+```json
+{
+  "literals": {
+    "real-app-hosts": ["app-srv.example.test"],
+    "realcustomers": ["acmegroup"]
+  },
+  "users": ["j.doe", "a.smith"],
+  "ips": { "192.0.2.50": "203.0.113.10" },
+  "regex": [
+    { "pattern": "(?i)\\bDOE JOHN\\b", "replacement": "ROSSI MARIO" }
+  ],
+  "keepEmails": "(?i)^maintainer@"
+}
+```
+
+- `literals`: valori reali da nascondere, raggruppati per categoria a scelta; ognuno diventa `<categoria>-N` (sempre lo stesso). Con `--exact-literals` solo parole intere.
+- `users`: nomi utente da nascondere, ognuno diventa `user-N`.
+- `ips`: IPv4 reale → IPv4 mostrato al suo posto (gli altri indirizzi sono sostituiti in automatico, salvo `--keep-ips`).
+- `regex`: regole personalizzate (espressioni regolari .NET, backslash raddoppiati nel JSON), applicate per prime; `$1` indica il primo gruppo.
+- `keepEmails`: espressione regolare degli indirizzi e-mail da lasciare invariati; tutti gli altri sono sostituiti.
+
 ### Note Linux
 
 - **Listener UDP (Network Live Watch)**: usa `UdpClient` standard e funziona

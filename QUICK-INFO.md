@@ -378,6 +378,29 @@ ala anonymize C:\logs\*.log --in-place --backup -c rules.json
 ala anonymize 2026-06-30.zip -o clean.zip -c rules.json
 ```
 
+Example `rules.json` (every section is optional):
+
+```json
+{
+  "literals": {
+    "real-app-hosts": ["app-srv.example.test"],
+    "realcustomers": ["acmegroup"]
+  },
+  "users": ["j.doe", "a.smith"],
+  "ips": { "192.0.2.50": "203.0.113.10" },
+  "regex": [
+    { "pattern": "(?i)\\bDOE JOHN\\b", "replacement": "ROSSI MARIO" }
+  ],
+  "keepEmails": "(?i)^maintainer@"
+}
+```
+
+- `literals` — real values to hide, grouped by a category name you choose. Each value becomes `<category>-N` (`app-srv.example.test` → `real-app-hosts-1`), always the same one. Every occurrence is replaced, ignoring case and even inside longer words; with `--exact-literals` only whole words.
+- `users` — user names to hide; each becomes `user-N`.
+- `ips` — real IPv4 address → the address shown instead. Other addresses are replaced automatically (unless `--keep-ips`).
+- `regex` — custom rules, applied first. `pattern` is a .NET regular expression (double the backslashes in JSON), `replacement` the new text; `$1` refers to the first group.
+- `keepEmails` — regular expression: matching e-mail addresses are kept, all others replaced.
+
 Good to know:
 
 - The same value gets the same stand-in in every file of one run, so the files stay correlatable with each other.

@@ -326,6 +326,31 @@ ala anonymize C:\logs\*.log --in-place --backup -c rules.json   # overwrite, kee
 ala anonymize 2026-06-30.zip                            # ZIPs are rewritten as ZIPs
 ```
 
+Example `rules.json` (every section is optional; the same file works in the app's Config page):
+
+```json
+{
+  "literals": {
+    "real-app-hosts": ["app-srv.example.test"],
+    "realcustomers": ["acmegroup"]
+  },
+  "users": ["j.doe", "a.smith"],
+  "ips": { "192.0.2.50": "203.0.113.10" },
+  "regex": [
+    { "pattern": "(?i)\\bDOE JOHN\\b", "replacement": "ROSSI MARIO" }
+  ],
+  "keepEmails": "(?i)^maintainer@"
+}
+```
+
+| Section | What it does |
+|---|---|
+| `literals` | Real values to hide, grouped by a category name you choose. Each value becomes `<category>-N` (e.g. `app-srv.example.test` → `real-app-hosts-1`), the same one every time. Matches every occurrence, ignoring case, even inside longer words; with `--exact-literals` only whole words |
+| `users` | User names to hide; each becomes `user-N` |
+| `ips` | Real IPv4 address → the address to show instead. Other addresses are replaced automatically (unless `--keep-ips`) |
+| `regex` | Custom rules, applied first. `pattern` is a .NET regular expression (remember to double the backslashes in JSON), `replacement` the new text, where `$1` refers to the first group |
+| `keepEmails` | Regular expression: e-mail addresses that match it are left as they are; all others are replaced |
+
 | Option | Meaning |
 |---|---|
 | *(default)* | write `<name>.anonymized<ext>` next to each source; the source is untouched |
