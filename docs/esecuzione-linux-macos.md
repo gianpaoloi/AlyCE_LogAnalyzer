@@ -321,3 +321,113 @@ passi extra: lo step 10b gira a ogni tag. Restano fuori da questo processo,
 come decisioni separate: spike Photino (Fase B), shell desktop, packaging
 nativo e notarizzazione (Fase C) — vedi
 [`piano-multipiattaforma.md`](piano-multipiattaforma.md).
+
+### D. Restyling logo — da fare prima della prossima release
+
+Concept approvato dal proprietario il 28 dicembre 2026, **non ancora
+attuato**: documento di log bianco con righe indaco e pallini di severità
+verde (info), arancio (warning) e rosso (error); ala sul lato
+**destro** del documento, che lo abbraccia dal basso coprendo pulito
+l'angolo in basso a destra, divisa in **3 sfumature longitudinali**
+distinte di viola lungo il profilo dell'ala (banda sinistra chiara a
+ridosso del documento, centrale media, destra/esterna scura verso le
+punte, con separazioni curve parallele al profilo e clippate nella
+silhouette); sfondo navy con angoli
+arrotondati. Anteprima vettoriale del concept:
+[`assets/alyce-logo-concept-v1.svg`](assets/alyce-logo-concept-v1.svg)
+(riproduzione vettoriale fedele del PNG approvato 1600×1600: silhouette
+dell'ala tracciata dai pixel dell'originale, proporzioni, pallini, righe e
+colori campionati dall'immagine; verificata con confronto fianco a fianco
+del rendering SVG contro il PNG. Il PNG originale non è nel repo perché il
+connettore GitHub accetta solo file di testo UTF-8, niente binari: per
+aggiungerlo identico byte per byte dal clone locale, salvare il file
+approvato come `docs/assets/alyce-logo-concept-approved.png` ed eseguire
+`git add docs/assets/alyce-logo-concept-approved.png`,
+`git commit -m "docs: add approved logo concept PNG"` e `git push` sul
+branch `docs/logo-restyling-roadmap`.)
+
+![Concept logo AlyCE](assets/alyce-logo-concept-v1.svg)
+
+Sono previste **tre varianti** del logo:
+
+- **Su sfondo navy** (concept sopra): per icona dell'app, installer e
+  favicon da 32 px in su, dove serve un fondo definito e riconoscibile.
+- **Su sfondo trasparente**:
+  [`assets/alyce-logo-concept-v1-transparent.svg`](assets/alyce-logo-concept-v1-transparent.svg)
+  — stessa ricostruzione vettoriale senza il riquadro navy, per README,
+  splash e usi su sfondi vari. Il documento ha un bordo viola
+  (`#8a2be1`, come in `icona_trasparente.ico`, aggiunto il 29 dicembre
+  2026) così resta definito anche su fondo chiaro; verificare comunque
+  il contrasto su tema chiaro e scuro all'attuazione. Sempre il
+  29 dicembre 2026 l'ala di questa variante è stata ridisegnata il più
+  simile possibile a quella dell'ico: ala piumata larga a strati con
+  separazioni tra le piume, gradiente viola lucido e riflesso; è una
+  ricostruzione vettoriale, la resa lucida dell'ico resta approssimata.
+  Le varianti navy e favicon mantengono per ora l'ala stilizzata
+  approvata: all'attuazione decidere se allinearle.
+- **Semplificata per favicon 16×16**:
+  [`assets/alyce-logo-favicon-16.svg`](assets/alyce-logo-favicon-16.svg)
+  — preparata il 28 dicembre 2026 dopo la prova di leggibilità (a 16 px
+  il logo completo è illeggibile: restano solo macchie bianca e viola;
+  da 32 px in su si legge bene e da 48 px si distinguono i tre pallini).
+  Ala viola ingrandita e dominante a destra, documento bianco senza
+  righe salvo una spessa, un solo pallino rosso grande, sfondo navy a
+  tutto campo. Verificata renderizzandola a 16/24/32/48/64 px: a 16 px
+  documento, pallino e ala restano distinguibili. Usare questa variante
+  solo per la favicon 16×16; da 32 px in su usare il logo completo.
+  Alternativa in attesa di scelta:
+  [`assets/alyce-logo-favicon-16-dots.svg`](assets/alyce-logo-favicon-16-dots.svg)
+  — solo i tre puntini colorati, nessuna linea.
+
+![Variante semplificata favicon 16x16](assets/alyce-logo-favicon-16.svg)
+
+**Icone `.ico` v2 fornite dal proprietario il 28 dicembre 2026**
+(`icone_ico-v2.zip`, logo con ala a destra e pallini di severità). Quattro
+file `.ico` multi-risoluzione, ciascuno con 16, 32, 48, 64, 128 e 256 px:
+
+- `icona_trasparente.ico` — sfondo trasparente;
+- `icona_blu_navy_squircle.ico` — sfondo blu navy, angoli arrotondati
+  (squircle), coerente con il concept approvato;
+- `icona_blu_navy_circolare.ico` — sfondo blu navy circolare;
+- `icona_blu_navy_quadrata.ico` — sfondo blu navy quadrato.
+
+Destinazione suggerita nel repo: `docs/assets/icone-ico-v2/` (archivio delle
+icone fornite, accanto agli SVG del concept); al momento dell'attuazione,
+l'icona scelta per installer/eseguibile va copiata anche nella posizione
+usata da Inno Setup/packaging. I file `.ico`/`.zip` sono binari e **non sono
+committabili tramite il connettore GitHub** usato da Muse (accetta solo file
+di testo UTF-8, niente binari): vanno aggiunti dal clone locale sul branch
+`docs/logo-restyling-roadmap` con:
+
+```bash
+git fetch origin
+git checkout docs/logo-restyling-roadmap
+git pull
+mkdir -p docs/assets/icone-ico-v2
+unzip -o /percorso/icone_ico-v2.zip -d docs/assets/icone-ico-v2
+git add docs/assets/icone-ico-v2
+git commit -m "docs: add owner-provided v2 ICO logo icons"
+git push
+```
+
+Passi di attuazione, da completare **prima** di taggare la prossima release
+(punto 10), in un branch dedicato:
+
+- [ ] Vettorializzare definitivamente il concept in SVG pulito e sostituire
+  `LogAnalyzer.Maui/Resources/AppIcon/appicon.svg` e `appiconfg.svg`
+  (foreground senza sfondo, secondo la convenzione MAUI in
+  `LogAnalyzer.Maui/ICON_SETUP.md`).
+- [ ] Rigenerare le favicon web (`LogAnalyzer/wwwroot/favicon.png` e
+  `LogAnalyzer.Maui/wwwroot/favicon.png`) e lo splash
+  (`LogAnalyzer.Maui/Resources/Splash/splash.svg`).
+- [ ] Aggiornare l'icona dell'installer Inno Setup (candidata: una delle
+  `.ico` v2 in `docs/assets/icone-ico-v2/`, vedi sopra) e verificare che
+  installer, ZIP portable e winget mostrino la nuova icona.
+- [ ] Aggiornare README (variante trasparente) e social preview del
+  repository GitHub, verificando il contrasto su tema chiaro e scuro.
+- [ ] Verificare la leggibilità a 16×16 e 32×32 px sulle icone definitive
+  (la variante semplificata per la favicon 16×16 è già preparata, vedi
+  sopra; da 32 px in su usare il logo completo).
+- [ ] Solo quando il nuovo logo entra davvero in app/installer, aggiungere
+  la voce in `CHANGELOG.md` (regola in vigore: changelog solo per modifiche
+  ad app o installer, non per roadmap/documentazione).

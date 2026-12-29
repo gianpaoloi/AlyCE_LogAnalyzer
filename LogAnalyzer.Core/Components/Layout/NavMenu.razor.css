@@ -35,10 +35,24 @@
     font-size: 1rem;
     font-weight: 700;
     letter-spacing: .3px;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    text-decoration: none;
+}
+
+.brand-logo {
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: none;
+}
+
+.brand-text {
     background: linear-gradient(135deg, var(--rz-primary-light), var(--fluobrand));
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
+    white-space: nowrap;
 }
 
 /* Wrapper around <RadzenIcon>, so the icon can be sized and spaced without reaching into the

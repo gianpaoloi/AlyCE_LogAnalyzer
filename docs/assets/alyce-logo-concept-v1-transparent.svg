@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AlyCE LogAnalyzer - logo sfondo trasparente, ala ridisegnata sul modello
+     di icona_trasparente.ico (29 dicembre 2026): ala piumata larga a strati,
+     gradiente viola lucido, documento bianco con bordo viola, pallini di
+     severita' verde/arancio/rosso e righe indaco.
+     Ricostruzione vettoriale, non il file ico originale. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="wing" x1="0.15" y1="0" x2="0.75" y2="1">
+      <stop offset="0" stop-color="#9a6bff"/>
+      <stop offset="0.35" stop-color="#6d3df2"/>
+      <stop offset="0.7" stop-color="#4530d8"/>
+      <stop offset="1" stop-color="#2b22b4"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="wingclip"><path d="M176 418 C214 416 236 402 248 372 C232 330 232 282 252 240 C278 186 340 128 398 92 C416 80 432 66 440 52 C446 84 442 118 428 148 C438 146 448 146 456 148 C448 180 432 206 410 224 C424 222 438 224 450 228 C438 256 418 278 392 292 C406 292 420 296 432 302 C416 326 392 342 362 350 C374 354 386 360 396 368 C376 392 340 404 300 410 C258 416 214 419 176 418 Z"/></clipPath>
+  </defs>
+  <rect x="76" y="104" width="242" height="310" rx="30" fill="#ffffff" stroke="#8a2be1" stroke-width="6"/>
+  <circle cx="117" cy="193" r="8.6" fill="#16a560"/>
+  <rect x="141" y="187.5" width="147" height="11" rx="5.5" fill="#2f2c96"/>
+  <circle cx="117" cy="257" r="8.6" fill="#fd8f30"/>
+  <rect x="141" y="251.5" width="149" height="11" rx="5.5" fill="#2f2c96"/>
+  <circle cx="117" cy="320" r="8.6" fill="#f30117"/>
+  <rect x="141" y="314.5" width="149" height="11" rx="5.5" fill="#2f2c96"/>
+  <!-- ala piumata sul lato destro, come icona_trasparente.ico -->
+  <g transform="translate(30 48) scale(0.9)">
+  <path d="M176 418 C214 416 236 402 248 372 C232 330 232 282 252 240 C278 186 340 128 398 92 C416 80 432 66 440 52 C446 84 442 118 428 148 C438 146 448 146 456 148 C448 180 432 206 410 224 C424 222 438 224 450 228 C438 256 418 278 392 292 C406 292 420 296 432 302 C416 326 392 342 362 350 C374 354 386 360 396 368 C376 392 340 404 300 410 C258 416 214 419 176 418 Z" fill="url(#wing)"/>
+  <g clip-path="url(#wingclip)">
+    <path d="M230 430 C240 330 300 210 452 60 L470 430 Z" fill="url(#sheen)"/>
+    <path d="M262 226 C310 186 364 150 420 122" fill="none" stroke="#2a1ea0" stroke-width="4" stroke-linecap="round" opacity="0.30"/><path d="M250 268 C306 234 366 210 424 198" fill="none" stroke="#2a1ea0" stroke-width="4" stroke-linecap="round" opacity="0.30"/><path d="M248 312 C300 286 358 270 412 266" fill="none" stroke="#2a1ea0" stroke-width="4" stroke-linecap="round" opacity="0.30"/>
+    <path d="M252 244 C320 196 386 160 452 150" fill="none" stroke="#241a8e" stroke-width="7" stroke-linecap="round" opacity="0.35"/><path d="M240 292 C310 252 380 232 448 230" fill="none" stroke="#241a8e" stroke-width="7" stroke-linecap="round" opacity="0.35"/><path d="M242 338 C306 312 372 300 430 304" fill="none" stroke="#241a8e" stroke-width="7" stroke-linecap="round" opacity="0.35"/><path d="M258 378 C312 362 362 358 394 370" fill="none" stroke="#241a8e" stroke-width="7" stroke-linecap="round" opacity="0.35"/>
+    <path d="M252 240 C300 170 372 104 436 58 C392 140 322 224 268 268 C252 280 244 262 252 240 Z" fill="#ffffff" opacity="0.22"/>
+  </g>
+  </g>
+</svg>
