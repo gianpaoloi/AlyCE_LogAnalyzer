@@ -5,10 +5,14 @@
    per panel) and resized from its bottom-right corner. Where it was dragged to lives only in the DOM,
    so it is kept across re-renders and starts at its CSS default each time the panel is shown again. *@
 
-<div class="float-panel">
+<div class="float-panel @(_collapsed ? "float-panel-collapsed" : null)">
     <div class="float-panel-handle" title="@(L["floatPanel.dragTip"])">
         <RadzenIcon Icon="drag_indicator" />
         <span class="float-panel-title">@Title</span>
+        @* Shares the close button's class so the drag handler ignores a click on it. *@
+        <span class="float-panel-close" title="@(_collapsed ? L["floatPanel.expand"] : L["floatPanel.collapse"])" @onclick="@(() => _collapsed = !_collapsed)">
+            <RadzenIcon Icon="@(_collapsed ? "expand_more" : "expand_less")" />
+        </span>
         @if (OnClose.HasDelegate)
         {
             <span class="float-panel-close" title="@(L["floatPanel.close"])" @onclick="OnClose">
@@ -16,10 +20,13 @@
             </span>
         }
     </div>
-    <div class="float-panel-body">@ChildContent</div>
+    @* Hidden rather than removed, so the tree keeps its expanded nodes and scroll position. *@
+    <div class="float-panel-body" style="@(_collapsed ? "display:none" : null)">@ChildContent</div>
 </div>
 
 @code {
+    private bool _collapsed;
+
     [Parameter] public string? Title { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
