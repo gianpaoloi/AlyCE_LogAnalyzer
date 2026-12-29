@@ -179,6 +179,10 @@ public sealed class SessionState
 
     /// <summary>Message and Time column header filters. Display-only, unlike <see cref="LiveText"/>.</summary>
     public string? LiveMessage { get; set; }
+
+    /// <summary>Advanced include / exclude message rules of Live Watch, and whether their panel is open.</summary>
+    public List<MessageRule> LiveMessageRules { get; set; } = new();
+    public bool LiveAdvancedOpen { get; set; }
     public TimeRange? LiveRange { get; set; }
 
     public IEnumerable<string> LiveColumns
@@ -228,6 +232,8 @@ public sealed class SessionState
     public string? NetworkText { get; set; }
     public List<string> NetworkExcludedLoggers { get; set; } = new();
     public string? NetworkMessage { get; set; }
+    public List<MessageRule> NetworkMessageRules { get; set; } = new();
+    public bool NetworkAdvancedOpen { get; set; }
     public TimeRange? NetworkRange { get; set; }
 
     public IEnumerable<string> NetworkColumns

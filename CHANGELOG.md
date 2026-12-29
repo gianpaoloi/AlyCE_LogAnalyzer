@@ -9,6 +9,11 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ## [Unreleased]
 
+### Added
+
+- **Advanced message filters in Live Watch and Network Live Watch.** The Message column header now has the same
+  *Advanced* button as the Explorer: several include/exclude rules, match case and regular expressions.
+
 ### Changed
 
 - New branding: the AlyCE icon is now used for the app/exe icon, installer, splash screen, favicon and sidebar header.

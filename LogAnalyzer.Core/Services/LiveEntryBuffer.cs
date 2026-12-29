@@ -11,7 +11,8 @@ public readonly record struct LiveDisplayFilter(
     IReadOnlyCollection<string>? ExcludedLoggers,
     string? Text,
     string? Message = null,
-    TimeRange? Range = null);
+    TimeRange? Range = null,
+    IEnumerable<MessageRule>? MessageRules = null);
 
 /// <summary>
 /// The buffer behind a live page: it takes batches of entries from a background producer — the file
@@ -290,6 +291,14 @@ public sealed class LiveEntryBuffer
         var message = filter.Message;
         if (!string.IsNullOrWhiteSpace(message))
             q = q.Where(e => e.Message.IndexOf(message, StringComparison.OrdinalIgnoreCase) >= 0);
+        // Advanced rules, as in the Explorer: every include must match, no exclude may. Compiled
+        // snapshots, so editing a rule on the renderer cannot change a filter already running.
+        if (filter.MessageRules is { } ruleSource)
+        {
+            var rules = ruleSource.Select(r => r.Compile()).Where(r => r.IsActive).ToArray();
+            if (rules.Length > 0)
+                q = q.Where(e => rules.All(r => r.Matches(e.Message) == (r.Mode == MessageFilterMode.Include)));
+        }
         if (filter.Range is { } range)
             q = q.Where(e => range.Contains(e.Time));
         Snapshot = q.ToList();

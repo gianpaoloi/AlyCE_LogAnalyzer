@@ -199,4 +199,26 @@ public class ProgressiveLoadAndQueryTests : IDisposable
         // Still the plain-phrase filter from before the typo.
         Assert.Equal(new[] { "a timeout happened" }, buffer.Snapshot.Select(e => e.Message));
     }
+
+    [Fact]
+    public void Live_advanced_rules_need_every_include_and_no_exclude()
+    {
+        var buffer = new LiveEntryBuffer();
+        buffer.Ingest(new[]
+        {
+            new LogEntry { Level = "INFO", Message = "timeout on db", Logger = "A" },
+            new LogEntry { Level = "INFO", Message = "timeout on cache", Logger = "A" },
+            new LogEntry { Level = "INFO", Message = "all fine", Logger = "A" },
+        });
+        var rules = new[]
+        {
+            new MessageRule { Text = "timeout" },
+            new MessageRule { Text = "^.*cache$", UseRegex = true, Mode = MessageFilterMode.Exclude },
+            new MessageRule { Text = "" },
+        };
+        buffer.Rebuild(new LiveDisplayFilter(
+            Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), null, null, MessageRules: rules));
+
+        Assert.Equal(new[] { "timeout on db" }, buffer.Snapshot.Select(e => e.Message));
+    }
 }
