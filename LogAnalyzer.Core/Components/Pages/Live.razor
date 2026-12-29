@@ -66,8 +66,6 @@
                     <RadzenSplitButtonItem Text="@(L["live.logLines"] + " (.log)")" Value="json" />
                 </ChildContent>
             </RadzenSplitButton>
-            <RadzenButton Icon="account_tree" Text="@(State.LiveShowLoggers ? L["live.hideLoggers"] : L["live.loggers"])"
-                          Click="@(() => State.LiveShowLoggers = !State.LiveShowLoggers)" ButtonStyle="ButtonStyle.Secondary" />
         </RadzenStack>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
             @* Applies to the buffered lines as well as to the tail, so editing it changes what is
@@ -76,6 +74,8 @@
                            Placeholder="@(L["live.textFilter"])" title="@(L["explorer.searchSyntax"])" style="flex:1; min-width:220px" />
             <QueryHelpButton OnUse="UseAiQuery" />
             <QueryAiButton OnUse="UseAiQuery" />
+            <RadzenButton Icon="account_tree" Text="@(State.LiveShowLoggers ? L["live.hideLoggers"] : L["live.loggers"])"
+                          Click="@(() => State.LiveShowLoggers = !State.LiveShowLoggers)" ButtonStyle="ButtonStyle.Secondary" />
             <RadzenDropDown @bind-Value="State.LiveColumns" Multiple="true" AllowClear="true" Chips="true"
                             Placeholder="@(L["live.addColumns"])" Data="@LogColumns.Optional"
                             TextProperty="Title" ValueProperty="Key" TValue="IEnumerable<string>" Style="width:300px" />
@@ -91,19 +91,35 @@
 
 <RadzenCard Variant="Variant.Outlined" class="rz-mb-3">
     <RadzenStack Gap="0.5rem">
-        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
-            <AiReviewToggle />
-            <RadzenCheckBox @bind-Value="_autoExplain" Name="ae" Disabled="@(!_aiReady)" />
-            <RadzenLabel Text="@(L["ai.live.toggle"])" Component="ae" title="@(L["ai.live.warning"])" />
-            @if (_autoItems.Count > 0)
+        @* Folded by default: the switches and the long warning took a card's worth of height on every
+           visit, yet the feature is off unless asked for. The queued items below stay visible. *@
+        <div class="collapse-header" @onclick="@(() => State.LiveAiCollapsed = !State.LiveAiCollapsed)"
+             title="@(State.LiveAiCollapsed ? L["live.expandSettings"] : L["live.collapseSettings"])">
+            <RadzenIcon Icon="@(State.LiveAiCollapsed ? "expand_more" : "expand_less")" />
+            <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0"><b>@L["ai.live.toggle"]</b></RadzenText>
+            @if (State.LiveAiCollapsed)
             {
-                <RadzenButton Text="@(L["ai.live.clear"])" Icon="clear_all" ButtonStyle="ButtonStyle.Light"
-                              Size="ButtonSize.Small" Click="ClearAutoExplanations" />
+                <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0 rz-color-muted">
+                    @(_autoExplain ? L["live.watching"] : L["live.idle"])@(State.AiReview ? " · " + L["ai.review.label"] : "")
+                </RadzenText>
             }
-        </RadzenStack>
-        <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">
-            @(_aiReady ? L["ai.live.warning"] : L["ai.notConfigured"])
-        </RadzenText>
+        </div>
+        @if (!State.LiveAiCollapsed)
+        {
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
+                <AiReviewToggle />
+                <RadzenCheckBox @bind-Value="_autoExplain" Name="ae" Disabled="@(!_aiReady)" />
+                <RadzenLabel Text="@(L["ai.live.toggle"])" Component="ae" title="@(L["ai.live.warning"])" />
+                @if (_autoItems.Count > 0)
+                {
+                    <RadzenButton Text="@(L["ai.live.clear"])" Icon="clear_all" ButtonStyle="ButtonStyle.Light"
+                                  Size="ButtonSize.Small" Click="ClearAutoExplanations" />
+                }
+            </RadzenStack>
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">
+                @(_aiReady ? L["ai.live.warning"] : L["ai.notConfigured"])
+            </RadzenText>
+        }
         @foreach (var item in _pending)
         {
             <div class="rz-mb-2">
