@@ -180,6 +180,9 @@ public sealed class SessionState
     /// <summary>Message and Time column header filters. Display-only, unlike <see cref="LiveText"/>.</summary>
     public string? LiveMessage { get; set; }
 
+    /// <summary>Folded state of the AI card on Live Watch. Folded by default: the feature is off unless asked for.</summary>
+    public bool LiveAiCollapsed { get; set; } = true;
+
     /// <summary>Advanced include / exclude message rules of Live Watch, and whether their panel is open.</summary>
     public List<MessageRule> LiveMessageRules { get; set; } = new();
     public bool LiveAdvancedOpen { get; set; }
