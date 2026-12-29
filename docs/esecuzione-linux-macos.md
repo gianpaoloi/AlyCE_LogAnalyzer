@@ -355,10 +355,10 @@ Sono previste **tre varianti** del logo:
 - **Su sfondo trasparente**:
   [`assets/alyce-logo-concept-v1-transparent.svg`](assets/alyce-logo-concept-v1-transparent.svg)
   — stessa ricostruzione vettoriale senza il riquadro navy, per README,
-  splash e usi su sfondi vari. Nota di contrasto: il documento bianco su
-  fondo chiaro perde definizione, quindi per gli sfondi chiari valutare un
-  bordo/ombra sottile attorno al documento oppure una variante con
-  documento indaco.
+  splash e usi su sfondi vari. Il documento ha un bordo viola
+  (`#8a2be1`, come in `icona_trasparente.ico`, aggiunto il 29 dicembre
+  2026) così resta definito anche su fondo chiaro; verificare comunque
+  il contrasto su tema chiaro e scuro all'attuazione.
 - **Semplificata per favicon 16×16**:
   [`assets/alyce-logo-favicon-16.svg`](assets/alyce-logo-favicon-16.svg)
   — preparata il 28 dicembre 2026 dopo la prova di leggibilità (a 16 px
