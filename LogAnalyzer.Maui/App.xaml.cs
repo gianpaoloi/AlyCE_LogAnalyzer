@@ -56,6 +56,11 @@ public partial class App : Application
 		var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(nativeWindow);
 		var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
 		var appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId);
+		// The icon MAUI generates from the PNG is a single 64px frame, which Windows scales down
+		// (blurry, with extra padding) for the taskbar and title bar; ship a multi-size .ico instead.
+		var iconPath = System.IO.Path.Combine(AppContext.BaseDirectory, "alyce.ico");
+		if (System.IO.File.Exists(iconPath))
+			appWindow?.SetIcon(iconPath);
 		var titleBar = appWindow?.TitleBar;
 		if (titleBar is null) return;
 

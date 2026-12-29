@@ -39,6 +39,8 @@
     <ItemGroup>
         <!-- App Icon -->
         <MauiIcon Include="Resources\AppIcon\alyce.png" />
+        <!-- Multi-size icon for the window/taskbar (see App.xaml.cs) -->
+        <Content Include="alyce.ico" CopyToOutputDirectory="PreserveNewest" Condition="$(TargetFramework.Contains('-windows'))" />
 
         <!-- Splash Screen -->
         <MauiSplashScreen Include="Resources\Splash\splash.png" Color="#0f1021" BaseSize="256,256" />
