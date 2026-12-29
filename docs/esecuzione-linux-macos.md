@@ -82,20 +82,20 @@ Le preferenze lato browser (path recenti, preset, lingua dell'interfaccia)
 vivono nel `localStorage` del browser usato: cambiando browser o profilo si
 riparte da zero su quelle.
 
-### Strumento da riga di comando (`alyce-log`)
+### Strumento da riga di comando (`ala`)
 
 L'archivio contiene anche la CLI, non è un download separato: cartella `cli/`
-e script `alyce-log` nella radice. Anonimizza file, cartelle e ZIP senza
+e script `ala` nella radice. Anonimizza file, cartelle e ZIP senza
 interfaccia né browser:
 
 ```bash
-./alyce-log help
-./alyce-log anonymize app.log                       # -> app.anonymized.log
-./alyce-log anonymize ./logs -r -o ./clean -c rules.json
+./ala help
+./ala anonymize app.log                       # -> app.anonymized.log
+./ala anonymize ./logs -r -o ./clean -c rules.json
 ```
 
-Se il bit eseguibile è andato perso: `bash alyce-log ...`. Per un comando
-globale: `ln -s "$PWD/alyce-log" ~/.local/bin/alyce-log`. Usa lo stesso JSON
+Se il bit eseguibile è andato perso: `bash ala ...`. Per un comando
+globale: `ln -s "$PWD/ala" ~/.local/bin/ala`. Usa lo stesso JSON
 della pagina Configurazione dell'app (`-c`). Dettagli: README e QUICK-INFO.
 
 ### Note Linux

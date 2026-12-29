@@ -6,7 +6,7 @@ using LogAnalyzer.Services.Storage;
 namespace LogAnalyzer.Services.Cli;
 
 /// <summary>
-/// <c>alyce-log anonymize</c>: anonymizes files, folders and ZIP archives. See <see cref="AnonymizeOptions"/> for the switches.
+/// <c>ala anonymize</c>: anonymizes files, folders and ZIP archives. See <see cref="AnonymizeOptions"/> for the switches.
 /// The rules are the app's own (<see cref="AnonymizerConfig"/>), so a file exported from the Config page works as it is.
 /// </summary>
 public sealed class AnonymizeCommand : ICliCommand

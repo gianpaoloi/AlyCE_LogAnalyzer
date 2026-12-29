@@ -56,8 +56,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-; The command-line tool (alyce-log.exe, next to the app). Per-user PATH, so no admin rights; removed on uninstall.
-Name: "clipath"; Description: "Add the alyce-log command-line tool to the PATH of the current user"; GroupDescription: "Command line:"
+; The command-line tool (ala.exe, next to the app). Per-user PATH, so no admin rights; removed on uninstall.
+Name: "clipath"; Description: "Add the ala command-line tool to the PATH of the current user"; GroupDescription: "Command line:"
 
 [Files]
 ; All self-contained publish output (runtime, native libs, assets)
@@ -78,7 +78,7 @@ Name: "{autodesktop}\{#MyAppName}";                      Filename: "{app}\{#MyAp
 ; and the entry is removed with the app (uninsdeletekey).
 ; ---------------------------------------------------------------------------
 [Registry]
-; alyce-log on the user's PATH (task "clipath"). Appended only when not there yet, so reinstalls and updates do not stack entries.
+; ala on the user's PATH (task "clipath"). Appended only when not there yet, so reinstalls and updates do not stack entries.
 Root: HKA; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; \
   Tasks: clipath; Check: CliNotOnPath
 Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.log\shell\AlyCELogAnalyzer"; \
@@ -165,7 +165,7 @@ begin
 end;
 
 { ---------------------------------------------------------------------------
-  alyce-log on the user's PATH
+  ala on the user's PATH
 
   The [Registry] entry above appends the install folder to HKCU\Environment\Path. These
   helpers keep it idempotent (an update or reinstall does not add it twice) and

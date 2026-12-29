@@ -3,7 +3,7 @@ using System.Reflection;
 namespace LogAnalyzer.Services.Cli;
 
 /// <summary>
-/// One verb of the command-line tool (<c>alyce-log &lt;name&gt; ...</c>). Adding a feature to the CLI means
+/// One verb of the command-line tool (<c>ala &lt;name&gt; ...</c>). Adding a feature to the CLI means
 /// writing one of these and listing it in <see cref="CliHost.Commands"/>; the host does the dispatch and the help.
 /// </summary>
 public interface ICliCommand
@@ -22,7 +22,7 @@ public interface ICliCommand
 /// <summary>The command-line entry point: picks the command and prints the general help and the version.</summary>
 public static class CliHost
 {
-    public const string ToolName = "alyce-log";
+    public const string ToolName = "ala";
 
     public static IReadOnlyList<ICliCommand> Commands { get; } = [new AnonymizeCommand()];
 

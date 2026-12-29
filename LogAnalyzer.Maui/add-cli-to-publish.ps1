@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    Adds the alyce-log command-line tool to a published win-x64 app folder, next to LogAnalyzer.Maui.exe.
+    Adds the ala command-line tool to a published win-x64 app folder, next to LogAnalyzer.Maui.exe.
 
 .DESCRIPTION
     The CLI is published self-contained into a scratch folder, and only what the app folder does not
-    already hold is copied in (alyce-log.exe/.dll/.deps.json/.runtimeconfig.json plus any dependency the
+    already hold is copied in (ala.exe/.dll/.deps.json/.runtimeconfig.json plus any dependency the
     app does not use). Both are built by the same SDK, so they share one copy of the .NET runtime: the
     CLI costs a few hundred KB instead of a second ~100 MB runtime, and needs no sub-folder or setup of
     its own. Existing app files are never overwritten (the app's copies are ReadyToRun-compiled).
@@ -39,21 +39,21 @@ try {
     foreach ($file in Get-ChildItem -LiteralPath $scratch -Recurse -File) {
         $relative = $file.FullName.Substring($scratch.Length).TrimStart('\')
         $target = Join-Path $PublishDir $relative
-        $isCliOwn = $file.Name -like "alyce-log.*"
+        $isCliOwn = $file.Name -like "ala.*"
         if ($isCliOwn -or -not (Test-Path -LiteralPath $target)) {
             New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
             Copy-Item -LiteralPath $file.FullName -Destination $target -Force
             $added++
         }
     }
-    Write-Host "alyce-log added to $PublishDir ($added files)"
+    Write-Host "ala added to $PublishDir ($added files)"
 }
 finally {
     if (Test-Path -LiteralPath $scratch) { [System.IO.Directory]::Delete($scratch, $true) }
 }
 
-$exe = Join-Path $PublishDir "alyce-log.exe"
+$exe = Join-Path $PublishDir "ala.exe"
 & $exe --version
-if ($LASTEXITCODE -ne 0) { throw "alyce-log.exe --version failed after merging into the app folder" }
+if ($LASTEXITCODE -ne 0) { throw "ala.exe --version failed after merging into the app folder" }
 & $exe anonymize --help | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "alyce-log.exe anonymize --help failed after merging into the app folder" }
+if ($LASTEXITCODE -ne 0) { throw "ala.exe anonymize --help failed after merging into the app folder" }

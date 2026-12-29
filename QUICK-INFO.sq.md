@@ -338,22 +338,22 @@ Në versionin web, çelësat mbrohen me çelësat e vetë serverit: vlen e njëj
 
 ## Rreshti i komandës: anonimizo skedarë pa ndërfaqe
 
-Mjeti `alyce-log` (projekti `LogAnalyzer.Cli`) anonimizon skedarë logjesh, dosje të plota dhe arkiva ZIP nga terminali, me të njëjtat rregulla dhe të njëjtin motor si opsioni **Anonimizo** i aplikacionit. Nuk hap asnjë dritare, ndaj përshtatet për skripte dhe detyra të planifikuara. Nuk është shkarkim i veçantë: përfshihet në çdo paketë të aplikacionit, pranë ekzekutueshmes së aplikacionit, duke ndarë runtime-in me të, dhe ka të njëjtin version me aplikacionin.
+Mjeti `ala` (projekti `LogAnalyzer.Cli`) anonimizon skedarë logjesh, dosje të plota dhe arkiva ZIP nga terminali, me të njëjtat rregulla dhe të njëjtin motor si opsioni **Anonimizo** i aplikacionit. Nuk hap asnjë dritare, ndaj përshtatet për skripte dhe detyra të planifikuara. Nuk është shkarkim i veçantë: përfshihet në çdo paketë të aplikacionit, pranë ekzekutueshmes së aplikacionit, duke ndarë runtime-in me të, dhe ka të njëjtin version me aplikacionin.
 
 | Paketa | Ku ndodhet | Si ekzekutohet |
 |---|---|---|
-| Instaluesi Windows | `{app}\alyce-log.exe` | setup-i ka detyrën **"Shto mjetin e rreshtit të komandës në PATH"** (aktive si parazgjedhje; hiqet gjatë çinstalimit). Hap një terminal të ri dhe ekzekuto `alyce-log` |
-| ZIP portabël Windows | `Application\alyce-log.exe` | `alyce-log.cmd` në rrënjën e dosjes së nxjerrë |
-| Linux / macOS `.tar.gz` | `cli/` | `./alyce-log` në dosjen e nxjerrë (`bash alyce-log` nëse bit-i i ekzekutimit humbi); për komandë globale: `ln -s "$PWD/alyce-log" ~/.local/bin/alyce-log` |
+| Instaluesi Windows | `{app}\ala.exe` | setup-i ka detyrën **"Shto mjetin e rreshtit të komandës në PATH"** (aktive si parazgjedhje; hiqet gjatë çinstalimit). Hap një terminal të ri dhe ekzekuto `ala` |
+| ZIP portabël Windows | `Application\ala.exe` | `ala.cmd` në rrënjën e dosjes së nxjerrë |
+| Linux / macOS `.tar.gz` | `cli/` | `./ala` në dosjen e nxjerrë (`bash ala` nëse bit-i i ekzekutimit humbi); për komandë globale: `ln -s "$PWD/ala" ~/.local/bin/ala` |
 | Nga kodi burimor | | `dotnet run --project LogAnalyzer.Cli -- anonymize <hyrjet> [opsionet]` |
 
 ```powershell
-alyce-log help                  # lista e komandave
-alyce-log anonymize --help      # opsionet e një komande
-alyce-log --version
+ala help                  # lista e komandave
+ala anonymize --help      # opsionet e një komande
+ala --version
 ```
 
-Sot e vetmja komandë është `anonymize`; mjeti është i organizuar me komanda (`alyce-log <komanda> ...`) që të shtohen të tjera pa ndryshuar mënyrën e thirrjes.
+Sot e vetmja komandë është `anonymize`; mjeti është i organizuar me komanda (`ala <komanda> ...`) që të shtohen të tjera pa ndryshuar mënyrën e thirrjes.
 
 **Hyrjet** — çdo kombinim skedarësh, dosjesh dhe simbolesh zëvendësuese (`C:\logs\*.log`). Një dosje merr skedarët që përputhen me `--include` (parazgjedhja `*.log;*.log.*;*.txt;*.xml;*.json;*.jsonl;*.zip`); me `-r` edhe nëndosjet. Një ZIP rishkruhet si ZIP dhe çdo hyrje e përputhur brenda tij anonimizohet.
 
@@ -373,10 +373,10 @@ CLI punon me rreshta teksti, jo me fusha të analizuara: pseudonimet "zëvendës
 **Opsione të tjera** — `-n, --dry-run` liston çfarë do të bëhej pa shkruar asgjë; `-q, --quiet` printon vetëm gabimet; `-h, --help`.
 
 ```powershell
-alyce-log anonymize app.log                                   # -> app.anonymized.log
-alyce-log anonymize C:\logs -r -o C:\clean --app-config       # dosje e plotë, struktura ruhet
-alyce-log anonymize C:\logs\*.log --in-place --backup -c rules.json
-alyce-log anonymize 2026-06-30.zip -o clean.zip -c rules.json
+ala anonymize app.log                                   # -> app.anonymized.log
+ala anonymize C:\logs -r -o C:\clean --app-config       # dosje e plotë, struktura ruhet
+ala anonymize C:\logs\*.log --in-place --backup -c rules.json
+ala anonymize 2026-06-30.zip -o clean.zip -c rules.json
 ```
 
 Mirë është ta dish:

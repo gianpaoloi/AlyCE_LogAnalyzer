@@ -54,10 +54,10 @@ reachable from the network — and opens your browser on it. Press **Ctrl+C**
 in the terminal (or close the terminal) to stop the server; closing the
 browser tab alone does not stop it.
 
-**Command-line tool:** the archive also contains `alyce-log` (the `cli/` folder
+**Command-line tool:** the archive also contains `ala` (the `cli/` folder
 plus the wrapper script), which anonymizes log files, folders and ZIPs with
-no UI and no browser: `./alyce-log anonymize app.log` (`bash alyce-log` if
-the executable bit was lost; `./alyce-log help` lists the commands). It uses
+no UI and no browser: `./ala anonymize app.log` (`bash ala` if
+the executable bit was lost; `./ala help` lists the commands). It uses
 the same JSON rules as the app's Config page (`-c rules.json`).
 
 **macOS Gatekeeper:** the archive is not signed or notarized yet, so macOS

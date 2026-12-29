@@ -79,23 +79,23 @@ start "" "%~dp0Application\$exeName"
 "@
     [System.IO.File]::WriteAllText((Join-Path $packageDir "Launch.bat"), $launcher, [System.Text.Encoding]::ASCII)
 
-    # The command-line tool, when the publish output carries it (Application\alyce-log.exe).
-    $hasCli = Test-Path -LiteralPath (Join-Path $appDir "alyce-log.exe")
+    # The command-line tool, when the publish output carries it (Application\ala.exe).
+    $hasCli = Test-Path -LiteralPath (Join-Path $appDir "ala.exe")
     if ($hasCli) {
         $cliLauncher = @"
 @echo off
-rem Runs the AlyCE command-line tool from wherever this folder has been extracted, e.g.:  alyce-log anonymize app.log
-"%~dp0Application\alyce-log.exe" %*
+rem Runs the AlyCE command-line tool from wherever this folder has been extracted, e.g.:  ala anonymize app.log
+"%~dp0Application\ala.exe" %*
 "@
-        [System.IO.File]::WriteAllText((Join-Path $packageDir "alyce-log.cmd"), $cliLauncher, [System.Text.Encoding]::ASCII)
+        [System.IO.File]::WriteAllText((Join-Path $packageDir "ala.cmd"), $cliLauncher, [System.Text.Encoding]::ASCII)
     }
 
     $cliReadme = if ($hasCli) { @"
 
 Command line:
-  alyce-log.cmd runs the command-line tool (Application\alyce-log.exe), e.g.
-    alyce-log anonymize app.log
-  Run alyce-log.cmd --help for the commands. Add this folder to your PATH to call it from anywhere.
+  ala.cmd runs the command-line tool (Application\ala.exe), e.g.
+    ala anonymize app.log
+  Run ala.cmd --help for the commands. Add this folder to your PATH to call it from anywhere.
 
 "@ } else { "" }
 

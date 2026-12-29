@@ -8,6 +8,7 @@ text you explicitly send to an AI provider from the Triage page (the AI link in 
 On Windows it is a desktop app built with .NET MAUI + Blazor Hybrid; on Linux and macOS it runs
 as the self-hosted web build in your browser (see [Linux and macOS](#linux-and-macos)).
 Self-contained on every platform: no .NET runtime to install.
+A companion command-line tool, `ala`, anonymizes logs without opening the UI (see [Command line](#command-line-anonymize-logs-without-the-ui)).
 
 ![The Overview page: entry counts, error and warning totals, time span, and log volume stacked by level](docs/screenshots/01-overview.png)
 
@@ -166,6 +167,8 @@ menu on the left.
   stream in while the download runs, and Cancel keeps what is loaded
 - Remembered Grafana sign-in, protected by the OS credential store (DPAPI on Windows, Keychain on
   macOS, Secret Service on Linux), plus saved import presets
+- Command-line tool `ala` (included in every download) that anonymizes files, folders and ZIPs without the UI —
+  see [Command line](#command-line-anonymize-logs-without-the-ui)
 - Tells you when a new version has been released, and installs it for you
 
 ## System Requirements
@@ -213,9 +216,9 @@ The ZIP extracts to a single folder:
 ```
 AlyCE-LogAnalyzer-{version}-win-x64/
 ├── Application/       the app and its runtime
-│   └── alyce-log.exe  the command-line tool, next to the app
+│   └── ala.exe  the command-line tool, next to the app
 ├── Launch.bat         starts it from wherever you extracted it
-├── alyce-log.cmd      runs the command-line tool (see "Command line" below)
+├── ala.cmd      runs the command-line tool (see "Command line" below)
 └── README.txt         usage instructions
 ```
 
@@ -244,8 +247,10 @@ the terminal. If your extractor dropped the executable bit from the script, star
 `bash AlyCE-LogAnalyzer.sh`. The server only ever binds to `127.0.0.1` — it has no authentication,
 by design, so it is not reachable from the network.
 
-The archive also contains the command-line tool (`cli/` plus the `alyce-log` wrapper), e.g.
-`./alyce-log anonymize app.log`; see [Command line](#command-line-anonymize-logs-without-the-ui). from the Windows desktop app:
+The archive also contains the command-line tool (`cli/` plus the `ala` wrapper), e.g.
+`./ala anonymize app.log`; see [Command line](#command-line-anonymize-logs-without-the-ui).
+
+Differences from the Windows desktop app:
 
 - **No `.log` file association** — double-clicking a log file does not open the app. Load files by
   path with the built-in file browser, or drag them onto the page; drag & drop uploads the file
@@ -293,18 +298,18 @@ instructions to repeat the [BenchmarkDotNet](https://benchmarkdotnet.org/) runs,
 
 ## Command line: anonymize logs without the UI
 
-`LogAnalyzer.Cli` builds `alyce-log`, a console tool that anonymizes log files, folders and ZIP archives
+`LogAnalyzer.Cli` builds `ala`, a console tool that anonymizes log files, folders and ZIP archives
 with the same engine and the same JSON rules as the app's **Anonymize** option — no window is opened, so it
 works in scripts and scheduled jobs. It is **not a separate download**: it ships in every app package, versioned with the app.
 
 | Package | Location | Run it with |
 |---|---|---|
-| Windows installer | `{app}\alyce-log.exe` | `alyce-log` (the setup's "add to PATH" task, on by default; open a new terminal) |
-| Windows portable ZIP | `Application\alyce-log.exe` | `alyce-log.cmd` in the extracted folder |
-| Linux / macOS `.tar.gz` | `cli/` | `./alyce-log` (or `bash alyce-log`); global: `ln -s "$PWD/alyce-log" ~/.local/bin/alyce-log` |
+| Windows installer | `{app}\ala.exe` | `ala` (the setup's "add to PATH" task, on by default; open a new terminal) |
+| Windows portable ZIP | `Application\ala.exe` | `ala.cmd` in the extracted folder |
+| Linux / macOS `.tar.gz` | `cli/` | `./ala` (or `bash ala`); global: `ln -s "$PWD/ala" ~/.local/bin/ala` |
 | Source | `LogAnalyzer.Cli` | `dotnet run --project LogAnalyzer.Cli -- ...` |
 
-`alyce-log help` lists the commands and `alyce-log <command> --help` shows one command's options. Anonymizing is
+`ala help` lists the commands and `ala <command> --help` shows one command's options. Anonymizing is
 the only command today; the tool is structured as commands so others can be added later.
 
 The rules file (`-c`) is the same JSON as the app's Config page (comments and trailing commas allowed).
@@ -314,11 +319,11 @@ by line, so the app's field-level "replace all" pseudonyms (every Username/Compa
 ```powershell
 dotnet run --project LogAnalyzer.Cli -- anonymize <file|folder|wildcard>... [options]
 
-alyce-log anonymize app.log                                   # new file: app.anonymized.log
-alyce-log anonymize app.log -o clean\app.log -c rules.json    # explicit output + rules file
-alyce-log anonymize C:\logs -r -o C:\clean --app-config       # whole folder (recursive), structure kept
-alyce-log anonymize C:\logs\*.log --in-place --backup -c rules.json   # overwrite, keep .bak copies
-alyce-log anonymize 2026-06-30.zip                            # ZIPs are rewritten as ZIPs
+ala anonymize app.log                                   # new file: app.anonymized.log
+ala anonymize app.log -o clean\app.log -c rules.json    # explicit output + rules file
+ala anonymize C:\logs -r -o C:\clean --app-config       # whole folder (recursive), structure kept
+ala anonymize C:\logs\*.log --in-place --backup -c rules.json   # overwrite, keep .bak copies
+ala anonymize 2026-06-30.zip                            # ZIPs are rewritten as ZIPs
 ```
 
 | Option | Meaning |
@@ -731,7 +736,7 @@ the release afterwards.
 | `LogAnalyzer.Maui` | `net10.0-windows10.0.19041.0` | **Main** — Windows desktop app (MAUI + Blazor Hybrid) |
 | `LogAnalyzer.Core` | `net10.0` | Shared business logic, log parsing and the whole UI |
 | `LogAnalyzer` | `net10.0` | Alternative Blazor Server variant (self-hosted web app) |
-| `LogAnalyzer.Cli` | `net10.0` | `alyce-log` console tool: anonymize files, folders and ZIPs without the UI |
+| `LogAnalyzer.Cli` | `net10.0` | `ala` console tool: anonymize files, folders and ZIPs without the UI |
 | `LogAnalyzer.Tests` | `net10.0` | Unit tests for `LogAnalyzer.Core` |
 
 Everything is on .NET 10, so the .NET 10 SDK is the only prerequisite — building *and* running the tests

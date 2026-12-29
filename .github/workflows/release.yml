@@ -157,9 +157,9 @@ jobs:
       # ---------------------------------------------------------------
       # 7a. Publish the command-line tool into the same publish output
       # ---------------------------------------------------------------
-      # alyce-log.exe sits next to LogAnalyzer.Maui.exe and shares its .NET runtime (no second runtime, no
+      # ala.exe sits next to LogAnalyzer.Maui.exe and shares its .NET runtime (no second runtime, no
       # separate setup), so the installer and the portable ZIP, both made from this folder, ship it as is.
-      - name: Add command-line tool (alyce-log)
+      - name: Add command-line tool (ala)
         shell: pwsh
         env:
           VERSION: ${{ steps.version.outputs.VERSION }}
@@ -177,7 +177,7 @@ jobs:
         shell: pwsh
         run: |
           $publish = "LogAnalyzer.Maui/bin/Release/net10.0-windows10.0.19041.0/win-x64/publish"
-          $missing = @('QUICK-INFO.md', 'QUICK-INFO.it.md', 'QUICK-INFO.sq.md', 'alyce-log.exe') |
+          $missing = @('QUICK-INFO.md', 'QUICK-INFO.it.md', 'QUICK-INFO.sq.md', 'ala.exe') |
               Where-Object { -not (Test-Path -LiteralPath (Join-Path $publish $_)) }
           if ($missing) { throw "Missing from the publish output: $($missing -join ', ')" }
           Write-Host "Quick Info documents and the command-line tool are present in the publish output."
@@ -290,7 +290,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: alyce-loganalyzer-${{ steps.version.outputs.VERSION }}
+          name: alaanalyzer-${{ steps.version.outputs.VERSION }}
           if-no-files-found: warn
           retention-days: 14
           path: |
@@ -444,7 +444,7 @@ jobs:
           $notes.Add("")
           $notes.Add("The Windows downloads contain the same self-contained desktop build; the Linux/macOS archives contain the self-hosted web build of the same version. No .NET runtime is required either way.")
           $notes.Add("")
-          $notes.Add("Every download also includes the **command-line tool** ``alyce-log`` (``anonymize`` today): as ``alyce-log.exe`` in the Windows installation folder (the installer can add it to your PATH) and next to the app in the portable ZIP (``alyce-log.cmd``), and as ``./alyce-log`` in the Linux/macOS archives. Run ``alyce-log --help``; see QUICK-INFO -> Command line.")
+          $notes.Add("Every download also includes the **command-line tool** ``ala`` (``anonymize`` today): as ``ala.exe`` in the Windows installation folder (the installer can add it to your PATH) and next to the app in the portable ZIP (``ala.cmd``), and as ``./ala`` in the Linux/macOS archives. Run ``ala --help``; see QUICK-INFO -> Command line.")
           $notes.Add("")
 
           # Linux/macOS install-and-run help, kept as a template in the repo so the

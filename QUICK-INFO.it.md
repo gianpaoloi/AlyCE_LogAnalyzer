@@ -338,22 +338,22 @@ Nella versione web le chiavi sono protette con le chiavi del server: vale la ste
 
 ## Riga di comando: anonimizzare i file senza interfaccia
 
-Lo strumento `alyce-log` (progetto `LogAnalyzer.Cli`) anonimizza file di log, intere cartelle e archivi ZIP da terminale, con le stesse regole e lo stesso motore dell'opzione **Anonimizza** dell'app. Non apre nessuna finestra, quindi va bene per script e attività pianificate. Non è un download separato: è incluso in ogni pacchetto dell'app, accanto all'eseguibile dell'app, con cui condivide il runtime, e ha la stessa versione dell'app.
+Lo strumento `ala` (progetto `LogAnalyzer.Cli`) anonimizza file di log, intere cartelle e archivi ZIP da terminale, con le stesse regole e lo stesso motore dell'opzione **Anonimizza** dell'app. Non apre nessuna finestra, quindi va bene per script e attività pianificate. Non è un download separato: è incluso in ogni pacchetto dell'app, accanto all'eseguibile dell'app, con cui condivide il runtime, e ha la stessa versione dell'app.
 
 | Pacchetto | Dove si trova | Come eseguirlo |
 |---|---|---|
-| Installer Windows | `{app}\alyce-log.exe` | il setup ha l'attività **"Aggiungi lo strumento da riga di comando al PATH"** (attiva di default; rimossa alla disinstallazione). Apri un nuovo terminale ed esegui `alyce-log` |
-| ZIP portabile Windows | `Application\alyce-log.exe` | `alyce-log.cmd` nella radice della cartella estratta |
-| Linux / macOS `.tar.gz` | `cli/` | `./alyce-log` nella cartella estratta (`bash alyce-log` se il bit eseguibile è andato perso); per un comando globale: `ln -s "$PWD/alyce-log" ~/.local/bin/alyce-log` |
+| Installer Windows | `{app}\ala.exe` | il setup ha l'attività **"Aggiungi lo strumento da riga di comando al PATH"** (attiva di default; rimossa alla disinstallazione). Apri un nuovo terminale ed esegui `ala` |
+| ZIP portabile Windows | `Application\ala.exe` | `ala.cmd` nella radice della cartella estratta |
+| Linux / macOS `.tar.gz` | `cli/` | `./ala` nella cartella estratta (`bash ala` se il bit eseguibile è andato perso); per un comando globale: `ln -s "$PWD/ala" ~/.local/bin/ala` |
 | Dai sorgenti | | `dotnet run --project LogAnalyzer.Cli -- anonymize <input> [opzioni]` |
 
 ```powershell
-alyce-log help                  # elenco dei comandi
-alyce-log anonymize --help      # opzioni di un comando
-alyce-log --version
+ala help                  # elenco dei comandi
+ala anonymize --help      # opzioni di un comando
+ala --version
 ```
 
-Oggi l'unico comando è `anonymize`; lo strumento è organizzato a comandi (`alyce-log <comando> ...`) così se ne potranno aggiungere altri senza cambiare il modo di invocarlo.
+Oggi l'unico comando è `anonymize`; lo strumento è organizzato a comandi (`ala <comando> ...`) così se ne potranno aggiungere altri senza cambiare il modo di invocarlo.
 
 **Input** — file, cartelle e caratteri jolly in qualsiasi combinazione (`C:\logs\*.log`). Una cartella prende i file che corrispondono a `--include` (predefinito `*.log;*.log.*;*.txt;*.xml;*.json;*.jsonl;*.zip`); con `-r` anche le sottocartelle. Uno ZIP viene riscritto come ZIP e ogni voce corrispondente al suo interno viene anonimizzata.
 
@@ -373,10 +373,10 @@ La CLI lavora su righe di testo, non su campi analizzati: gli pseudonimi "sostit
 **Altre opzioni** — `-n, --dry-run` elenca cosa verrebbe fatto senza scrivere nulla; `-q, --quiet` stampa solo gli errori; `-h, --help`.
 
 ```powershell
-alyce-log anonymize app.log                                   # -> app.anonymized.log
-alyce-log anonymize C:\logs -r -o C:\clean --app-config       # intera cartella, struttura mantenuta
-alyce-log anonymize C:\logs\*.log --in-place --backup -c rules.json
-alyce-log anonymize 2026-06-30.zip -o clean.zip -c rules.json
+ala anonymize app.log                                   # -> app.anonymized.log
+ala anonymize C:\logs -r -o C:\clean --app-config       # intera cartella, struttura mantenuta
+ala anonymize C:\logs\*.log --in-place --backup -c rules.json
+ala anonymize 2026-06-30.zip -o clean.zip -c rules.json
 ```
 
 Da sapere:
