@@ -9,6 +9,54 @@
 
 <div class="side-layout">
     <div class="side-main">
+        @if (AdvancedOpen)
+        {
+            <RadzenCard Variant="Variant.Outlined" class="rz-mb-3">
+                <RadzenStack Gap="0.5rem">
+                    <strong>@L["explorer.adv.title"]</strong>
+                    <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["explorer.adv.hint"]</RadzenText>
+                    @if (MessageRules.Count == 0)
+                    {
+                        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">@L["explorer.adv.empty"]</RadzenText>
+                    }
+                    @foreach (var rule in MessageRules)
+                    {
+                        <RadzenStack Gap="0.2rem">
+                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.4rem" Wrap="FlexWrap.Wrap">
+                                <RadzenDropDown Value="rule.Mode" ValueChanged="@((MessageFilterMode m) => SetRuleMode(rule, m))"
+                                                Data="@ModeChoices" TextProperty="Text" ValueProperty="Value" TValue="MessageFilterMode"
+                                                Style="width:130px" />
+                                <RadzenTextBox @bind-Value="rule.Text" @bind-Value:after="NotifyRules"
+                                               Placeholder="@(L["explorer.adv.text"])" style="flex:1; min-width:240px" />
+                                <QueryAiButton ForRules="true" OnUseRule="@(s => UseAiRule(rule, s))" />
+                                <QueryHelpButton ForRules="true" OnUseRule="@(s => UseAiRule(rule, s))" />
+                                <RadzenButton Text="Aa" Size="ButtonSize.Small" title="@(L["explorer.adv.case"])"
+                                              ButtonStyle="@(rule.CaseSensitive ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                              Click="@(() => { rule.CaseSensitive = !rule.CaseSensitive; return NotifyRules(); })" />
+                                <RadzenButton Text=".*" Size="ButtonSize.Small" title="@(L["explorer.adv.regex"])"
+                                              ButtonStyle="@(rule.UseRegex ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                              Click="@(() => { rule.UseRegex = !rule.UseRegex; return NotifyRules(); })" />
+                                <RadzenButton Icon="close" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
+                                              title="@(L["explorer.adv.remove"])" Click="@(() => { MessageRules.Remove(rule); return NotifyRules(); })" />
+                            </RadzenStack>
+                            @if (rule.Error is { } error)
+                            {
+                                <RadzenText TextStyle="TextStyle.Caption" class="rz-color-danger">@L["explorer.adv.invalidRegex", error]</RadzenText>
+                            }
+                        </RadzenStack>
+                    }
+                    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+                        <RadzenButton Text="@(L["explorer.adv.add"])" Icon="add" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Secondary"
+                                      Click="AddRule" />
+                        @if (MessageRules.Count > 0)
+                        {
+                            <RadzenButton Text="@(L["explorer.adv.clear"])" Icon="clear" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
+                                          Click="@(() => { MessageRules.Clear(); return NotifyRules(); })" />
+                        }
+                    </RadzenStack>
+                </RadzenStack>
+            </RadzenCard>
+        }
         @* Data is a cached list, not a fresh one per render: it used to be rebuilt (under the
            buffer lock) on every single render, which also handed Radzen a new reference each time
            and made it re-filter, re-sort and re-page the whole buffer. *@
@@ -73,9 +121,12 @@
                     <HeaderTemplate>
                         <div class="col-filter">
                             <span class="col-filter-title">@L["grid.message"]</span>
-                            <div @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                            <div style="display:flex; gap:.3rem; align-items:center;" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
                                 <RadzenTextBox Value="@Message" ValueChanged="@MessageChanged"
-                                               Placeholder="@(L["grid.messageContains"])" Style="width:100%" />
+                                               Placeholder="@(L["grid.messageContains"])" Style="flex:1; min-width:0" />
+                                <RadzenButton Text="@AdvancedText()" Icon="tune" Size="ButtonSize.Small"
+                                              ButtonStyle="@(AdvancedOpen ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                              title="@(L["explorer.adv.tooltip"])" Click="ToggleAdvanced" />
                             </div>
                         </div>
                     </HeaderTemplate>
@@ -156,6 +207,56 @@
     [Parameter] public string? EnvironmentPlaceholder { get; set; }
 
     private string? _selectedLogger;
+
+    /// <summary>Advanced message rules, edited in place; the page rebuilds its snapshot on <see cref="RulesChanged"/>.</summary>
+    [Parameter] public List<MessageRule> MessageRules { get; set; } = new();
+    [Parameter] public EventCallback RulesChanged { get; set; }
+    [Parameter] public bool AdvancedOpen { get; set; }
+    [Parameter] public EventCallback<bool> AdvancedOpenChanged { get; set; }
+
+    private sealed record ModeChoice(MessageFilterMode Value, string Text);
+
+    private IReadOnlyList<ModeChoice> ModeChoices = Array.Empty<ModeChoice>();
+
+    protected override void OnInitialized() =>
+        ModeChoices = new List<ModeChoice>
+        {
+            new(MessageFilterMode.Include, L["explorer.adv.include"]),
+            new(MessageFilterMode.Exclude, L["explorer.adv.exclude"]),
+        };
+
+    private string AdvancedText() =>
+        MessageRules.Count == 0 ? L["explorer.advanced"] : $"{L["explorer.advanced"]} ({MessageRules.Count})";
+
+    private async Task ToggleAdvanced()
+    {
+        var open = !AdvancedOpen;
+        // Opening with no rules yet starts one, ready to type into.
+        if (open && MessageRules.Count == 0)
+            MessageRules.Add(new MessageRule { Mode = MessageFilterMode.Exclude });
+        await AdvancedOpenChanged.InvokeAsync(open);
+    }
+
+    private async Task AddRule()
+    {
+        MessageRules.Add(new MessageRule { Mode = MessageFilterMode.Exclude });
+        await NotifyRules();
+    }
+
+    private Task NotifyRules() => RulesChanged.InvokeAsync();
+
+    private Task SetRuleMode(MessageRule rule, MessageFilterMode mode)
+    {
+        rule.Mode = mode;
+        return NotifyRules();
+    }
+
+    private Task UseAiRule(MessageRule rule, AiRuleSuggestion suggestion)
+    {
+        rule.Text = suggestion.Text;
+        rule.UseRegex = suggestion.Regex;
+        return NotifyRules();
+    }
 
     private Task OnRowSelect(LogEntry entry)
     {

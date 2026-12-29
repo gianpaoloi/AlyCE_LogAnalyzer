@@ -171,6 +171,7 @@
           ExcludedLoggers="@State.LiveExcludedLoggers" ExcludedLoggersChanged="OnExcludedLoggersChanged"
           @bind-Message="State.LiveMessage" @bind-Message:after="OnDisplayFilterChanged"
           @bind-Range="State.LiveRange" @bind-Range:after="OnDisplayFilterChanged"
+          @bind-AdvancedOpen="State.LiveAdvancedOpen" MessageRules="@State.LiveMessageRules" RulesChanged="OnDisplayFilterChanged"
           Columns="@State.LiveColumns" AvailableColumns="@LogColumns.Optional"
           LevelOptions="@_buffer.Levels" EnvironmentOptions="@_buffer.Environments" CompanyOptions="@_buffer.Companies"
           Loggers="@_buffer.Loggers" ShowLoggers="@State.LiveShowLoggers" ShowLoggersChanged="@(v => State.LiveShowLoggers = v)"
@@ -352,7 +353,7 @@
 
     private void Rebuild() => _buffer.Rebuild(new LiveDisplayFilter(
         State.LiveLevels, State.LiveEnvironments, State.LiveCompanies, State.LiveExcludedLoggers, State.LiveText,
-        State.LiveMessage, State.LiveRange));
+        State.LiveMessage, State.LiveRange, State.LiveMessageRules));
 
     private void OnExcludedLoggersChanged(IReadOnlyCollection<string> excluded)
     {
