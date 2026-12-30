@@ -67,6 +67,11 @@ checks.
 
 ## Code signing: options and costs (decision: maintainer)
 
+**Decision 2026-12-30: purchase postponed.** The permanent guide — where to buy, secret
+names and scope (environment secrets on `release`), rotation/revocation and the activation
+checklist — is [`docs/code-signing.md`](../code-signing.md); it survives removal of this
+patch delivery folder. Summary below kept for the patch context.
+
 Prices checked 2026-12-30 against the sources below; they move, re-verify before buying.
 Since June 2023 code-signing private keys must live in hardware (USB token or cloud HSM), so a
 plain `.pfx` file certificate is no longer sold. Since 2024 EV certificates no longer bypass

@@ -63,6 +63,9 @@
   Required-check names change with the runner matrix: ruleset update documented in the README.
 - [x] Signing options/costs + manual steps documented in `docs/security-phase-3/README.md`
   (Azure Artifact Signing eligibility caveat for an individual in Italy, OV/EV, Apple).
+- [x] Purchase postponed by maintainer decision (2026-12-30); where to buy, secret names/scope
+  and the activation checklist are documented permanently in `docs/code-signing.md` (the patch
+  delivery folder is removed after applying, so the signing guide lives outside it).
 - [x] Build/restore verification: locked restore OK; Tests project builds Release with
   0 warnings on this branch. `dotnet test` cannot connect to the testhost in this sandbox
   (same limitation as Phases 1-2), so no test counts; no application code changed in Phase 3,
