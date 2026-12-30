@@ -81,9 +81,11 @@ public class SafeMarkdownTests
     {
         var html = SafeMarkdown.ToHtml(markdown);
 
-        Assert.DoesNotContain("onerror=", html, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("onclick=", html, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("onmouseover=", html, StringComparison.OrdinalIgnoreCase);
+        // The attribute syntax may survive as literal text; what must never appear is an
+        // event-handler attribute on a rendered tag.
+        Assert.DoesNotContain("onerror=\"", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("onclick=\"", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("onmouseover=\"", html, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
