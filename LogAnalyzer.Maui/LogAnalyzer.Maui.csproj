@@ -18,6 +18,14 @@
              must not use locked mode for this project. -->
         <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
 
+        <!-- Pinned MAUI servicing version, matching the workload manifest the SDK in
+             global.json installs (10.0.405 -> MAUI 10.0.110). Without the pin the version
+             comes from the installed workload packs, so a machine with missing or stale
+             packs fails restore with NU1015 (no version specified) and the resolved
+             version drifts with whatever CI happens to have. Bump together with the
+             SDK pin in global.json. See docs/maui-local-build-plan.md. -->
+        <MauiVersion>10.0.110</MauiVersion>
+
         <MauiXamlInflator>SourceGen</MauiXamlInflator>
 
         <!-- Display name -->

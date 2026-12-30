@@ -63,8 +63,9 @@ nevojiten runtime .NET, instalues apo të drejta administratori.
    biti ekzekutues ka humbur, përdor `bash AlyCE-LogAnalyzer.sh`.
 3. Launcher-i zgjedh një portë loopback të lirë (5000 si parazgjedhje; vendos
    `ALYCE_PORT` për të preferuar një tjetër), hap shfletuesin dhe e ndalon serverin me
-   Ctrl+C. Lidhet vetëm me `127.0.0.1` dhe nuk ka autentifikim, me dizajn, prandaj nuk
-   arrihet kurrë nga rrjeti.
+   Ctrl+C. Lidhet vetëm me `127.0.0.1`, prandaj nuk arrihet kurrë nga rrjeti, dhe launcher-i e mbron
+   me një token aksesi të rastësishëm për çdo nisje, të shkëmbyer me një cookie: hape
+   aplikacionin nga launcher-i, sepse një adresë e ruajtur pa token refuzohet.
 
 Në macOS arkivi ende nuk është i nënshkruar apo i notarizuar, prandaj Gatekeeper mund
 të refuzojë nisjen e parë: kliko me të djathtën `AlyCE-LogAnalyzer.command` → **Open** →
@@ -158,7 +159,7 @@ Merr ngjarje logjesh të dërguara nëpër rrjet nga objektivi `NLogViewer` i NL
    <logger name="*" minlevel="Trace" writeTo="viewer" />
    ```
 
-   `includeScopeProperties` plotëson kolonat Machine, Company, Username dhe Cid. Është i aktivizuar si parazgjedhje: sheh tekstin e saktë para se të largohet nga kompjuteri, përveç nëse e çaktivizon për sesionin. Me NLog 6 objektivi vjen nga paketa `NLog.Targets.Network`; NLog 5 e ka të integruar.
+   `includeScopeProperties` plotëson kolonat Machine, Company, Username dhe Cid. Si parazgjedhje është i çaktivizuar, ndaj mbaje `includeScopeProperties="true"` në fragment. Me NLog 6 objektivi vjen nga paketa `NLog.Targets.Network`; NLog 5 e ka të integruar.
 2. Te faqja, cakto të njëjtën portë dhe shtyp **Nis dëgjimin**. Faqja shfaq fragmentin për atë portë me një buton **Kopjo**.
 3. Si parazgjedhje faqja dëgjon vetëm në këtë kompjuter (127.0.0.1). Zgjidh **all interfaces** për të pranuar ngjarje edhe nga kompjuterë të tjerë.
 
@@ -215,7 +216,7 @@ Shkruaj në kutinë e kërkimit të Eksploruesit (edhe në File dhe Network Live
 ### Rregulla të avancuara (tekst ose regex)
 
 - Çdo rresht rregulli kërkon tekst fjalë për fjalë, ose një shprehje të rregullt kur **Regex** është i shënuar. Rreshtat e rregullave nuk përdorin gjuhën e kërkimit.
-- Një regex që zgjat shumë ndalohet pas 250 ms.
+- Një regex që zgjat shumë ndalohet pas 100 ms.
 
 ### Ndihmë dhe AI për kërkimet
 
@@ -406,8 +407,8 @@ Mirë është ta dish:
 
 - E njëjta vlerë merr të njëjtin zëvendësues në të gjithë skedarët e një ekzekutimi, ndaj skedarët mbeten të lidhshëm me njëri-tjetrin.
 - Çdo skedar rishkruhet rresht pas rreshti dhe vendoset në vend vetëm kur përfundon; kodimi (UTF-8, ose UTF-16/32 me BOM) dhe fundet e rreshtave ruhen.
-- Rregullat zbatohen një rresht në herë, ndaj një model nuk mund të përputhet në disa rreshta. Skedarët në ZIP që `--include` nuk i përputh kopjohen të pandryshuar dhe numërohen në përmbledhje.
-- Kodi i daljes: `0` në rregull, `1` ndonjë skedar dështoi, `2` argumente ose rregulla të gabuara (nuk u shkrua asgjë).
+- Rregullat zbatohen një rresht në herë, ndaj një model nuk mund të përputhet në disa rreshta. Skedarët në ZIP që `--include` nuk i përputh kopjohen të pandryshuar, emërtohen në një paralajmërim dhe numërohen në përmbledhje. Një ZIP i ndërthurur nuk hapet: kopjohet i pandryshuar, emërtohet dhe e bën ekzekutimin të dalë me kodin `1`, ashtu si një anonimizim i paplotë nga timeout-i i një regex — në të dy rastet dalja mund të përmbajë ende vlera për t'u fshehur.
+- Kodi i daljes: `0` në rregull, `1` ndonjë skedar dështoi, një ZIP i ndërthurur u kopjua ose anonimizimi është i paplotë, `2` argumente ose rregulla të gabuara (nuk u shkrua asgjë).
 
 ## Performanca
 
@@ -460,7 +461,7 @@ Vetëm një kopje e aplikacionit mund të dëgjojë në një portë UDP njëkoh�
 
 Versioni që po përdor shfaqet në fund të shiritit anësor të navigimit. Kliko për të kopjuar versionin e saktë dhe commit-in. Përfshije në çdo raport gabimi, ose përdor drejtpërdrejt lidhjen "Feedback" të aplikacionit.
 
-**Platforma e synuar:** Windows x64
+**Platformat e synuara:** Windows x64, Linux x64, macOS Apple Silicon/Intel
 
 Për probleme ose kërkesa veçorish, kontakto autorin:
 

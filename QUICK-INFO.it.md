@@ -64,8 +64,9 @@ installer né diritti di amministratore.
    `bash AlyCE-LogAnalyzer.sh`.
 3. Il launcher sceglie una porta loopback libera (5000 di default; imposta `ALYCE_PORT`
    per preferirne un'altra), apre il browser e ferma il server con Ctrl+C. Si lega solo a
-   `127.0.0.1` e non ha autenticazione, per progetto, quindi non è mai raggiungibile
-   dalla rete.
+   `127.0.0.1`, quindi non è mai raggiungibile dalla rete, e il launcher lo protegge con un
+   token di accesso casuale per avvio, scambiato con un cookie: apri l'app dal launcher,
+   perché un indirizzo salvato senza token viene rifiutato.
 
 Su macOS l'archivio non è ancora firmato né notarizzato, quindi Gatekeeper può rifiutare
 il primo avvio: click destro su `AlyCE-LogAnalyzer.command` → **Apri** → **Apri**, oppure
@@ -215,7 +216,7 @@ Digita nella casella di ricerca di Esplora (anche in File e Network Live Watch):
 ### Regole avanzate (testo o regex)
 
 - Ogni riga di regola cerca un testo letterale, oppure un'espressione regolare se **Regex** è spuntato. Le righe di regola non usano il linguaggio di query.
-- Una regex che impiega troppo tempo viene interrotta dopo 250 ms.
+- Una regex che impiega troppo tempo viene interrotta dopo 100 ms.
 
 ### Aiuto e AI per le query
 
@@ -406,8 +407,8 @@ Da sapere:
 
 - Lo stesso valore ottiene lo stesso sostituto in tutti i file di una esecuzione, quindi i file restano correlabili tra loro.
 - Ogni file viene riscritto riga per riga e messo al suo posto solo a lavoro finito; codifica (UTF-8, o UTF-16/32 con BOM) e fine riga vengono mantenute.
-- Le regole si applicano a una riga alla volta, quindi un pattern non può estendersi su più righe. I file in uno ZIP non corrispondenti a `--include` vengono copiati invariati e contati nel riepilogo.
-- Codice di uscita: `0` ok, `1` qualche file è fallito, `2` argomenti o regole errati (non è stato scritto nulla).
+- Le regole si applicano a una riga alla volta, quindi un pattern non può estendersi su più righe. I file in uno ZIP non corrispondenti a `--include` vengono copiati invariati, nominati in un avviso e contati nel riepilogo. Uno ZIP annidato non viene aperto: viene copiato invariato, nominato, e fa uscire con codice `1`, come un'anonimizzazione incompleta per timeout di una regex — in entrambi i casi l'output può contenere ancora valori da nascondere.
+- Codice di uscita: `0` ok, `1` qualche file è fallito, uno ZIP annidato è stato copiato o l'anonimizzazione è incompleta, `2` argomenti o regole errati (non è stato scritto nulla).
 
 ## Prestazioni
 
@@ -460,7 +461,7 @@ Su una porta UDP può essere in ascolto una sola copia dell'app alla volta. Se l
 
 La versione in uso è mostrata in fondo alla barra di navigazione laterale. Cliccala per copiare la versione esatta e il commit. Includila in ogni segnalazione di bug, oppure usa direttamente il link "Feedback" dell'app.
 
-**Piattaforma di destinazione:** Windows x64
+**Piattaforme di destinazione:** Windows x64, Linux x64, macOS Apple Silicon/Intel
 
 Per problemi o richieste di funzionalità, contatta l'autore:
 

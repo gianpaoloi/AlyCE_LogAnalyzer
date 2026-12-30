@@ -415,24 +415,72 @@ This is the app's **only outbound network request**. To switch it off, set:
 
 ### Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- MAUI workload: `dotnet workload install maui-windows`
+- **.NET SDK pinned in [`global.json`](global.json)** (currently 10.0.405, `rollForward:
+  latestPatch`). A newer major SDK alone is not enough: `global.json` selects the 10.0.4xx band,
+  so that band must be installed for any command run from this repository.
+- **MAUI workload `maui-windows`** — only for the desktop app (`LogAnalyzer.Maui`, Windows-only,
+  `net10.0-windows10.0.19041.0`). Core, the web host, the CLI and the tests need no workload.
+- **Visual Studio (Insiders) with the .NET MAUI workload**, updated so its MAUI packs match the
+  pinned SDK band — only if you want to build and debug the desktop app from the IDE with F5.
+  Visual Studio uses its own SDK under `Program Files` and ignores a user-local one.
+- **No admin rights?** Installing workloads into the machine SDK needs elevation. Use the
+  user-local SDK instead (next section): it installs the pinned SDK plus `maui-windows` only into
+  `%USERPROFILE%\.dotnet-alyce`, leaving the machine SDK and Visual Studio untouched.
 
-### Build & Run (development)
+### Build and run the desktop app (one command, no admin)
 
 ```powershell
-cd LogAnalyzer.Maui
-dotnet run -f net10.0-windows10.0.19041.0
+.\eng\run-maui.ps1                          # setup if needed, Debug build, launch
+.\eng\run-maui.ps1 -Configuration Release   # Release build and launch
+.\eng\run-maui.ps1 -BuildOnly               # build only
 ```
 
-### Run the tests
+The script runs [`eng/setup-local-dotnet.ps1`](eng/setup-local-dotnet.ps1) first when the
+user-local SDK or the `maui-windows` workload is missing, builds with that SDK and launches the
+app, printing its PID. To debug from Visual Studio while the IDE build is unavailable:
+**Debug > Attach to Process** and pick that PID.
+
+Manual equivalent:
 
 ```powershell
+.\eng\setup-local-dotnet.ps1
+$env:DOTNET_ROOT = "$env:USERPROFILE\.dotnet-alyce"
+$env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+dotnet workload list   # expect maui-windows for the pinned SDK band
+dotnet build LogAnalyzer.Maui\LogAnalyzer.Maui.csproj -f net10.0-windows10.0.19041.0
+```
+
+With a machine SDK that already has the pinned band and `maui-windows`
+(`dotnet workload install maui-windows`, needs admin), plain
+`dotnet run --project LogAnalyzer.Maui -f net10.0-windows10.0.19041.0` works too.
+
+> **NETSDK1147 naming `maui-tizen` is misleading.** This project is Windows-only and never needs
+> the tizen workload. That error (often with NU1015, *PackageReference without version*) means the
+> installed MAUI packs are older than the SDK band in `global.json` expects, so they count as
+> missing and the SDK suggests tizen only because it is a workload that provides the missing
+> packs. Fix it by updating Visual Studio / the machine workloads to the pinned band, or build
+> from the command line with the user-local SDK above. Background:
+> [`docs/maui-local-build-plan.md`](docs/maui-local-build-plan.md) and
+> [`LogAnalyzer.Maui/README.md`](LogAnalyzer.Maui/README.md).
+
+The first MAUI restore also generates `LogAnalyzer.Maui/packages.lock.json`. Commit it and remove
+the `RestorePackagesWithLockFile` opt-out in the csproj, so the desktop project gets the same
+locked restore as the other projects.
+
+### Build Core, web host and CLI; run the tests
+
+No workload needed — the pinned SDK band is enough:
+
+```powershell
+dotnet build LogAnalyzer.Core/LogAnalyzer.Core.csproj
+dotnet run --project LogAnalyzer            # web host, http://127.0.0.1:5000
+dotnet build LogAnalyzer.Cli/LogAnalyzer.Cli.csproj
 dotnet test LogAnalyzer.Tests/LogAnalyzer.Tests.csproj
 ```
 
-Covers the parser, the UTF-8 line reader, the store, the file tailer, the exporter, the filters and the
-update check. The release workflow runs them too, and will not publish if they fail.
+The tests cover the parser, the UTF-8 line reader, the store, the file tailer, the exporter, the
+filters and the update check. The release workflow runs them too, and will not publish if they
+fail.
 
 ### Create a release package (local)
 
@@ -607,7 +655,7 @@ release is always: *bump in a PR → merge → tag the merged commit on `main`*.
 | 6 | `main` | `git checkout main; git pull` | Get the merge commit locally. |
 | 7 | `main` | `./set-version.ps1 1.2.3 -Tag` | Checks you are on an up-to-date, clean `main` that carries 1.2.3, then creates the annotated tag `v1.2.3`. |
 | 8 | `main` | `git push origin v1.2.3` | **This starts the release workflow.** |
-| 9 | GitHub Actions | watch *Release* | Tests, build, installer + ZIP, GitHub Release (step 3 below). |
+| 9 | GitHub Actions | watch *Release*, approve the `release` environment if asked | The job pauses for manual approval when the `release` environment has required reviewers. Then: tests, build, installer + ZIP + Linux/macOS archives, provenance attestation, GitHub Release (step 3 below). |
 | 10 | `main` | `./setup-winget.ps1 1.2.3` | Does every winget step: creates the manifests from the published release, opens the PR here, and opens the PR against microsoft/winget-pkgs (step 4 below). The version is optional (default: latest release). |
 
 Requirements: PowerShell 7, `git`, and the GitHub CLI (`gh`, logged in to github.com) for the pull request.
@@ -615,7 +663,9 @@ Without `gh`, use `./set-version.ps1 1.2.3 -NoPullRequest`, then branch, commit,
 
 Things that will stop you, on purpose:
 
-- The default (pull request) run refuses a dirty tree, a missing `gh`, or an existing `release/v1.2.3` branch.
+- The default (pull request) run refuses a dirty tree, a missing or unauthenticated `gh`, a starting
+  branch other than `main` (unless `-Force`), a version shape the release workflow would reject
+  (leading zeros, malformed suffix), or an existing `release/v1.2.3` branch.
 - `-Tag` refuses a dirty tree, any branch but `main`, a `main` that is behind or ahead of `origin/main`,
   an existing tag, or a `HEAD` whose winget `PackageVersion` is not 1.2.3 (the PR is not merged/pulled yet).
 - **Release tags are protected** by a repository ruleset: a pushed `v*` tag cannot be deleted or moved.
@@ -675,17 +725,25 @@ Pushing the **tag** is what starts the release. Pushing to `main` does not.
 2. runs the unit tests — **a failure here publishes nothing**;
 3. publishes the app **once**, self-contained win-x64;
 4. packages that single output twice — portable ZIP, then Inno Setup installer — so the two
-   downloads can never contain different binaries;
+   downloads can never contain different binaries; the self-hosted web build is also cross-published
+   as Linux/macOS `.tar.gz` archives (`linux-x64`, `osx-arm64`, `osx-x64`);
 5. hashes both and uploads them as workflow artifacts (14-day retention), so they survive a failure
    in the release step itself;
 6. assembles the release notes — the `CHANGELOG.md` section for this version, then the download table,
    the hashes and the system requirements. The assembled file is echoed into the step log, so you can
    see exactly what was published without opening the release;
-7. creates the GitHub Release with both files attached:
+7. attests build provenance for the installer, the ZIP and the Linux/macOS archives
+   (`gh attestation verify` checks a download was built by this workflow);
+8. creates the GitHub Release with the files attached:
    - `AlyCE-LogAnalyzer-Setup-1.2.3.exe` — the installer
    - `AlyCE-LogAnalyzer-1.2.3-win-x64.zip` — the portable package
+   - the Linux/macOS `.tar.gz` web archives, with install help in the notes
 
-   plus SHA256 for both in the release notes.
+   plus SHA256 for every download in the release notes.
+
+The release job declares the `release` environment: with required reviewers configured
+(Settings → Environments → `release`) a tag push pauses until you approve the run in
+GitHub Actions — nothing is published before that approval.
 
 Then install the result and check the sidebar reads `v1.2.3` — that confirms the tag reached the
 binary and not just the file names.
@@ -714,14 +772,18 @@ release is a separate script, [`setup-winget.ps1`](setup-winget.ps1). The versio
 What it does, in order: resolves the version (the latest published GitHub Release, or the one you pass —
 which must be `MAJOR.MINOR.PATCH[-suffix]` and an existing, published release carrying
 `AlyCE-LogAnalyzer-Setup-<version>.exe`), downloads that installer, computes its SHA256 and cross-checks it
-against the release notes (a mismatch stops everything), writes `PackageVersion` in all three manifests
-and `InstallerUrl`/`InstallerSha256` in the installer manifest, runs `winget validate` when the winget CLI
+against the release notes (a mismatch stops everything), writes `PackageVersion` in all three manifests,
+`InstallerUrl`/`InstallerSha256`/`ReleaseDate` in the installer manifest and `ReleaseNotesUrl` in the
+locale manifest (both from the published release), runs `winget validate` when the winget CLI
 is available, then branches (`chore/winget-manifests-1.2.3`), commits and opens a pull request here so the
 manifests land on `main`. `-NoPullRequest` only edits the files; re-running it for the same version is a
 no-op.
 
-Unless you pass `-NoSubmit`, it then opens the pull request against microsoft/winget-pkgs: it forks that repository
-under your account if needed, copies the three manifests to
+Unless you pass `-NoSubmit`, it then opens the pull request against microsoft/winget-pkgs. It first
+refuses when another pull request for this package is still open there — a pending first submission
+must merge before the next version is submitted, or it would go up as a second "New package" — and
+re-running for a version whose submission PR is already open just reports that PR. Otherwise it forks
+that repository under your account if needed (syncing the fork with upstream first), copies the three manifests to
 `manifests/t/TeamSystem/AlyCELogAnalyzer/1.2.3/` on a branch, and titles the PR `New package:` or
 `Update:` depending on whether the package already exists upstream. It refuses to submit a version that
 is already there or manifests that still contain placeholders. With `-NoSubmit`, nothing leaves this
@@ -773,3 +835,4 @@ need nothing else installed.
 
 Every page above lives in `LogAnalyzer.Core`, which is why the desktop app and the web host look
 identical: they are two hosts around one set of Blazor components.
+
