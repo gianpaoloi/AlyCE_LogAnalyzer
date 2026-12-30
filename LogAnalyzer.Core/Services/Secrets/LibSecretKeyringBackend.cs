@@ -54,6 +54,22 @@ public sealed class LibSecretKeyringBackend : IKeyringBackend
         }
     }
 
+    public bool TryDelete(string id)
+    {
+        try
+        {
+            using var schema = new Schema();
+            var ok = secret_password_clear_sync(schema.Ptr, IntPtr.Zero,
+                out var error, "account", id, IntPtr.Zero);
+            FreeError(error);
+            return ok;
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
     private static void FreeError(IntPtr error)
     {
         if (error != IntPtr.Zero) g_error_free(error);
@@ -106,6 +122,12 @@ public sealed class LibSecretKeyringBackend : IKeyringBackend
 
     [DllImport("libsecret-1.so.0", CharSet = CharSet.Ansi)]
     private static extern IntPtr secret_password_lookup_sync(
+        IntPtr schema, IntPtr cancellable, out IntPtr error,
+        string attributeName, string attributeValue, IntPtr terminator);
+
+    [DllImport("libsecret-1.so.0", CharSet = CharSet.Ansi)]
+    [return: MarshalAs(UnmanagedType.I1)]
+    private static extern bool secret_password_clear_sync(
         IntPtr schema, IntPtr cancellable, out IntPtr error,
         string attributeName, string attributeValue, IntPtr terminator);
 

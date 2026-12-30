@@ -188,11 +188,14 @@ public sealed class AppDatabase
             if (!_initialized)
             {
                 var folder = System.IO.Path.GetDirectoryName(Path);
-                if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+                // The database holds sealed secrets and network configuration: on Unix the
+                // folder is owner-only (0700) and so is the file (0600), whatever the umask.
+                if (!string.IsNullOrEmpty(folder)) PrivateFiles.EnsurePrivateDirectory(folder);
 
                 using var setup = new SqliteConnection(_connectionString);
                 setup.Open();
                 Migrate(setup);
+                PrivateFiles.RestrictFile(Path);
                 _initialized = true;
             }
         }
@@ -212,22 +215,92 @@ public sealed class AppDatabase
         command.CommandText = "VACUUM INTO $path";
         command.Parameters.AddWithValue("$path", destinationPath);
         command.ExecuteNonQuery();
+        // An export is the whole configuration, sealed secrets included: owner-only on Unix.
+        PrivateFiles.RestrictFile(destinationPath);
     }
 
     /// <summary>Raised after <see cref="ImportFrom"/> replaced the content, so cached settings can be read again.</summary>
     public event Action? Replaced;
 
     /// <summary>
+    /// What importing <paramref name="sourcePath"/> would change, without applying it: the
+    /// sensitive settings that differ (AI providers and their endpoints, the Grafana sign-in,
+    /// the update repository, AI prompts, stored translations, custom languages and skins,
+    /// anonymizer rules) and the rows the import would drop as invalid. The interface shows
+    /// this and imports only after an explicit confirmation.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The file is not an AlyCE database.</exception>
+    public DatabaseImportPreview PreviewImport(string sourcePath)
+    {
+        var copy = PrepareImportCopy(sourcePath);
+        try
+        {
+            using var imported = new SqliteConnection(ReadOnly(copy));
+            imported.Open();
+            using var current = Open();
+            return DatabaseImport.Compare(
+                DatabaseImport.Read(current), DatabaseImport.Read(imported), imported);
+        }
+        finally
+        {
+            DeleteQuietly(copy);
+        }
+    }
+
+    /// <summary>
     /// Replaces the content of this database with the one in <paramref name="sourcePath"/>, a file made by
     /// <see cref="ExportTo"/>. The file is checked first (it must be an app database, not from a newer version) and
-    /// brought to the current schema; if anything is wrong this database is left as it was.
+    /// brought to the current schema; rows that fail the validation their own import paths apply
+    /// (unsafe markup in a stored translation, an invalid custom language or skin) are dropped
+    /// from the copy before it lands, so an imported database cannot plant them. If anything is
+    /// wrong this database is left as it was. Callers are expected to show
+    /// <see cref="PreviewImport"/> and get an explicit confirmation first: the replacement itself
+    /// is total, endpoints and prompts included.
     /// </summary>
     /// <exception cref="InvalidDataException">The file is not an AlyCE database.</exception>
     public void ImportFrom(string sourcePath)
     {
-        // Work on a private copy: the file is migrated in place, and the user's original must stay untouched.
+        var copy = PrepareImportCopy(sourcePath);
+        try
+        {
+            using (var imported = new SqliteConnection(new SqliteConnectionStringBuilder
+                   { DataSource = copy, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString()))
+            {
+                imported.Open();
+                DatabaseImport.Sanitize(imported);
+            }
+
+            using (var target = Open())
+            using (var from = new SqliteConnection(ReadOnly(copy)))
+            {
+                from.Open();
+                from.BackupDatabase(target);
+            }
+            PrivateFiles.RestrictFile(Path);
+        }
+        finally
+        {
+            DeleteQuietly(copy);
+        }
+
+        Replaced?.Invoke();
+    }
+
+    private static string ReadOnly(string path) => new SqliteConnectionStringBuilder
+        { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString();
+
+    /// <summary>
+    /// Copies the candidate file to a private temp file, migrates the copy to the current schema
+    /// and checks it really is an app database. The user's original is never touched. The caller
+    /// deletes the copy.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The file is not an AlyCE database.</exception>
+    private string PrepareImportCopy(string sourcePath)
+    {
         var copy = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"alyce-import-{Guid.NewGuid():N}.db");
         File.Copy(sourcePath, copy);
+        // The copy carries the same sealed secrets as the original: owner-only while it exists.
+        PrivateFiles.RestrictFile(copy);
         try
         {
             var source = new AppDatabase(copy, _migrations);
@@ -243,21 +316,18 @@ public sealed class AppDatabase
             {
                 throw new InvalidDataException("The file is not an AlyCE Log Analyzer database.", ex);
             }
-
-            using (var target = Open())
-            using (var from = new SqliteConnection(new SqliteConnectionStringBuilder
-                   { DataSource = copy, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
-            {
-                from.Open();
-                from.BackupDatabase(target);
-            }
+            return copy;
         }
-        finally
+        catch
         {
-            try { File.Delete(copy); } catch (IOException) { /* a temp file left behind is harmless */ }
+            DeleteQuietly(copy);
+            throw;
         }
+    }
 
-        Replaced?.Invoke();
+    private static void DeleteQuietly(string path)
+    {
+        try { File.Delete(path); } catch (IOException) { /* a temp file left behind is harmless */ }
     }
 
     /// <summary>A value kept in <c>app_meta</c>, or null when it was never set.</summary>

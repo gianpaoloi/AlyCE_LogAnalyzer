@@ -52,7 +52,8 @@ public static partial class GrafanaExploreLinkParser
         var to = pairs.LastOrDefault(p => p.Key == "to").Value ?? "";
 
         return new GrafanaExploreLink(
-            BaseUrl: uri.GetLeftPart(UriPartial.Authority),
+            // The origin only: any userinfo in the pasted link is dropped, never saved or shown.
+            BaseUrl: GrafanaLokiClient.OriginOf(uri.AbsoluteUri) ?? "",
             DatasourceUid: datasource,
             Team: team ?? "",
             ServiceName: service ?? "",

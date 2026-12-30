@@ -85,6 +85,12 @@
         {
             <RadzenText TextStyle="TextStyle.Caption" class="rz-text-danger">@L["live.queryError", _buffer.QueryError]</RadzenText>
         }
+        @if (_buffer.RegexFilterSuspended)
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false">
+                @L["live.regexSuspended", _buffer.RegexTimeouts.ToString("N0")]
+            </RadzenAlert>
+        }
     </RadzenStack>
     </div>
 </RadzenCard>

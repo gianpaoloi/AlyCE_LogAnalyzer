@@ -36,6 +36,25 @@ public static class UpdateDownload
             host.EndsWith("." + suffix, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// Absolute ceiling on an installer download. The package is about 80 MB; this is several
+    /// times that, and exists so a compromised release cannot fill the disk before the hash
+    /// check ever runs.
+    /// </summary>
+    public const long MaxInstallerBytes = 512L * 1024 * 1024;
+
+    /// <summary>
+    /// The byte ceiling for one installer download: the size the API declared, with headroom for
+    /// a stale or rounded figure, but never past <see cref="MaxInstallerBytes"/>. An undeclared
+    /// size gets the absolute ceiling. Pure, so the rule is testable without a download.
+    /// </summary>
+    public static long DownloadCapBytes(long? declaredSize)
+    {
+        if (declaredSize is not > 0 || declaredSize.Value >= MaxInstallerBytes) return MaxInstallerBytes;
+        var withHeadroom = declaredSize.Value + Math.Max(declaredSize.Value / 4, 16L * 1024 * 1024);
+        return Math.Min(withHeadroom, MaxInstallerBytes);
+    }
+
     /// <summary>True when <paramref name="repository"/> is this project's own, the pinned install source.</summary>
     public static bool IsPinnedRepository(string? repository) =>
         string.Equals(repository?.Trim(), UpdateOptions.DefaultRepository, StringComparison.OrdinalIgnoreCase);

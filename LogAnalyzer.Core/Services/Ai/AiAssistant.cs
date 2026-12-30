@@ -83,7 +83,7 @@ public static class AiAssistant
         }
         // Logs the provider's own exception before it is turned into a message for the user, since the
         // mapping below discards the status and the cause. The filter never catches: it only records.
-        catch (Exception e) when (LogProviderException(e, logger))
+        catch (Exception e) when (LogProviderException(e, logger, settings))
         {
             throw;
         }
@@ -117,7 +117,8 @@ public static class AiAssistant
         }
         catch (AnthropicException e)
         {
-            var detail = e.Message.Length > 300 ? e.Message[..300] + "…" : e.Message;
+            var detail = AiFailure.Clean(e.Message, settings);
+            if (detail.Length > 300) detail = detail[..300] + "…";
             throw new AiException($"The provider returned an error.\n{detail}");
         }
     }
@@ -176,19 +177,16 @@ public static class AiAssistant
     /// Provider, model and the scheme, host and port of the address. The path is left out because a gateway
     /// can carry a token in it, and the key is never part of these settings' description.
     /// </summary>
-    private static string DescribeTarget(AiSettings settings)
-    {
-        var host = Uri.TryCreate(settings.BaseUrl?.Trim(), UriKind.Absolute, out var uri)
-            ? uri.GetLeftPart(UriPartial.Authority)
-            : "(invalid address)";
-        return $"{settings.Kind} at {host}, model {settings.Model}";
-    }
+    private static string DescribeTarget(AiSettings settings) =>
+        $"{settings.Kind} at {AiEndpoints.DescribeAuthority(settings.BaseUrl)}, model {settings.Model}";
 
     /// <summary>
     /// Records a provider exception at Debug and returns false, so the caller's catch clauses still run.
-    /// Walks the inner exceptions, since the SDKs wrap the network cause in their own type.
+    /// Walks the inner exceptions, since the SDKs wrap the network cause in their own type. The
+    /// chain is cleaned first: an SDK message can echo the address (userinfo included) or the
+    /// key, and the log file is exactly what a feedback report attaches.
     /// </summary>
-    private static bool LogProviderException(Exception e, ILogger? logger)
+    private static bool LogProviderException(Exception e, ILogger? logger, AiSettings settings)
     {
         if (e is AiException) return false;
 
@@ -199,7 +197,7 @@ public static class AiAssistant
             chain.Append(cause.GetType().Name).Append(": ").Append(cause.Message);
         }
 
-        logger?.LogDebug($"Provider call raised {chain}");
+        logger?.LogDebug($"Provider call raised {AiFailure.Clean(chain.ToString(), settings)}");
         return false;
     }
 }

@@ -58,6 +58,27 @@ public static class AiSettingsCodec
         }
     }
 
+    /// <summary>
+    /// The stored secret token of an entry, read without decrypting it — what a rotation or
+    /// removal hands to <see cref="ISecretProtector.Delete"/> once the entry no longer
+    /// references it. Null when the entry holds no secret or cannot be read.
+    /// </summary>
+    public static string? SecretOf(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.TryGetProperty(nameof(StoredAiConfig.Secret), out var secret) &&
+                   secret.GetString() is { Length: > 0 } value
+                ? value
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The id of a stored entry, read without decrypting it. Entries from before ids existed are the legacy id.</summary>
     public static string IdOf(string json)
     {
@@ -97,17 +118,29 @@ public sealed class AiSettingsStore
         _protector = protector;
     }
 
+    /// <summary>
+    /// True when a saved key is held only by fallback protection (OS keyring unavailable), so
+    /// the AI page can warn instead of the fallback being visible only in the log.
+    /// </summary>
+    public bool UsesFallbackSecretProtection => _protector.UsesFallbackProtection;
+
     /// <summary>Every saved provider, in the order they were added. Empty when none are saved or the database is unavailable.</summary>
     public async Task<List<AiProviderConfig>> GetAllAsync()
     {
         await _legacy.EnsureAsync();
         var list = new List<AiProviderConfig>();
         var entries = new List<(string Id, string Json)>();
-        var migrated = false;
+        var resealedSecrets = new List<string>();
         foreach (var json in ReadProviders())
         {
             var config = AiSettingsCodec.Open(json, _protector);
-            if (config is null) continue;
+            if (config is null)
+            {
+                // Kept as it is, secret included: writing the migrated list back must not
+                // drop a provider this build cannot read.
+                entries.Add((AiSettingsCodec.IdOf(json), json));
+                continue;
+            }
             list.Add(config);
 
             // A key sealed before keyring protection (or while the keyring was unavailable) is
@@ -115,15 +148,20 @@ public sealed class AiSettingsStore
             var stored = System.Text.Json.JsonSerializer.Deserialize<StoredAiConfig>(json);
             var resealed = stored is { Secret.Length: > 0 } ? _protector.TryReseal(stored.Secret) : null;
             if (resealed is not null && stored is not null)
-            {
-                migrated = true;
-            }
+                resealedSecrets.Add(resealed);
             entries.Add((config.Id, resealed is not null && stored is not null ? System.Text.Json.JsonSerializer.Serialize(stored with { Secret = resealed }) : json));
         }
-        if (migrated)
+        if (resealedSecrets.Count > 0)
         {
             try { _data.ReplaceProviders(entries); }
-            catch (Exception) { /* Migration retries on a later read; the keys already opened. */ }
+            catch (Exception)
+            {
+                // Migration retries on a later read; the keys already opened. The re-sealed
+                // keyring entries are not referenced by anything yet, so remove them instead
+                // of leaving an orphan behind on every retry.
+                foreach (var resealed in resealedSecrets)
+                    _protector.Delete(resealed);
+            }
         }
 
         return list;
@@ -180,10 +218,13 @@ public sealed class AiSettingsStore
         if (sealedJson is null) return false;
 
         await _legacy.EnsureAsync();
+        string? replacedSecret = null;
+        var stored = false;
         try
         {
             var entries = Entries();
             var index = entries.FindIndex(e => e.Id == config.Id);
+            if (index >= 0) replacedSecret = AiSettingsCodec.SecretOf(entries[index].Json);
             var entry = (Id: config.Id, Json: sealedJson);
             if (index >= 0) entries[index] = entry;
             else entries.Add(entry);
@@ -192,11 +233,28 @@ public sealed class AiSettingsStore
             var activeStillExists = activeId is not null && entries.Any(e => e.Id == activeId);
 
             _data.ReplaceProviders(entries);
+            stored = true;
             if (!activeStillExists) _data.SetActiveId(config.Id);
+            // The rotation is stored: the previous key's keyring entry is no longer referenced.
+            if (replacedSecret is not null &&
+                !string.Equals(replacedSecret, AiSettingsCodec.SecretOf(sealedJson), StringComparison.Ordinal))
+                _protector.Delete(replacedSecret);
             return true;
         }
         catch (Exception)
         {
+            if (stored)
+            {
+                // The provider was written; only choosing it as active failed. The rotation
+                // still happened, so the previous secret is still the orphan.
+                if (replacedSecret is not null)
+                    _protector.Delete(replacedSecret);
+            }
+            else
+            {
+                // Nothing references the newly sealed secret: remove it rather than orphan it.
+                _protector.Delete(AiSettingsCodec.SecretOf(sealedJson));
+            }
             return false;
         }
     }
@@ -208,11 +266,18 @@ public sealed class AiSettingsStore
         try
         {
             var entries = Entries();
+            var removedSecrets = entries.Where(e => e.Id == id)
+                .Select(e => AiSettingsCodec.SecretOf(e.Json))
+                .Where(s => s is not null)
+                .ToList();
             if (entries.RemoveAll(e => e.Id == id) == 0) return;
 
             _data.ReplaceProviders(entries);
             if (_data.GetActiveId() == id)
                 _data.SetActiveId(entries.Count == 0 ? null : entries[0].Id);
+            // Removed from the database: remove the key from the keyring too.
+            foreach (var secret in removedSecrets)
+                _protector.Delete(secret);
         }
         catch (Exception)
         {

@@ -24,12 +24,26 @@ public static class LogExport
     private static readonly SearchValues<char> MustQuote = SearchValues.Create(",\"\n\r");
 
     /// <summary>
-    /// Leading characters Excel and LibreOffice treat as the start of a formula. Log messages are
-    /// attacker-influenced text, so they get a <c>'</c> in front. <c>-</c> is deliberately not in
-    /// the list: plenty of log lines legitimately start with one and spreadsheets read those as
-    /// negative numbers, so escaping them would mangle far more than it protects.
+    /// Characters Excel, LibreOffice and Google Sheets can treat as the start of a formula when
+    /// they are the first non-blank character of a cell. Log messages are attacker-influenced
+    /// text, so such a cell gets a <c>'</c> in front of the whole value. <c>-</c> is included:
+    /// <c>-2+3+cmd</c> is a formula to a spreadsheet, and the price is only a visible apostrophe
+    /// on the rare log line that starts with a minus.
     /// </summary>
-    private static readonly SearchValues<char> FormulaStart = SearchValues.Create("=+@\t\r");
+    private static readonly SearchValues<char> FormulaStart = SearchValues.Create("=+-@\t\r");
+
+    /// <summary>
+    /// True when a spreadsheet could read <paramref name="value"/> as a formula: after skipping
+    /// leading spaces (which several spreadsheets trim before deciding), the first character is
+    /// one of <c>= + - @</c>, tab or carriage return. A value that is only blanks is safe.
+    /// </summary>
+    internal static bool LooksLikeFormula(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return false;
+        var i = 0;
+        while (i < value.Length && value[i] == ' ') i++;
+        return i < value.Length && FormulaStart.Contains(value[i]);
+    }
 
     private static readonly JsonWriterOptions JsonOptions = new()
     {
@@ -46,7 +60,8 @@ public static class LogExport
     {
         var path = Path.Combine(Path.GetTempPath(), $"alyce-export-{Guid.NewGuid():N}.tmp");
 
-        await using (var write = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        // Log content in a shared temp folder: owner-only from creation on Unix.
+        await using (var write = PrivateFiles.Create(path))
         {
             if (jsonLines) WriteJsonLines(write, entries, ct);
             else WriteCsv(write, entries, ct);
@@ -138,7 +153,7 @@ public static class LogExport
     {
         if (string.IsNullOrEmpty(value)) return;
 
-        var escapeFormula = FormulaStart.Contains(value[0]);
+        var escapeFormula = LooksLikeFormula(value);
         if (!escapeFormula && !value.AsSpan().ContainsAny(MustQuote))
         {
             writer.Write(value);
