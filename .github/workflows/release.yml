@@ -5,14 +5,21 @@ on:
     tags:
       - 'v*.*.*'
 
+# Least privilege by default; the release job below raises only what publishing needs.
 permissions:
-  contents: write     # needed to create GitHub Releases
-  id-token: write     # lets the attest step request a signing certificate for the build
-  attestations: write # lets the attest step store the provenance attestation
+  contents: read
 
 jobs:
   build-and-release:
-    runs-on: windows-latest
+    runs-on: windows-2025
+    # Manual approval gate: create this environment in Settings -> Environments -> release
+    # with required reviewers; until then GitHub auto-creates it unprotected (see
+    # docs/security-phase-3/README.md).
+    environment: release
+    permissions:
+      contents: write     # create the GitHub Release
+      id-token: write     # OIDC token for the provenance attestation
+      attestations: write # store the provenance attestation
 
     steps:
       # ---------------------------------------------------------------
@@ -23,6 +30,9 @@ jobs:
         with:
           # Full history, so the main-branch check below can resolve the tagged commit.
           fetch-depth: 0
+          # The write token must not sit in .git/config for every build step to read;
+          # only the attest/release steps use it, via their own inputs.
+          persist-credentials: false
 
       # ---------------------------------------------------------------
       # 2. Refuse to release a tag that is not on main
@@ -115,7 +125,7 @@ jobs:
       - name: Setup .NET 10
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       # ---------------------------------------------------------------
       # 5. Install .NET MAUI workload
@@ -126,8 +136,10 @@ jobs:
       # ---------------------------------------------------------------
       # 6. Run the unit tests — a release should not ship if they fail
       # ---------------------------------------------------------------
+      - name: Restore tests (locked)
+        run: dotnet restore LogAnalyzer.Tests/LogAnalyzer.Tests.csproj --locked-mode
       - name: Run tests
-        run: dotnet test LogAnalyzer.Tests/LogAnalyzer.Tests.csproj -c Release --nologo
+        run: dotnet test LogAnalyzer.Tests/LogAnalyzer.Tests.csproj -c Release --nologo --no-restore
 
       # ---------------------------------------------------------------
       # 7. Publish MAUI app (self-contained, win-x64, Release)
@@ -167,6 +179,42 @@ jobs:
           $publish = "LogAnalyzer.Maui/bin/Release/net10.0-windows10.0.19041.0/win-x64/publish"
           # Publishes the CLI, merges it into the app folder and runs it once (--version, anonymize --help).
           ./LogAnalyzer.Maui/add-cli-to-publish.ps1 -PublishDir $publish -Version "$env:VERSION"
+
+      # ---------------------------------------------------------------
+      # 7a-sign. Authenticode-sign the published executables (conditional)
+      # ---------------------------------------------------------------
+      # Active only when the maintainer sets repository variable CODE_SIGNING_ENABLED=true
+      # and secrets CODE_SIGNING_PFX_BASE64 / CODE_SIGNING_PFX_PASSWORD (see
+      # docs/security-phase-3/README.md for options and costs). Without them the release
+      # stays unsigned, as today, and says so loudly instead of failing.
+      - name: Sign published executables
+        if: vars.CODE_SIGNING_ENABLED == 'true'
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.CODE_SIGNING_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.CODE_SIGNING_PFX_PASSWORD }}
+        run: |
+          $publish = "LogAnalyzer.Maui/bin/Release/net10.0-windows10.0.19041.0/win-x64/publish"
+          $pfx = Join-Path $env:RUNNER_TEMP "codesigning.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          try {
+            $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+              Sort-Object FullName -Descending | Select-Object -First 1).FullName
+            foreach ($exe in @("LogAnalyzer.Maui.exe", "ala.exe")) {
+              & $signtool sign /fd SHA256 /f $pfx /p $env:PFX_PASSWORD `
+                /tr http://timestamp.digicert.com /td SHA256 (Join-Path $publish $exe)
+              if ($LASTEXITCODE -ne 0) { throw "signtool failed for $exe" }
+              & $signtool verify /pa (Join-Path $publish $exe)
+              if ($LASTEXITCODE -ne 0) { throw "signature verification failed for $exe" }
+            }
+          } finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          }
+      - name: Warn when the release is unsigned
+        if: vars.CODE_SIGNING_ENABLED != 'true'
+        shell: pwsh
+        run: |
+          Write-Host "::warning::CODE_SIGNING_ENABLED is not true: this release is UNSIGNED. See docs/security-phase-3/README.md."
 
       # ---------------------------------------------------------------
       # 7b. Check the Quick Info documents are in the publish output
@@ -226,6 +274,29 @@ jobs:
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           & $iscc /DMyAppVersion=$ver LogAnalyzer.Maui/installer/setup.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
+
+      - name: Sign installer
+        if: vars.CODE_SIGNING_ENABLED == 'true'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+          PFX_BASE64: ${{ secrets.CODE_SIGNING_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.CODE_SIGNING_PFX_PASSWORD }}
+        run: |
+          $installer = "LogAnalyzer.Maui/dist/AlyCE-LogAnalyzer-Setup-$env:VERSION.exe"
+          $pfx = Join-Path $env:RUNNER_TEMP "codesigning.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          try {
+            $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+              Sort-Object FullName -Descending | Select-Object -First 1).FullName
+            & $signtool sign /fd SHA256 /f $pfx /p $env:PFX_PASSWORD `
+              /tr http://timestamp.digicert.com /td SHA256 $installer
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed for the installer" }
+            & $signtool verify /pa $installer
+            if ($LASTEXITCODE -ne 0) { throw "installer signature verification failed" }
+          } finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          }
 
       # ---------------------------------------------------------------
       # 10b. Build the Linux/macOS archives (self-hosted web build)

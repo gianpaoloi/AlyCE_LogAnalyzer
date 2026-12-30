@@ -11,6 +11,10 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Fixed
 
+- **Installer verifies the WebView2 bootstrapper.** Before running the downloaded Microsoft Edge
+  WebView2 Runtime installer, Setup now checks its Authenticode signature (valid, signed by
+  Microsoft Corporation) and refuses to execute it otherwise; the install then continues without
+  the runtime, as with a failed download.
 - **Security hardening (audit Phase 2).** Inputs now carry generous but hard ceilings with
   explicit errors instead of silent truncation: Grafana Loki pages/downloads, UDP network log
   rate and buffers, uploaded files/ZIPs (the load guardrail is judged before anything is
