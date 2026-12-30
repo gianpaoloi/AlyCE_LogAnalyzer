@@ -116,7 +116,7 @@ internal static class LoadLessEstimator
 /// parse workers. Workers report kept entries in batches, so the overshoot past the cap is
 /// bounded by one batch per worker — a few thousand entries, not a second dataset.
 /// </summary>
-internal sealed class KeptEntryBudget(long limit)
+internal sealed class KeptEntryBudget(long limit, bool isHardCap = false)
 {
     private long _kept;
     private volatile bool _exceeded;
@@ -129,7 +129,7 @@ internal sealed class KeptEntryBudget(long limit)
     {
         if (count <= 0)
         {
-            if (_exceeded) throw new LoadLessLimitExceededException(Limit, Kept);
+            if (_exceeded) throw new LoadLessLimitExceededException(Limit, Kept, isHardCap);
             return;
         }
 
@@ -137,14 +137,14 @@ internal sealed class KeptEntryBudget(long limit)
         if (kept > Limit)
         {
             _exceeded = true;
-            throw new LoadLessLimitExceededException(Limit, kept);
+            throw new LoadLessLimitExceededException(Limit, kept, isHardCap);
         }
     }
 
     /// <summary>Throws if another worker already crossed the cap.</summary>
     public void ThrowIfExceeded()
     {
-        if (_exceeded) throw new LoadLessLimitExceededException(Limit, Kept);
+        if (_exceeded) throw new LoadLessLimitExceededException(Limit, Kept, isHardCap);
     }
 }
 
@@ -152,9 +152,12 @@ internal sealed class KeptEntryBudget(long limit)
 /// A restricted load kept materially more entries than its confirmed estimate, so it was
 /// stopped rather than allowed to outgrow the RAM budget the guardrail negotiated.
 /// </summary>
-internal sealed class LoadLessLimitExceededException(long limit, long kept)
+internal sealed class LoadLessLimitExceededException(long limit, long kept, bool isHardCap = false)
     : Exception($"kept {kept:N0} entries, over the {limit:N0} cap")
 {
     public long Limit { get; } = limit;
     public long Kept { get; } = kept;
+
+    /// <summary>True for the RAM hard cap on an unrestricted load, false for a load-less cap.</summary>
+    public bool IsHardCap { get; } = isHardCap;
 }

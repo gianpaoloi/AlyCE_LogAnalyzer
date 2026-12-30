@@ -492,6 +492,15 @@ public sealed class LogStore
                         entries.Add(entry);
                     }
 
+                    // Hard RAM cap, like every other load: a stream has no size up front,
+                    // so the running count is the only thing that can stop it in time.
+                    if (entries.Count > LoadEstimator.HardEntryCap(0, _guardrail))
+                    {
+                        LoadError = "Download stopped by the size guardrail: Grafana returned more " +
+                                    "entries than fit the available memory. Narrow the query or the time range.";
+                        cts.Cancel();
+                    }
+
                     if (entries.Count > 0) newest = entries[^1].Time;
 
                     // A Grafana download has no size up front, so the guardrail watches the
@@ -522,7 +531,8 @@ public sealed class LogStore
         }
         catch (OperationCanceledException)
         {
-            LoadError = "Load cancelled.";
+            // The hard-cap stop above cancels too; its explanation must survive.
+            LoadError ??= "Load cancelled.";
         }
         catch (Exception ex)
         {
@@ -1001,11 +1011,17 @@ public sealed class LogStore
                 RaiseDataset();
             }
 
-            // A restricted load carries a hard cap on what it may actually keep: the
-            // estimate was sampled, and if reality materially exceeds it the load stops
-            // with an explanation instead of outgrowing the negotiated RAM budget.
+            // Every load carries a hard cap on what it may actually keep. A restricted load
+            // is capped near its confirmed estimate; an unrestricted one is capped by RAM,
+            // because the estimate assumes a typical line length and a crafted log of
+            // minimal lines ({}) holds far more entries than its bytes suggest. Either way
+            // reality exceeding the budget stops the load instead of OOMing the process.
             var budget = restriction is null
-                ? null
+                ? new KeptEntryBudget(
+                    LoadEstimator.HardEntryCap(
+                        append ? previous.Entries.Count : 0, _guardrail,
+                        estimate.AvailableRamBytes, confirmedPastBlock: estimate.Risk == LoadRisk.Block),
+                    isHardCap: true)
                 : new KeptEntryBudget(LoadLessEstimator.EntryCap(
                     estimate.EstimatedEntries, append ? previous.Entries.Count : 0,
                     _guardrail, estimate.AvailableRamBytes));
@@ -1041,12 +1057,17 @@ public sealed class LogStore
                 _log.LogWarning(
                     $"Load-less cap exceeded: kept {ex.Kept:N0} entries over the {ex.Limit:N0} cap " +
                     $"(~{estimate.EstimatedEntries:N0} estimated)");
-                LoadError =
-                    $"Load stopped by the size guardrail: the restricted load kept more than " +
-                    $"{ex.Limit:N0} entries (~{estimate.EstimatedEntries:N0} were estimated) — " +
-                    "the chosen window holds more than the sample suggested. " +
-                    "Choose a shorter window or split the files." +
-                    (publishedPartial ? " Showing the partial result." : "");
+                LoadError = ex.IsHardCap
+                    ? $"Load stopped by the size guardrail: the sources hold more than " +
+                      $"{ex.Limit:N0} entries (~{estimate.EstimatedEntries:N0} were estimated from " +
+                      "their size), more than fits the available memory. The lines are far " +
+                      "shorter than a typical log line. Split the files or load a shorter window." +
+                      (publishedPartial ? " Showing the partial result." : "")
+                    : $"Load stopped by the size guardrail: the restricted load kept more than " +
+                      $"{ex.Limit:N0} entries (~{estimate.EstimatedEntries:N0} were estimated) — " +
+                      "the chosen window holds more than the sample suggested. " +
+                      "Choose a shorter window or split the files." +
+                      (publishedPartial ? " Showing the partial result." : "");
             }
             catch (OperationCanceledException)
             {
