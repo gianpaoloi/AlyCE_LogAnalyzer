@@ -190,9 +190,17 @@ else
             {
                 <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-mt-1">@L["explorer.partialResults"]</RadzenText>
             }
-            <RadzenText TextStyle="TextStyle.Body2" class="rz-mb-2">@L["explorer.entries", _filtered.Count.ToString("N0")]</RadzenText>
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.8rem" Wrap="FlexWrap.Wrap" class="rz-mb-2">
+                <RadzenText TextStyle="TextStyle.Body2">@(_groupDuplicates
+                    ? L["explorer.entriesGrouped", _filtered.Count.ToString("N0"), _groups.Count.ToString("N0")]
+                    : L["explorer.entries", _filtered.Count.ToString("N0")])</RadzenText>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.3rem">
+                    <RadzenSwitch @bind-Value="_groupDuplicates" @bind-Value:after="OnGroupDuplicatesChanged" />
+                    <RadzenText TextStyle="TextStyle.Body2" title="@(L["explorer.groupDuplicates.tip"])">@L["explorer.groupDuplicates"]</RadzenText>
+                </RadzenStack>
+            </RadzenStack>
 
-            <RadzenDataGrid @ref="_grid" Data="@_filtered" TItem="LogEntry" AllowPaging="true" PageSize="@State.ExplorerPageSize"
+            <RadzenDataGrid @ref="_grid" Data="@DisplayRows" TItem="LogEntry" AllowPaging="true" PageSize="@State.ExplorerPageSize"
                             AllowSorting="true"
                             Density="Density.Compact" PagerHorizontalAlign="HorizontalAlign.Center"
                             RowSelect="OpenDetail" AllowColumnResize="true"
@@ -272,10 +280,46 @@ else
                             {
                                 <RadzenBadge BadgeStyle="BadgeStyle.Danger" Text="@(L["explorer.stack"])" class="rz-ml-1" />
                             }
+                            @if (GroupOf(e) is { Count: > 1 } group)
+                            {
+                                <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@($"x{group.Count:N0}")" class="rz-ml-1"
+                                             title="@L["explorer.groupRange", group.FirstSeen.ToString("MM-dd HH:mm:ss"), group.LastSeen.ToString("MM-dd HH:mm:ss")]" />
+                                <RadzenButton Icon="@(ReferenceEquals(_expandedGroup, group) ? "expand_less" : "expand_more")"
+                                              Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
+                                              title="@(L["explorer.groupExpand"])"
+                                              Click="@(() => ToggleGroup(group))" @onclick:stopPropagation="true" />
+                            }
                         </Template>
                     </RadzenDataGridColumn>
                 </Columns>
             </RadzenDataGrid>
+            @if (_expandedGroup is { } expanded)
+            {
+                <RadzenCard Variant="Variant.Outlined" class="rz-mt-2">
+                    <RadzenStack Gap="0.3rem">
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                            <strong>@L["explorer.groupOccurrences", expanded.Count.ToString("N0")]</strong>
+                            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">
+                                @L["explorer.groupRange", expanded.FirstSeen.ToString("yyyy-MM-dd HH:mm:ss"), expanded.LastSeen.ToString("yyyy-MM-dd HH:mm:ss")]
+                            </RadzenText>
+                            <RadzenButton Icon="close" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
+                                          title="@(L["explorer.groupCollapse"])" Click="@(() => _expandedGroup = null)" />
+                        </RadzenStack>
+                        @foreach (var occurrence in expanded.Occurrences.Take(MaxShownOccurrences))
+                        {
+                            <div class="mono" style="cursor:pointer" @onclick="@(() => OpenDetail(occurrence))">
+                                @occurrence.Time.ToString("MM-dd HH:mm:ss.fff") · @occurrence.Level · @occurrence.Environment · @occurrence.Company · @occurrence.ShortMessage
+                            </div>
+                        }
+                        @if (expanded.Count > MaxShownOccurrences)
+                        {
+                            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">
+                                @L["explorer.groupMore", (expanded.Count - MaxShownOccurrences).ToString("N0")]
+                            </RadzenText>
+                        }
+                    </RadzenStack>
+                </RadzenCard>
+            }
         </div>
         @if (State.ExplorerShowLoggers)
         {
@@ -294,6 +338,41 @@ else
 
     /// <summary><see cref="_chartSource"/> narrowed to the selected time window — what the grid shows.</summary>
     private List<LogEntry> _filtered = new();
+
+    // Duplicate grouping is presentation only: _filtered stays the real rows (export, counts
+    // and correlation use it); the grid shows group representatives while the toggle is on.
+    private bool _groupDuplicates;
+    private IReadOnlyList<LogEntryGroup> _groups = Array.Empty<LogEntryGroup>();
+    private Dictionary<LogEntry, LogEntryGroup> _groupByRepresentative = new(ReferenceEqualityComparer.Instance);
+    private LogEntryGroup? _expandedGroup;
+
+    /// <summary>Occurrences rendered in the expansion panel; the rest are counted, not materialized.</summary>
+    private const int MaxShownOccurrences = 100;
+
+    private List<LogEntry> DisplayRows => _groupDuplicates
+        ? _groups.Select(g => g.Representative).ToList()
+        : _filtered;
+
+    private LogEntryGroup? GroupOf(LogEntry e) =>
+        _groupDuplicates && _groupByRepresentative.TryGetValue(e, out var group) ? group : null;
+
+    private void OnGroupDuplicatesChanged() => RecomputeGroups();
+
+    private void ToggleGroup(LogEntryGroup group) =>
+        _expandedGroup = ReferenceEquals(_expandedGroup, group) ? null : group;
+
+    private void RecomputeGroups()
+    {
+        _expandedGroup = null;
+        if (!_groupDuplicates)
+        {
+            _groups = Array.Empty<LogEntryGroup>();
+            _groupByRepresentative = new Dictionary<LogEntry, LogEntryGroup>(ReferenceEqualityComparer.Instance);
+            return;
+        }
+        _groups = DuplicateGrouper.Group(_filtered);
+        _groupByRepresentative = _groups.ToDictionary<LogEntryGroup, LogEntry>(g => g.Representative, ReferenceEqualityComparer.Instance);
+    }
 
     /// <summary>Timestamp of the last row opened, marked on the volume chart so the reader can place
     /// it in context even after the detail dialog closes.</summary>
@@ -519,10 +598,13 @@ else
     }
 
     /// <summary>Slices the already-filtered rows by the chart's window — no second full query.</summary>
-    private void ApplyRange() =>
+    private void ApplyRange()
+    {
         _filtered = State.ExplorerRange is { } r
             ? _chartSource.Where(e => r.Contains(e.Time)).ToList()
             : _chartSource;
+        RecomputeGroups();
+    }
 
     private string _question = "";
     private AiPanelState? _query;

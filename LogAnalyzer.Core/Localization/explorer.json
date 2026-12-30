@@ -268,5 +268,45 @@
     "en": "Not a valid regular expression, so this rule is ignored: {0}",
     "it": "Non è un'espressione regolare valida, quindi questa regola viene ignorata: {0}",
     "sq": "Nuk është shprehje e rregullt e vlefshme, prandaj ky rregull injorohet: {0}"
+  },
+  "explorer.entriesGrouped": {
+    "en": "{0} rows, {1} groups — click a row for detail",
+    "it": "{0} righe, {1} gruppi — clicca una riga per il dettaglio",
+    "sq": "{0} rreshta, {1} grupe — kliko një rresht për detajet"
+  },
+  "explorer.groupDuplicates": {
+    "en": "Group duplicates",
+    "it": "Raggruppa duplicati",
+    "sq": "Grupo dublikatat"
+  },
+  "explorer.groupDuplicates.tip": {
+    "en": "Collapse rows with the same level, logger and message signature. Messages differing only in numbers, ids or quoted values count as one group; expand a group to see every occurrence.",
+    "it": "Collassa le righe con stesso livello, logger e signature del messaggio. Messaggi che differiscono solo per numeri, id o valori tra virgolette contano come un gruppo; espandi un gruppo per vedere ogni occorrenza.",
+    "sq": "Palos rreshtat me të njëjtin nivel, logger dhe signature mesazhi. Mesazhet që ndryshojnë vetëm në numra, id ose vlera të cituara numërohen si një grup; zgjero një grup për të parë çdo shfaqje."
+  },
+  "explorer.groupRange": {
+    "en": "first {0} · last {1}",
+    "it": "prima {0} · ultima {1}",
+    "sq": "e para {0} · e fundit {1}"
+  },
+  "explorer.groupExpand": {
+    "en": "Show occurrences",
+    "it": "Mostra occorrenze",
+    "sq": "Shfaq shfaqjet"
+  },
+  "explorer.groupCollapse": {
+    "en": "Hide occurrences",
+    "it": "Nascondi occorrenze",
+    "sq": "Fshih shfaqjet"
+  },
+  "explorer.groupOccurrences": {
+    "en": "{0} occurrences",
+    "it": "{0} occorrenze",
+    "sq": "{0} shfaqje"
+  },
+  "explorer.groupMore": {
+    "en": "and {0} more — narrow the filters to see them",
+    "it": "e altre {0} — restringi i filtri per vederle",
+    "sq": "dhe {0} të tjera — ngushto filtrat për t'i parë"
   }
 }
