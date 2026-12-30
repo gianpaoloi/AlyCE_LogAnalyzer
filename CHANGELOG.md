@@ -32,6 +32,9 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 ### Changed
 
 - New branding: the AlyCE icon is now used for the app/exe icon, installer, splash screen, favicon and sidebar header.
+- The web and desktop shells now also serve an SVG favicon (simplified three-dots
+  variant), and the MAUI app-icon SVG sources match the shipped logo instead of the
+  default template artwork.
 
 - **Anonymizer is cheaper.** Regexes are compiled, a vectorized pre-check skips lines that contain none of the
   listed values, matches are replaced without per-match allocations, repeated short fields (logger, thread id,

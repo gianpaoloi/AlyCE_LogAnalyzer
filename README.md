@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/alyce-logo-concept-v1-transparent.svg" alt="AlyCE Log Analyzer logo" width="160"></p>
+
 # AlyCE Log Analyzer
 
 **Read, filter and tail structured application logs on Windows, Linux and macOS.** Point it at a folder of `.log` files —

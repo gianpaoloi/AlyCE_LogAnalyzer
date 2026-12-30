@@ -1,6 +1,9 @@
 # Logo implementation plan
 
-Status: in progress (2026-12-30). Branch `feature/logo-restyling` from `main@99a7fcb`.
+Status: implemented on this branch (2026-12-30); verified by rendering
+appicon/foreground/favicon/transparent at 16/24/32/48/64 px on light and
+dark backgrounds (favicon dots readable at 16 px, full logo from 32 px).
+MAUI/Windows build not run in this environment; no code logic changed. Branch `feature/logo-restyling` from `main@99a7fcb`.
 No pull request: merging is the owner's decision. `main` stays untouched.
 
 ## What was already on main (verified live, 2026-12-30)
