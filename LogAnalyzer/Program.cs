@@ -32,7 +32,17 @@ builder.Logging.AddAppFileLog(logSettings);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+    .AddInteractiveServerComponents(options =>
+    {
+        // Bounded circuit state: each circuit holds its own dataset, watcher and listener,
+        // so retained disconnected circuits are capped well below the framework default.
+        options.DisconnectedCircuitMaxRetained = WebHostSecurity.MaxRetainedDisconnectedCircuits;
+        options.DisconnectedCircuitRetentionPeriod = WebHostSecurity.DisconnectedCircuitRetention;
+        options.MaxBufferedUnacknowledgedRenderBatches = 10;
+    });
+// A generous ceiling on concurrent circuits, enforced by LimitedCircuitHandler below.
+builder.Services.AddSingleton<CircuitLimiter>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler, LimitedCircuitHandler>();
 
 // Radzen Blazor component services (dialogs, notifications, tooltips, context menus).
 builder.Services.AddRadzenComponents();
@@ -108,10 +118,14 @@ builder.Services.AddSingleton<ILogFileDialog>(new UnsupportedLogFileDialog());
 // hand-copied publish folder) next to the OS, in the preview and in the GitHub issue body.
 builder.Services.AddSingleton(new InstallInfo(HostKind.Web));
 
-// Allow big SignalR payloads (large filtered tables pushed to the browser).
+// SignalR payloads: generous for a pasted log excerpt and the chunked file uploads, bounded
+// so a client cannot make the process buffer arbitrarily large messages (see WebHostSecurity).
 builder.Services.Configure<Microsoft.AspNetCore.SignalR.HubOptions>(o =>
 {
-    o.MaximumReceiveMessageSize = 10 * 1024 * 1024;
+    o.MaximumReceiveMessageSize = WebHostSecurity.MaxSignalRMessageBytes;
+    o.KeepAliveInterval = TimeSpan.FromSeconds(15);
+    o.ClientTimeoutInterval = TimeSpan.FromSeconds(60);
+    o.StreamBufferCapacity = 10;
 });
 
 var app = builder.Build();
@@ -124,6 +138,24 @@ startup.LogInformation("Starting AlyCE Log Analyzer {Version} ({Commit}) on {OS}
 
 AppDomain.CurrentDomain.UnhandledException += (_, e) =>
     startup.LogCritical(e.ExceptionObject as Exception, "Unhandled exception, the server is stopping");
+
+// Security headers on every response, errors and refusals included: a CSP compatible with
+// Blazor/Radzen (no inline script, inline styles only), no MIME sniffing, no referrer leaking
+// the loopback address to external links, and no framing. See WebHostSecurity for the policy.
+app.Use(async (context, next) =>
+{
+    foreach (var (name, value) in WebHostSecurity.Headers)
+        context.Response.Headers[name] = value;
+    // Blazor appends its own "frame-ancestors 'self'" CSP to component responses; replace
+    // the header set at send time so exactly the declared policy above is what browsers get.
+    context.Response.OnStarting(() =>
+    {
+        foreach (var (name, value) in WebHostSecurity.Headers)
+            context.Response.Headers[name] = value;
+        return Task.CompletedTask;
+    });
+    await next();
+});
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -202,3 +234,36 @@ app.MapRazorComponents<App>()
     .AddAdditionalAssemblies(typeof(LogAnalyzer.Services.LogStore).Assembly);
 
 app.Run();
+
+/// <summary>
+/// Admits Blazor circuits up to <see cref="WebHostSecurity.MaxConcurrentCircuits"/> and refuses
+/// the rest, so a local client cannot allocate a dataset per circuit without bound. This is a
+/// single-user app; the ceiling is far above a few tabs and reconnects.
+/// </summary>
+internal sealed class LimitedCircuitHandler(CircuitLimiter limiter)
+    : Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler
+{
+    private bool _admitted;
+
+    public override Task OnCircuitOpenedAsync(
+        Microsoft.AspNetCore.Components.Server.Circuits.Circuit circuit, CancellationToken cancellationToken)
+    {
+        _admitted = limiter.TryAcquire();
+        if (!_admitted)
+            throw new InvalidOperationException(
+                $"Too many concurrent sessions (limit {WebHostSecurity.MaxConcurrentCircuits}). " +
+                "Close another AlyCE Log Analyzer tab and try again.");
+        return Task.CompletedTask;
+    }
+
+    public override Task OnCircuitClosedAsync(
+        Microsoft.AspNetCore.Components.Server.Circuits.Circuit circuit, CancellationToken cancellationToken)
+    {
+        if (_admitted)
+        {
+            _admitted = false;
+            limiter.Release();
+        }
+        return Task.CompletedTask;
+    }
+}

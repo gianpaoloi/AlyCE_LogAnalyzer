@@ -412,8 +412,8 @@ public sealed class LogStore
         var temp = Path.Combine(Path.GetTempPath(), $"alyce-grafana-{Guid.NewGuid():N}.log");
         temps.Add(temp);
 
-        await using (var target = new FileStream(temp, FileMode.CreateNew, FileAccess.Write,
-                                                 FileShare.None, bufferSize: 64 * 1024, useAsync: true))
+        // Downloaded log content in a shared temp folder: owner-only from creation on Unix.
+        await using (var target = PrivateFiles.Create(temp, useAsync: true))
         {
             var result = await GrafanaExport.ConvertAsync(json, target, ct);
             if (result.Written == 0)
@@ -690,7 +690,7 @@ public sealed class LogStore
         var temp = Path.Combine(Path.GetTempPath(), $"alyce-{Guid.NewGuid():N}.zip");
         try
         {
-            await using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await using (var fs = PrivateFiles.Create(temp))
                 await zipStream.CopyToAsync(fs, ct);
 
             List<LoadSource> sources;
@@ -764,8 +764,7 @@ public sealed class LogStore
                 var temp = Path.Combine(Path.GetTempPath(), $"alyce-upload-{Guid.NewGuid():N}.log");
                 spooled.Add(temp);
 
-                await using (var target = new FileStream(temp, FileMode.CreateNew, FileAccess.Write,
-                                                         FileShare.None, bufferSize: 64 * 1024, useAsync: true))
+                await using (var target = PrivateFiles.Create(temp, useAsync: true))
                 {
                     await source.CopyToAsync(target, ct);
                 }

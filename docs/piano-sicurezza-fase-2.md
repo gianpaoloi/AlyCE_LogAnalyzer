@@ -4,7 +4,7 @@
 - **Branch:** `fix/sicurezza-fase-2` — no PR (maintainer's decision), `main` untouched.
 - **Source:** `docs/audit-sicurezza-2026-12.md`, section "Phase 2 — input and secrets hardening".
 - **Changelog:** app/installer fixes only, under Unreleased.
-- **Language:** documentation and code comments in English (standing rule, 2026-12-30); localized UI strings stay en/it/sq. Existing Italian documentation outside this scope is not translated here.
+- **Language:** repository documentation and code comments in English (standing rule, 2026-12-30); in-app documentation (QUICK-INFO, in-app help) and localized UI strings stay in the three languages en/it/sq — any Phase 2 fix touching in-app docs updates all three. Existing Italian repository documentation outside this scope is not translated here.
 
 ## Scope
 

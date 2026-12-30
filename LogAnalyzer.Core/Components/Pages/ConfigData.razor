@@ -1,4 +1,5 @@
 @page "/config/data"
+@using LogAnalyzer.Services.Storage
 @inject PathHistory History
 @inject GrafanaPresetStore Grafana
 @inject LogAnalyzer.Services.Storage.AppDatabase Database
@@ -45,6 +46,40 @@
         </label>
     </RadzenStack>
 
+    @if (_preview is not null)
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" class="rz-mt-3" AllowClose="false">
+            <RadzenText TextStyle="TextStyle.Body2"><strong>@(L["config.data.importPreviewTitle"])</strong></RadzenText>
+            <RadzenText TextStyle="TextStyle.Body2">@(L["config.data.importPreviewIntro"])</RadzenText>
+            @if (_preview.Changes.Count == 0)
+            {
+                <RadzenText TextStyle="TextStyle.Body2">@(L["config.data.importPreviewNone"])</RadzenText>
+            }
+            else
+            {
+                <ul>
+                    @foreach (var change in _preview.Changes)
+                    {
+                        <li>
+                            <strong>@(L[$"config.data.change.{change.Category}"])</strong>:
+                            @(change.Current ?? "—") → @(change.Imported ?? "—")
+                        </li>
+                    }
+                </ul>
+            }
+            @if (_preview.UnsafeTranslationRows > 0 || _preview.InvalidLanguages > 0 || _preview.InvalidSkins > 0)
+            {
+                <RadzenText TextStyle="TextStyle.Body2">
+                    @(L["config.data.importDropped", _preview.UnsafeTranslationRows, _preview.InvalidLanguages, _preview.InvalidSkins])
+                </RadzenText>
+            }
+            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.6rem" class="rz-mt-2">
+                <RadzenButton Text="@(L["config.data.importConfirm"])" Icon="upload" ButtonStyle="ButtonStyle.Warning" Click="ConfirmImport" />
+                <RadzenButton Text="@(L["config.data.importCancel"])" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined" Click="CancelImport" />
+            </RadzenStack>
+        </RadzenAlert>
+    }
+
     @if (_backupError is not null)
     {
         <RadzenText TextStyle="TextStyle.Body2" class="rz-text-danger rz-mt-3">@_backupError</RadzenText>
@@ -79,19 +114,45 @@
         }
     }
 
+    private DatabaseImportPreview? _preview;
+    private string? _pendingImportPath;
+
+    /// <summary>
+    /// First step of the import: the uploaded file is spooled to a private temp file and only
+    /// previewed. Nothing is replaced until the user confirms the sensitive changes it carries
+    /// (AI/Grafana endpoints, update repository, prompts, translations), so a database received
+    /// from someone else cannot silently repoint the app.
+    /// </summary>
     private async Task ImportDb(InputFileChangeEventArgs e)
     {
         _backupDone = _backupError = null;
+        CancelImport();
         var temp = Path.Combine(Path.GetTempPath(), $"alyce-upload-{Guid.NewGuid():N}.db");
         try
         {
-            await using (var target = File.Create(temp))
+            await using (var target = PrivateFiles.Create(temp, useAsync: true))
             await using (var upload = e.File.OpenReadStream(ImportMaxBytes))
                 await upload.CopyToAsync(target);
 
-            Database.ImportFrom(temp);
+            _preview = Database.PreviewImport(temp);
+            _pendingImportPath = temp;
+        }
+        catch (Exception ex)
+        {
+            _backupError = L["config.data.backupFailed", ex.Message];
+            try { File.Delete(temp); } catch (IOException) { }
+        }
+    }
+
+    private void ConfirmImport()
+    {
+        if (_pendingImportPath is null) return;
+        _backupDone = _backupError = null;
+        try
+        {
+            Database.ImportFrom(_pendingImportPath);
             // An export from an older build carries that build's built-in text; put the current one back.
-            LogAnalyzer.Services.Storage.BuiltInText.Apply(Database);
+            BuiltInText.Apply(Database);
             _backupDone = L["config.data.imported"];
         }
         catch (Exception ex)
@@ -100,7 +161,17 @@
         }
         finally
         {
-            try { File.Delete(temp); } catch (IOException) { }
+            CancelImport();
+        }
+    }
+
+    private void CancelImport()
+    {
+        _preview = null;
+        if (_pendingImportPath is not null)
+        {
+            try { File.Delete(_pendingImportPath); } catch (IOException) { }
+            _pendingImportPath = null;
         }
     }
 
