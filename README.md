@@ -415,24 +415,72 @@ This is the app's **only outbound network request**. To switch it off, set:
 
 ### Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- MAUI workload: `dotnet workload install maui-windows`
+- **.NET SDK pinned in [`global.json`](global.json)** (currently 10.0.405, `rollForward:
+  latestPatch`). A newer major SDK alone is not enough: `global.json` selects the 10.0.4xx band,
+  so that band must be installed for any command run from this repository.
+- **MAUI workload `maui-windows`** — only for the desktop app (`LogAnalyzer.Maui`, Windows-only,
+  `net10.0-windows10.0.19041.0`). Core, the web host, the CLI and the tests need no workload.
+- **Visual Studio (Insiders) with the .NET MAUI workload**, updated so its MAUI packs match the
+  pinned SDK band — only if you want to build and debug the desktop app from the IDE with F5.
+  Visual Studio uses its own SDK under `Program Files` and ignores a user-local one.
+- **No admin rights?** Installing workloads into the machine SDK needs elevation. Use the
+  user-local SDK instead (next section): it installs the pinned SDK plus `maui-windows` only into
+  `%USERPROFILE%\.dotnet-alyce`, leaving the machine SDK and Visual Studio untouched.
 
-### Build & Run (development)
+### Build and run the desktop app (one command, no admin)
 
 ```powershell
-cd LogAnalyzer.Maui
-dotnet run -f net10.0-windows10.0.19041.0
+.\eng\run-maui.ps1                          # setup if needed, Debug build, launch
+.\eng\run-maui.ps1 -Configuration Release   # Release build and launch
+.\eng\run-maui.ps1 -BuildOnly               # build only
 ```
 
-### Run the tests
+The script runs [`eng/setup-local-dotnet.ps1`](eng/setup-local-dotnet.ps1) first when the
+user-local SDK or the `maui-windows` workload is missing, builds with that SDK and launches the
+app, printing its PID. To debug from Visual Studio while the IDE build is unavailable:
+**Debug > Attach to Process** and pick that PID.
+
+Manual equivalent:
 
 ```powershell
+.\eng\setup-local-dotnet.ps1
+$env:DOTNET_ROOT = "$env:USERPROFILE\.dotnet-alyce"
+$env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+dotnet workload list   # expect maui-windows for the pinned SDK band
+dotnet build LogAnalyzer.Maui\LogAnalyzer.Maui.csproj -f net10.0-windows10.0.19041.0
+```
+
+With a machine SDK that already has the pinned band and `maui-windows`
+(`dotnet workload install maui-windows`, needs admin), plain
+`dotnet run --project LogAnalyzer.Maui -f net10.0-windows10.0.19041.0` works too.
+
+> **NETSDK1147 naming `maui-tizen` is misleading.** This project is Windows-only and never needs
+> the tizen workload. That error (often with NU1015, *PackageReference without version*) means the
+> installed MAUI packs are older than the SDK band in `global.json` expects, so they count as
+> missing and the SDK suggests tizen only because it is a workload that provides the missing
+> packs. Fix it by updating Visual Studio / the machine workloads to the pinned band, or build
+> from the command line with the user-local SDK above. Background:
+> [`docs/maui-local-build-plan.md`](docs/maui-local-build-plan.md) and
+> [`LogAnalyzer.Maui/README.md`](LogAnalyzer.Maui/README.md).
+
+The first MAUI restore also generates `LogAnalyzer.Maui/packages.lock.json`. Commit it and remove
+the `RestorePackagesWithLockFile` opt-out in the csproj, so the desktop project gets the same
+locked restore as the other projects.
+
+### Build Core, web host and CLI; run the tests
+
+No workload needed — the pinned SDK band is enough:
+
+```powershell
+dotnet build LogAnalyzer.Core/LogAnalyzer.Core.csproj
+dotnet run --project LogAnalyzer            # web host, http://127.0.0.1:5000
+dotnet build LogAnalyzer.Cli/LogAnalyzer.Cli.csproj
 dotnet test LogAnalyzer.Tests/LogAnalyzer.Tests.csproj
 ```
 
-Covers the parser, the UTF-8 line reader, the store, the file tailer, the exporter, the filters and the
-update check. The release workflow runs them too, and will not publish if they fail.
+The tests cover the parser, the UTF-8 line reader, the store, the file tailer, the exporter, the
+filters and the update check. The release workflow runs them too, and will not publish if they
+fail.
 
 ### Create a release package (local)
 
@@ -787,3 +835,4 @@ need nothing else installed.
 
 Every page above lives in `LogAnalyzer.Core`, which is why the desktop app and the web host look
 identical: they are two hosts around one set of Blazor components.
+
