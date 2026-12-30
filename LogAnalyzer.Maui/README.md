@@ -27,6 +27,25 @@ dotnet run   -f net10.0-windows10.0.19041.0
 Requires the **.NET MAUI** workload (`dotnet workload install maui-windows`) and the **WebView2
 Runtime** (preinstalled on Windows 11).
 
+### Building without admin rights (NETSDK1147 naming maui-tizen)
+
+This project is Windows-only and never needs the tizen workload. If restore fails with
+NU1015 (*PackageReference without version*) and NETSDK1147 naming `maui-tizen`, the MAUI
+packs installed for the SDK band pinned in `global.json` are missing or older than the
+band expects — the SDK suggests tizen only because it is a workload that provides the
+missing packs. Installing workloads into the machine SDK needs admin rights; instead,
+install a user-local SDK plus `maui-windows` only:
+
+```powershell
+.\eng\setup-local-dotnet.ps1
+$env:DOTNET_ROOT = "$env:USERPROFILE\.dotnet-alyce"
+$env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+dotnet restore LogAnalyzer.Maui\LogAnalyzer.Maui.csproj --force-evaluate
+dotnet build LogAnalyzer.Maui\LogAnalyzer.Maui.csproj -f net10.0-windows10.0.19041.0
+```
+
+Background and diagnosis: [`docs/maui-local-build-plan.md`](../docs/maui-local-build-plan.md).
+
 ## WebView2 Runtime (the "no compatible WebView2" failure)
 
 The UI is Blazor inside a `BlazorWebView`, so the app is dead without the Edge **WebView2 Runtime** — a
