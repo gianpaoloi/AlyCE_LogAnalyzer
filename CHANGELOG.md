@@ -11,6 +11,11 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Fixed
 
+- **Installer verifies the WebView2 bootstrapper.** Before running the downloaded Microsoft Edge
+  WebView2 Runtime installer, Setup now checks its Authenticode signature (valid, signed by
+  Microsoft Corporation) and refuses to execute it otherwise; the install then continues without
+  the runtime, as with a failed download.
+
 - **Security hardening (audit Fase 1).** The loopback web host now accepts only loopback-host,
   same-origin requests and, when started from the launcher, a random per-launch access token —
   a malicious web page or another local user can no longer drive it. Markdown rendering no
