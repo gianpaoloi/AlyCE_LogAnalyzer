@@ -88,13 +88,16 @@ public class LogExportTests
         Assert.EndsWith("," + expected + "\r\n", csv);
     }
 
-    /// <summary>A negative number is not a formula worth mangling every log line for.</summary>
+    /// <summary>
+    /// A leading minus is defused too: <c>-2+3+cmd</c> is a formula to a spreadsheet, and the
+    /// price is only a visible apostrophe on a log line that starts with one.
+    /// </summary>
     [Fact]
-    public void Csv_leaves_a_leading_minus_alone()
+    public void Csv_defuses_a_leading_minus()
     {
         var csv = Csv(new LogEntry { Level = "INFO", Message = "-1 item" });
 
-        Assert.EndsWith(",-1 item\r\n", csv);
+        Assert.EndsWith(",\"'-1 item\"\r\n", csv);
     }
 
     [Fact]

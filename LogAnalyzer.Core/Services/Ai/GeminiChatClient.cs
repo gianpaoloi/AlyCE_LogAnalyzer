@@ -16,6 +16,13 @@ public sealed class GeminiChatClient : IChatClient
 {
     public const int DefaultMaxOutputTokens = 1024;
 
+    /// <summary>
+    /// Ceiling on the provider's answer. The output cap above bounds a real answer to a few KB;
+    /// this is orders of magnitude past that, and only stops a provider or gateway from making
+    /// the app buffer an unbounded body.
+    /// </summary>
+    public const long MaxResponseBytes = 16L * 1024 * 1024;
+
     private readonly HttpClient _http;
     private readonly string _root;
     private readonly string _model;
@@ -50,12 +57,15 @@ public sealed class GeminiChatClient : IChatClient
         if (_isGoogle) request.Headers.Add("x-goog-api-key", _apiKey);
         else request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
 
-        using var response = await _http.SendAsync(request, cancellationToken);
-        var json = await response.Content.ReadAsStringAsync(cancellationToken);
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        var json = await ByteCaps.ReadStringCappedAsync(
+            response.Content, MaxResponseBytes, "The AI provider's answer", cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            // The provider's own message helps the user fix it; the key is never shown, even if echoed back.
+            // The provider's own message helps the user fix it; the key is never shown, even if
+            // echoed back, and anything else secret-shaped in the reply is masked too.
             var detail = _apiKey.Length >= 4 ? json.Replace(_apiKey, "[key hidden]", StringComparison.Ordinal) : json;
+            detail = AiRedactor.Redact(detail).Text;
             throw AiFailure.FromStatus((int)response.StatusCode, providerDetail: detail);
         }
 

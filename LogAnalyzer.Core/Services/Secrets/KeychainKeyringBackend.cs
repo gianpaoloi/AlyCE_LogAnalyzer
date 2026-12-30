@@ -63,6 +63,21 @@ public sealed class KeychainKeyringBackend : IKeyringBackend
         }
     }
 
+    public bool TryDelete(string id)
+    {
+        try
+        {
+            using var query = new Query(id);
+            var status = SecItemDelete(query.Ptr);
+            // Already gone is the state the caller asked for.
+            return status is ErrSecSuccess or ErrSecItemNotFound;
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Builds the CFDictionary query/attributes for one item; owns and releases its CF objects.</summary>
     private sealed class Query : IDisposable
     {
@@ -89,6 +104,10 @@ public sealed class KeychainKeyringBackend : IKeyringBackend
                 keys.Add(Constant("kSecValueData"));
                 var bytes = Encoding.UTF8.GetBytes(secret);
                 values.Add(Track(CFDataCreate(IntPtr.Zero, bytes, new IntPtr(bytes.Length))));
+                // Explicit accessibility instead of the system default: readable only while this
+                // device is unlocked, and never synced or restored onto another device.
+                keys.Add(Constant("kSecAttrAccessible"));
+                values.Add(Constant("kSecAttrAccessibleWhenUnlockedThisDeviceOnly"));
             }
             if (returnData)
             {

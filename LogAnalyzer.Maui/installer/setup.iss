@@ -239,6 +239,28 @@ begin
   Result := True;
 end;
 
+{ The bootstrapper is an evergreen download, so a pinned hash would break whenever Microsoft
+  republishes it. Instead verify its Authenticode signature before executing it: status must be
+  Valid and the signer must be Microsoft Corporation. Fail closed - on any doubt the file is not
+  run and the install continues without the runtime, as with a failed download. }
+function VerifyWebView2Bootstrapper(const FilePath: String): Boolean;
+var
+  ResultCode: Integer;
+  Command: String;
+begin
+  Command :=
+    '-NoProfile -NonInteractive -Command ' +
+    '"$s = Get-AuthenticodeSignature -LiteralPath ''' + FilePath + '''; ' +
+    'if ($s.Status -eq ''Valid'' -and $s.SignerCertificate -and ' +
+    '$s.SignerCertificate.Subject -match ''Microsoft Corporation'') { exit 0 } else { exit 1 }"';
+  Result := Exec('powershell.exe', Command, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)
+            and (ResultCode = 0);
+  if Result then
+    Log('WebView2 bootstrapper Authenticode signature verified (Microsoft Corporation).')
+  else
+    Log('WebView2 bootstrapper Authenticode verification FAILED; the file will not be executed.');
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
@@ -255,6 +277,17 @@ begin
       GetExceptionMessage + #13#10#13#10 +
       'Installation will continue, but AlyCE Log Analyzer will not start until the runtime ' +
       'is installed from https://developer.microsoft.com/microsoft-edge/webview2/',
+      mbError, MB_OK, IDOK);
+    Exit;
+  end;
+
+  if not VerifyWebView2Bootstrapper(ExpandConstant('{tmp}\' + WebView2BootstrapperFile)) then
+  begin
+    SuppressibleMsgBox(
+      'The downloaded Microsoft Edge WebView2 Runtime installer could not be verified as ' +
+      'signed by Microsoft, so Setup will not run it.' + #13#10#13#10 +
+      'Installation will continue. If the app does not start, install the runtime from ' +
+      'https://developer.microsoft.com/microsoft-edge/webview2/',
       mbError, MB_OK, IDOK);
     Exit;
   end;

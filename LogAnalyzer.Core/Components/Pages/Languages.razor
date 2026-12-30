@@ -16,6 +16,29 @@
     <RadzenText TextStyle="TextStyle.Body2" class="@MessageClass">@_message</RadzenText>
 }
 
+@if (_pendingImport is not null)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" class="rz-mb-3">
+        <RadzenText TextStyle="TextStyle.Body2"><strong>@(L["languages.importPreviewTitle"])</strong></RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2">@(L["languages.importPreviewIntro"])</RadzenText>
+        <ul>
+            @foreach (var language in _pendingImport.Languages)
+            {
+                <li>@language.Name (@language.Code) — @(L["languages.importPreviewStrings", language.Strings.Count])</li>
+            }
+        </ul>
+        @if (_pendingImport.Errors.Count > 0)
+        {
+            <RadzenText TextStyle="TextStyle.Body2">@(L["languages.msgSkipped", string.Join(" ", _pendingImport.Errors)])</RadzenText>
+        }
+        <RadzenStack Orientation="Orientation.Horizontal" Gap="0.6rem" class="rz-mt-2">
+            <RadzenButton Text="@(L["languages.importConfirm"])" Icon="upload" ButtonStyle="ButtonStyle.Warning"
+                          Disabled="@(_pendingImport.Languages.Count == 0)" Click="ConfirmImport" />
+            <RadzenButton Text="@(L["languages.importCancel"])" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined" Click="CancelImport" />
+        </RadzenStack>
+    </RadzenAlert>
+}
+
 <div class="lang-layout">
     <RadzenCard Variant="Variant.Outlined">
         <RadzenStack Gap="0.5rem">
@@ -530,6 +553,13 @@
 
     private static string RenderReadme(string markdown) => LogAnalyzer.Services.SafeMarkdown.ToHtml(markdown);
 
+    private LanguageImport? _pendingImport;
+
+    /// <summary>
+    /// First step of the import: parse and validate the file, then show what it carries.
+    /// Nothing is saved until the user confirms, so a language file received from someone
+    /// else is never applied unseen.
+    /// </summary>
     private async Task ImportFile(InputFileChangeEventArgs e)
     {
         const long maxBytes = 1024 * 1024;
@@ -543,7 +573,16 @@
         using (var reader = new StreamReader(e.File.OpenReadStream(maxBytes)))
             text = await reader.ReadToEndAsync();
 
-        var result = LanguageCatalog.Parse(text);
+        _pendingImport = LanguageCatalog.Parse(text);
+        _message = null;
+    }
+
+    private async Task ConfirmImport()
+    {
+        if (_pendingImport is null) return;
+        var result = _pendingImport;
+        _pendingImport = null;
+
         var codes = AllCodes.ToList();
         var names = AllNames.ToList();
         var imported = new List<string>();
@@ -565,6 +604,8 @@
         if (result.Errors.Count > 0) summary += " " + L["languages.msgSkipped", string.Join(" ", result.Errors)];
         Show(summary, imported.Count == 0 || result.Errors.Count > 0);
     }
+
+    private void CancelImport() => _pendingImport = null;
 
     private void Show(string message, bool error)
     {

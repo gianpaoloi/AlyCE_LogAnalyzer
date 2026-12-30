@@ -18,6 +18,12 @@ public interface IKeyringBackend
 
     /// <summary>The secret stored under <paramref name="id"/>, or null when absent or unreachable.</summary>
     string? TryLookup(string id);
+
+    /// <summary>
+    /// Removes the secret stored under <paramref name="id"/>. True when it is gone afterwards
+    /// (including "was not there"); false when the keyring cannot be reached.
+    /// </summary>
+    bool TryDelete(string id) => false;
 }
 
 /// <summary>
@@ -43,6 +49,15 @@ public sealed class KeyringSecretProtector : ISecretProtector
     private readonly ISecretProtector _fallback;
     private readonly ILogger _log;
     private int _warnedUnavailable;
+    private int _fallbackInUse;
+
+    /// <summary>
+    /// True once a secret had to be saved through the fallback — including a re-seal attempt
+    /// that found the keyring still unavailable, which is how an existing fallback-held secret
+    /// is noticed on read. A successful re-seal into the keyring does not set it. It stays true
+    /// for the session, because other saved secrets may still be fallback-held.
+    /// </summary>
+    public bool UsesFallbackProtection => Volatile.Read(ref _fallbackInUse) == 1;
 
     public KeyringSecretProtector(IKeyringBackend backend, ISecretProtector fallback, ILogger? logger = null)
     {
@@ -57,6 +72,7 @@ public sealed class KeyringSecretProtector : ISecretProtector
         if (_backend.TryStore(id, plainText))
             return KeyringPrefix + id;
 
+        Interlocked.Exchange(ref _fallbackInUse, 1);
         WarnUnavailableOnce();
         return FallbackPrefix + _fallback.Protect(plainText);
     }
@@ -79,6 +95,23 @@ public sealed class KeyringSecretProtector : ISecretProtector
     }
 
     /// <summary>
+    /// Removes the keyring entry behind a <c>kr1:</c> token that is no longer referenced, so a
+    /// rotated or removed secret does not stay in the keyring. Fallback/legacy values have no
+    /// separate entry: deleting their stored text is the whole removal, reported as done.
+    /// </summary>
+    public bool Delete(string? protectedText)
+    {
+        if (string.IsNullOrEmpty(protectedText)) return false;
+        if (!protectedText.StartsWith(KeyringPrefix, StringComparison.Ordinal)) return true;
+        var id = protectedText[KeyringPrefix.Length..];
+        if (id.Length == 0) return false;
+        var deleted = _backend.TryDelete(id);
+        if (!deleted)
+            _log.LogWarning("A saved secret that is no longer used could not be removed from the {Keyring}; it may still be stored there.", _backend.Name);
+        return deleted;
+    }
+
+    /// <summary>
     /// Re-seals a fallback/legacy value into the keyring. Returns the new <c>kr1:</c> token, or null
     /// when the value is already keyring-backed, cannot be opened, or the keyring is unavailable
     /// (the old value then stays as it is and migration retries on a later read).
@@ -95,7 +128,9 @@ public sealed class KeyringSecretProtector : ISecretProtector
     private void WarnUnavailableOnce()
     {
         if (Interlocked.Exchange(ref _warnedUnavailable, 1) == 0)
-            _log.LogWarning(
+            // Error, not Warning: the default log level would otherwise swallow the one record
+            // that a saved secret is not keyring-protected. The pages warn too (UsesFallbackProtection).
+            _log.LogError(
                 "The {Keyring} is unavailable (no desktop keyring/session?), so saved secrets fall back to " +
                 "Data Protection, whose keys are not encrypted at rest on this OS. Start a desktop session " +
                 "with a keyring (GNOME Keyring/KWallet on Linux) and re-save the secret to protect it.",

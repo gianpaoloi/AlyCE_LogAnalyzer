@@ -9,41 +9,10 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ## [Unreleased]
 
-### Fixed
-
-- **Security hardening (audit Fase 1).** The loopback web host now accepts only loopback-host,
-  same-origin requests and, when started from the launcher, a random per-launch access token —
-  a malicious web page or another local user can no longer drive it. Markdown rendering no
-  longer lets generic attributes inject event handlers (Markdig updated to 1.7.0). Update
-  installation is pinned to this project's repository — a custom repository can be checked but
-  installing from it needs explicit confirmation — and rechecks that the release is newer.
-  Every load carries a hard entry cap derived from available RAM, so a crafted log of minimal
-  lines stops with an explanation instead of running out of memory. A saved Grafana credential
-  is cleared, with a warning, when a pasted link changes host instead of being sent there.
-  The AI request preview is on by default. An anonymizer rule that times out no longer skips
-  the remaining masking silently: the other steps still run and the incomplete result is
-  reported in the UI and by `ala anonymize` (which then exits non-zero).
-
 ### Added
 
 - **Advanced message filters in Live Watch and Network Live Watch.** The Message column header now has the same
   *Advanced* button as the Explorer: several include/exclude rules, match case and regular expressions.
-
-### Changed
-
-- New branding: the AlyCE icon is now used for the app/exe icon, installer, splash screen, favicon and sidebar header.
-- The web and desktop shells now also serve an SVG favicon (simplified three-dots
-  variant), and the MAUI app-icon SVG sources match the shipped logo instead of the
-  default template artwork.
-
-- **Anonymizer is cheaper.** Regexes are compiled, a vectorized pre-check skips lines that contain none of the
-  listed values, matches are replaced without per-match allocations, repeated short fields (logger, thread id,
-  correlation id) are cached, and the entry's own user name is replaced without building a regex per line.
-  On a 400,000-line log the allocations dropped by roughly 40 % compared with the previous implementation.
-  Anonymizing still costs about 1.3–2× the load time and 1.3–1.7× the allocations of a plain load (about +10 %
-  memory kept): see QUICK-INFO → Configuration → Anonymizer cost.
-
-### Added
 
 - **Build provenance attestations.** The release workflow now signs a provenance attestation for the installer, the
   portable ZIP and the Linux/macOS archives, so a download can be checked with `gh attestation verify <file> --repo
@@ -101,7 +70,53 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 - **The Loggers panel is now a floating window** in Explorer, File Live Watch and Network: it overlays
   the grid instead of narrowing it, can be dragged by its handle, resized from its corner and closed.
 
+### Changed
+
+- New branding: the AlyCE icon is now used for the app/exe icon, installer, splash screen, favicon and sidebar header.
+
+- **Anonymizer is cheaper.** Regexes are compiled, a vectorized pre-check skips lines that contain none of the
+  listed values, matches are replaced without per-match allocations, repeated short fields (logger, thread id,
+  correlation id) are cached, and the entry's own user name is replaced without building a regex per line.
+  On a 400,000-line log the allocations dropped by roughly 40 % compared with the previous implementation.
+  Anonymizing still costs about 1.3–2× the load time and 1.3–1.7× the allocations of a plain load (about +10 %
+  memory kept): see QUICK-INFO → Configuration → Anonymizer cost.
+
 ### Fixed
+
+- **Installer verifies the WebView2 bootstrapper.** Before running the downloaded Microsoft Edge
+  WebView2 Runtime installer, Setup now checks its Authenticode signature (valid, signed by
+  Microsoft Corporation) and refuses to execute it otherwise; the install then continues without
+  the runtime, as with a failed download.
+- **Security hardening (audit Phase 2).** Inputs now carry generous but hard ceilings with
+  explicit errors instead of silent truncation: Grafana Loki pages/downloads, UDP network log
+  rate and buffers, uploaded files/ZIPs (the load guardrail is judged before anything is
+  spooled to disk), AI provider answers and the update download. `ala anonymize` no longer
+  copies nested ZIPs or unmatched entries in clear without naming them (nested ZIPs fail the
+  run), and output entry names are made safe. Regex timeout budgets are enforced consistently
+  in Explorer and Live (a suspended Live filter is declared in the UI and passes entries
+  unfiltered). The AI/feedback redactor also masks JWTs, common API-key shapes, PEM private
+  keys and URL credentials; feedback logs are masked before entering the report and the
+  environment is no longer included by default. When secrets fall back to unencrypted-at-rest
+  storage on Linux/macOS the app now warns in the UI; rotated/removed secrets are deleted
+  from the OS keyring; API-key headers are stripped on cross-host AI redirects; logs no longer
+  carry URL userinfo. Importing a configuration database or a language now shows a diff of
+  the sensitive contents (providers, update repository, prompts, translations) and asks for
+  explicit confirmation. Data files are owner-only (0600) on Unix, CSV export neutralizes
+  formula-leading cells completely, the web host sends security headers (CSP included), and
+  Blazor circuits/SignalR messages are bounded.
+
+- **Security hardening (audit Phase 1).** The loopback web host now accepts only loopback-host,
+  same-origin requests and, when started from the launcher, a random per-launch access token —
+  a malicious web page or another local user can no longer drive it. Markdown rendering no
+  longer lets generic attributes inject event handlers (Markdig updated to 1.7.0). Update
+  installation is pinned to this project's repository — a custom repository can be checked but
+  installing from it needs explicit confirmation — and rechecks that the release is newer.
+  Every load carries a hard entry cap derived from available RAM, so a crafted log of minimal
+  lines stops with an explanation instead of running out of memory. A saved Grafana credential
+  is cleared, with a warning, when a pasted link changes host instead of being sent there.
+  The AI request preview is on by default. An anonymizer rule that times out no longer skips
+  the remaining masking silently: the other steps still run and the incomplete result is
+  reported in the UI and by `ala anonymize` (which then exits non-zero).
 
 - **Live tail no longer duplicates entries on Linux.** The watcher treated a changed file
   creation time as a rotation signal, but on Linux filesystems without a birth time .NET

@@ -1,0 +1,23 @@
+# Dependency updates. NuGet groups keep the Microsoft servicing train in one PR per month;
+# security updates are opened by Dependabot as soon as an advisory matches, outside the schedule.
+version: 2
+updates:
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    groups:
+      microsoft-servicing:
+        patterns:
+          - "Microsoft.*"
+          - "System.*"
+    commit-message:
+      prefix: "deps"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"

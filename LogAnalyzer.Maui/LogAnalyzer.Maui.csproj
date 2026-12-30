@@ -12,6 +12,20 @@
         <EnableDefaultCssItems>false</EnableDefaultCssItems>
         <Nullable>enable</Nullable>
 
+        <!-- Lock file not generated yet: it needs the MAUI workload (Windows). Generate it once on
+             Windows with: dotnet restore LogAnalyzer.Maui/LogAnalyzer.Maui.csproj (force-evaluate),
+             commit packages.lock.json, then delete this opt-out. Until then the release restore
+             must not use locked mode for this project. -->
+        <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+
+        <!-- Pinned MAUI servicing version, matching the workload manifest the SDK in
+             global.json installs (10.0.405 -> MAUI 10.0.110). Without the pin the version
+             comes from the installed workload packs, so a machine with missing or stale
+             packs fails restore with NU1015 (no version specified) and the resolved
+             version drifts with whatever CI happens to have. Bump together with the
+             SDK pin in global.json. See docs/maui-local-build-plan.md. -->
+        <MauiVersion>10.0.110</MauiVersion>
+
         <MauiXamlInflator>SourceGen</MauiXamlInflator>
 
         <!-- Display name -->
@@ -59,10 +73,10 @@
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
-        <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.16" />
         <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
         <PackageReference Include="Radzen.Blazor" Version="11.0.5" />
-        <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+        <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
     </ItemGroup>
 
     <ItemGroup>

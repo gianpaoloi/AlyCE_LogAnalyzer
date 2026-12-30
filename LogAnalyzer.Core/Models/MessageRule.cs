@@ -92,6 +92,13 @@ public sealed class MessageRule
 /// </summary>
 public sealed class CompiledMessageRule
 {
+    /// <summary>
+    /// Longest rule text accepted, aligned with the query language's limit. Past this it is a
+    /// paste accident, not a filter — and an unbounded pattern is compile-time and match-time
+    /// work nobody asked for. The rule reports it in <see cref="Error"/> and stays inactive.
+    /// </summary>
+    public const int MaxTextLength = LogQueryParser.MaxQueryLength;
+
     /// <summary>Per-match timeout for classic-engine regexes, aligned with the query language.</summary>
     private static readonly TimeSpan RegexTimeout = LogQueryParser.RegexMatchTimeout;
 
@@ -131,6 +138,11 @@ public sealed class CompiledMessageRule
         error = null;
         usedFallbackEngine = false;
         if (string.IsNullOrWhiteSpace(Text)) return (_, _) => false;
+        if (Text.Length > MaxTextLength)
+        {
+            error = $"Rule text is too long (max {MaxTextLength} characters).";
+            return (_, _) => false;
+        }
 
         if (!UseRegex)
         {

@@ -25,20 +25,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-2025, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          dotnet-version: 10.0.x
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore (locked)
+        run: dotnet restore LogAnalyzer.Tests/LogAnalyzer.Tests.csproj --locked-mode
       - name: Test
-        run: dotnet test LogAnalyzer.Tests/LogAnalyzer.Tests.csproj --configuration Release
+        run: dotnet test LogAnalyzer.Tests/LogAnalyzer.Tests.csproj --configuration Release --no-restore
       # The CLI project is not referenced by the tests, so build and start it here: a break in its
       # project file or startup would otherwise only surface in the release job.
       - name: Build and smoke-test the command-line tool
         run: |
-          dotnet build LogAnalyzer.Cli/LogAnalyzer.Cli.csproj --configuration Release
+          dotnet restore LogAnalyzer.Cli/LogAnalyzer.Cli.csproj --locked-mode
+          dotnet build LogAnalyzer.Cli/LogAnalyzer.Cli.csproj --configuration Release --no-restore
           dotnet run --project LogAnalyzer.Cli/LogAnalyzer.Cli.csproj --configuration Release --no-build -- --version
           dotnet run --project LogAnalyzer.Cli/LogAnalyzer.Cli.csproj --configuration Release --no-build -- anonymize --help
 
@@ -47,11 +52,15 @@ jobs:
     # Same steps as the automatic matrix; run it before a release or after changes
     # that touch macOS-specific paths (Keychain, launcher, file dialogs).
     if: github.event_name == 'workflow_dispatch' && inputs.run_macos
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          dotnet-version: 10.0.x
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore (locked)
+        run: dotnet restore LogAnalyzer.Tests/LogAnalyzer.Tests.csproj --locked-mode
       - name: Test
-        run: dotnet test LogAnalyzer.Tests/LogAnalyzer.Tests.csproj --configuration Release
+        run: dotnet test LogAnalyzer.Tests/LogAnalyzer.Tests.csproj --configuration Release --no-restore

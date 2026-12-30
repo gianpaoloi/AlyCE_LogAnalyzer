@@ -73,5 +73,10 @@
   "languages.msgTooLarge": { "en": "That file is too large to be a language.", "it": "Il file è troppo grande per essere una lingua.", "sq": "Ky skedar është shumë i madh për të qenë gjuhë." },
   "languages.msgNoneImported": { "en": "No languages were imported.", "it": "Nessuna lingua importata.", "sq": "Asnjë gjuhë nuk u importua." },
   "languages.msgImported": { "en": "Imported {0} language(s): {1}.", "it": "Importate {0} lingua/e: {1}.", "sq": "U importuan {0} gjuhë: {1}." },
-  "languages.msgSkipped": { "en": "Skipped: {0}", "it": "Saltata: {0}", "sq": "U anashkaluan: {0}" }
+  "languages.msgSkipped": { "en": "Skipped: {0}", "it": "Saltata: {0}", "sq": "U anashkaluan: {0}" },
+  "languages.importPreviewTitle": { "en": "Import these languages?", "it": "Importare queste lingue?", "sq": "Të importohen këto gjuhë?" },
+  "languages.importPreviewIntro": { "en": "Nothing has been saved yet. The file carries the languages below; their text will be shown in the interface once you apply one. A code or name already in use gets a number, nothing is overwritten.", "it": "Non è ancora stato salvato nulla. Il file contiene le lingue qui sotto; i loro testi verranno mostrati nell'interfaccia quando ne applicherai una. Un codice o nome già in uso riceve un numero, nulla viene sovrascritto.", "sq": "Ende nuk është ruajtur asgjë. Skedari përmban gjuhët më poshtë; tekstet e tyre do të shfaqen në ndërfaqe kur të aplikosh njërën. Një kod ose emër që është në përdorim merr një numër, asgjë nuk mbishkruhet." },
+  "languages.importPreviewStrings": { "en": "{0} translated string(s)", "it": "{0} testo/i tradotto/i", "sq": "{0} tekst(e) të përkthyera" },
+  "languages.importConfirm": { "en": "Import", "it": "Importa", "sq": "Importo" },
+  "languages.importCancel": { "en": "Cancel", "it": "Annulla", "sq": "Anulo" }
 }
