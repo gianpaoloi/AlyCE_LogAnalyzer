@@ -1,0 +1,9 @@
+<Project>
+  <!-- Reproducible restore: every project keeps a packages.lock.json next to its .csproj.
+       Regenerate after changing a PackageReference with:
+         dotnet restore with force-evaluate
+       CI and release restore with the lock file enforced (see docs/security-phase-3/). -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+</Project>
