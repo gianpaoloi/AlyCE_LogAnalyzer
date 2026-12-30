@@ -147,6 +147,9 @@ else
                     </span>
                     @if (!State.ExplorerToolbarCollapsed)
                     {
+                    @* Two rows: search and actions first, view options (columns, duplicate
+                       grouping, AI ask) second, so no control is squeezed or hidden by wrapping. *@
+                    <RadzenStack Orientation="Orientation.Vertical" Gap="0.6rem">
                     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
                         <RadzenTextBox @bind-Value="State.ExplorerText" @bind-Value:after="QueueApply" Placeholder="@(L["explorer.searchMessage"])"
                                        title="@(L["explorer.searchSyntax"])" style="min-width:220px" />
@@ -167,12 +170,21 @@ else
                         <RadzenButton Icon="account_tree" Text="@(State.ExplorerShowLoggers ? L["explorer.hideLoggers"] : L["explorer.loggers"])"
                                       Click="@(() => State.ExplorerShowLoggers = !State.ExplorerShowLoggers)" ButtonStyle="ButtonStyle.Secondary"
                                   title="@(L["explorer.loggers.tip"])" />
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
                         <RadzenDropDown @bind-Value="State.ExplorerColumns" Multiple="true" AllowClear="true" Chips="true"
                                         Placeholder="@(L["explorer.addColumns"])" title="@(L["explorer.addColumns.tip"])" Data="@LogColumns.Optional"
                                         TextProperty="Title" ValueProperty="Key" TValue="IEnumerable<string>" Style="width:300px" />
+                        @* Duplicate grouping lives with the other view options so it is
+                           discoverable in Search and options, not below the toolbar. *@
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.3rem">
+                            <RadzenSwitch @bind-Value="_groupDuplicates" @bind-Value:after="OnGroupDuplicatesChanged" />
+                            <RadzenText TextStyle="TextStyle.Body2" title="@(L["explorer.groupDuplicates.tip"])">@L["explorer.groupDuplicates"]</RadzenText>
+                        </RadzenStack>
                         <RadzenButton Text="@(L["ai.query.button"])" Icon="auto_awesome" ButtonStyle="ButtonStyle.Primary"
                                       Size="ButtonSize.Small" Click="OpenAi" Disabled="@(!_aiReady)" title="@(L["explorer.ask.tip"])" />
                         <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["explorer.filterHint"]</RadzenText>
+                    </RadzenStack>
                     </RadzenStack>
                     }
                 </RadzenCard>
@@ -194,10 +206,6 @@ else
                 <RadzenText TextStyle="TextStyle.Body2">@(_groupDuplicates
                     ? L["explorer.entriesGrouped", _filtered.Count.ToString("N0"), _groups.Count.ToString("N0")]
                     : L["explorer.entries", _filtered.Count.ToString("N0")])</RadzenText>
-                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.3rem">
-                    <RadzenSwitch @bind-Value="_groupDuplicates" @bind-Value:after="OnGroupDuplicatesChanged" />
-                    <RadzenText TextStyle="TextStyle.Body2" title="@(L["explorer.groupDuplicates.tip"])">@L["explorer.groupDuplicates"]</RadzenText>
-                </RadzenStack>
             </RadzenStack>
 
             <RadzenDataGrid @ref="_grid" Data="@DisplayRows" TItem="LogEntry" AllowPaging="true" PageSize="@State.ExplorerPageSize"
