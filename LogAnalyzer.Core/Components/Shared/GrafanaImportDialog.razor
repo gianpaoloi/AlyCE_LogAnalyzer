@@ -330,6 +330,13 @@
     private string _presetName = "";
     private string? _error;
 
+    /// <summary>
+    /// The origin the credential in the boxes belongs to (the saved sign-in's host, or the host
+    /// it was pasted for). A credential is never sent to a different origin: a pasted Explore
+    /// link for another host clears it instead of silently retargeting it.
+    /// </summary>
+    private string? _credentialOrigin;
+
     private IEnumerable<string> PresetNames => _presets.Select(p => p.Name);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -354,6 +361,7 @@
             _token = signIn.Token ?? "";
             _sessionCookie = signIn.SessionCookie ?? "";
             _useToken = signIn.UseToken;
+            _credentialOrigin = GrafanaLokiClient.OriginOf(signIn.BaseUrl);
             if (signIn.DatasourceUid.Length > 0)
             {
                 _datasourceUid = signIn.DatasourceUid;
@@ -388,6 +396,39 @@
         _datasourceUid = "";
         _datasources = new List<LokiDatasource>();
         _remember = false;
+        _credentialOrigin = null;
+    }
+
+    /// <summary>
+    /// Clears the credential when the current address is a different origin than the one the
+    /// credential belongs to, naming both hosts. Returns false when it cleared, so the caller
+    /// stops instead of sending anything. A credential pasted for the current host (no known
+    /// origin yet) adopts that host as its origin.
+    /// </summary>
+    private bool CredentialMatchesHost()
+    {
+        if (Credential().IsEmpty)
+        {
+            _credentialOrigin = null;
+            return true;
+        }
+
+        var origin = GrafanaLokiClient.OriginOf(_baseUrl);
+        if (_credentialOrigin is null)
+        {
+            _credentialOrigin = origin;
+            return true;
+        }
+
+        if (GrafanaLokiClient.SameOrigin(_credentialOrigin, _baseUrl)) return true;
+
+        var previous = _credentialOrigin;
+        _token = "";
+        _sessionCookie = "";
+        _remember = false;
+        _credentialOrigin = null;
+        _error = L["grafana.credentialClearedHostChange", previous, origin ?? _baseUrl.Trim()];
+        return false;
     }
 
     /// <summary>Only the secret of the current sign-in mode is used; the other box is ignored.</summary>
@@ -534,6 +575,20 @@
 
         _error = null;
         await Presets.SaveLastLinkAsync(_link);
+
+        // The link decides the host, so it must not inherit a credential saved for another
+        // one: clear it (with a warning naming both hosts) instead of sending it there.
+        if (!Credential().IsEmpty && !GrafanaLokiClient.SameOrigin(_credentialOrigin ?? _baseUrl, parsed.BaseUrl))
+        {
+            var previous = GrafanaLokiClient.OriginOf(_credentialOrigin ?? _baseUrl) ?? _baseUrl.Trim();
+            _token = "";
+            _sessionCookie = "";
+            _remember = false;
+            _credentialOrigin = null;
+            _error = L["grafana.credentialClearedHostChange", previous,
+                GrafanaLokiClient.OriginOf(parsed.BaseUrl) ?? parsed.BaseUrl];
+        }
+
         _baseUrl = parsed.BaseUrl;
         _team = parsed.Team;
         _serviceName = parsed.ServiceName;
@@ -614,6 +669,7 @@
             _error = L["grafana.errAddress"];
             return false;
         }
+        if (!CredentialMatchesHost()) return false;
         var credential = Credential();
         if (credential.IsEmpty)
         {
@@ -646,6 +702,7 @@
             _error = L["grafana.errAddress"];
             return;
         }
+        if (!CredentialMatchesHost()) return;
         if (Credential().IsEmpty)
         {
             _error = CredentialHint();

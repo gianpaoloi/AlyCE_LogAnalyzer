@@ -307,6 +307,21 @@ public class GrafanaLokiTests
         Assert.Equal("https://grafana.example/api/datasources", handler.Requests[0].ToString());
     }
 
+    // A saved credential belongs to one origin: a pasted link for another host must not
+    // inherit it. SameOrigin is the check the dialog clears the credential on.
+    [Theory]
+    [InlineData("https://grafana.example.com", "https://grafana.example.com/explore?x=1", true)]
+    [InlineData("https://grafana.example.com/", "https://GRAFANA.example.com", true)]
+    [InlineData("https://grafana.example.com", "https://evil.example.com", false)]
+    [InlineData("https://grafana.example.com", "http://grafana.example.com", false)]
+    [InlineData("https://grafana.example.com", "https://grafana.example.com:8443", false)]
+    [InlineData("https://grafana.example.com", "not a url", false)]
+    [InlineData(null, "https://grafana.example.com", false)]
+    public void Same_origin_is_scheme_host_and_port(string? first, string? second, bool expected)
+    {
+        Assert.Equal(expected, GrafanaLokiClient.SameOrigin(first, second));
+    }
+
     [Fact]
     public async Task A_response_that_is_not_a_loki_result_is_refused()
     {
