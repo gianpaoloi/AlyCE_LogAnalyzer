@@ -270,7 +270,7 @@ Non supportati direttamente: Azure OpenAI e altri formati che non sono né OpenA
 
 ### Rivedi prima dell'invio
 
-L'interruttore **Rivedi il testo prima dell'invio** è accanto ai pulsanti AI. È disattivato di default.
+L'interruttore **Rivedi il testo prima dell'invio** è accanto ai pulsanti AI. È attivo di default: vedi il testo esatto prima che lasci il computer, a meno che tu lo disattivi per la sessione.
 
 - **Disattivato:** la richiesta parte appena premi il pulsante. Il testo non viene mostrato, ma valori come indirizzi e-mail, indirizzi IP, password e token vengono mascherati prima che lasci il computer.
 - **Attivato:** viene mostrato il testo esatto e puoi modificarlo. Invia manda ciò che è nella casella.

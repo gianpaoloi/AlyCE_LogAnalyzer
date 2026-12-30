@@ -83,6 +83,14 @@ public class SessionStateTests
     }
 
     [Fact]
+    public void Ai_review_preview_is_on_by_default()
+    {
+        // The redactor is a safety net, not a guarantee: the exact text must be shown
+        // before sending unless the user deliberately switches the preview off.
+        Assert.True(new SessionState().AiReview);
+    }
+
+    [Fact]
     public void A_real_selection_is_kept_as_given()
     {
         var chosen = new List<string> { "ERROR", "WARN" };

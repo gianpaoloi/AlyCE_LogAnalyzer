@@ -157,7 +157,7 @@ Receives log events pushed over the network by NLog's `NLogViewer` target, with 
    <logger name="*" minlevel="Trace" writeTo="viewer" />
    ```
 
-   `includeScopeProperties` fills the Machine, Company, Username and Cid columns. It is off by default. On NLog 6 the target comes from the `NLog.Targets.Network` package; NLog 5 has it built in.
+   `includeScopeProperties` fills the Machine, Company, Username and Cid columns. It is on by default: you see the exact text before it leaves the computer, unless you switch it off for the session. On NLog 6 the target comes from the `NLog.Targets.Network` package; NLog 5 has it built in.
 2. On the page, set the same port and press **Start listening**. The page shows the snippet for that port with a **Copy** button.
 3. By default the page listens on this machine only (127.0.0.1). Tick **all interfaces** to also accept events from other machines.
 
@@ -269,7 +269,7 @@ Not supported directly: Azure OpenAI and other formats that are neither OpenAI's
 
 ### Review before sending
 
-The **Review text before sending** switch sits next to the AI buttons. It is off by default.
+The **Review text before sending** switch sits next to the AI buttons. It is on by default: you see the exact text before it leaves the computer, unless you switch it off for the session.
 
 - **Off:** the request is sent as soon as you press the button. Its text is not shown, but values such as e-mail addresses, IP addresses, passwords and tokens are masked before it leaves the computer.
 - **On:** the exact text is shown and you can edit it. Send sends what is in the box.
