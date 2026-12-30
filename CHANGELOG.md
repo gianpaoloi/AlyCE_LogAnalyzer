@@ -11,6 +11,10 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Added
 
+- **Group duplicates in Explorer.** A toggle above the grid collapses the filtered result by
+  level, logger and message signature into one row per group with an `xN` count, first/last seen
+  and expandable occurrences; totals show rows and groups. Presentation only: snapshot, counts
+  elsewhere and export keep using every row.
 - **Advanced message filters in Live Watch and Network Live Watch.** The Message column header now has the same
   *Advanced* button as the Explorer: several include/exclude rules, match case and regular expressions.
 

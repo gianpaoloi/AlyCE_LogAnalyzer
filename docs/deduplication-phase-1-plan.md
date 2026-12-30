@@ -1,7 +1,7 @@
 # Deduplication Phase 1 — Explorer duplicate grouping plan
 
-Status: implementation in progress on `feature/deduplicazione-fase-1`.
-Commissioned 2026-12-31; plan approved, Phase 1 being implemented here.
+Status: Phase 1 implemented on `feature/deduplicazione-fase-1` (Core grouper,
+Explorer toggle, strings, QUICK-INFO, changelog). Manual Windows UI check pending.
 
 ## Problem
 
@@ -60,8 +60,8 @@ New grouping logic in `LogAnalyzer.Core`, pure and testable, no UI types:
 public sealed record LogEntryGroup(
     LogEntry Representative,          // first occurrence in result order
     int Count,
-    DateTimeOffset FirstSeen,
-    DateTimeOffset LastSeen,
+    DateTime FirstSeen,
+    DateTime LastSeen,
     IReadOnlyList<LogEntry> Occurrences);
 
 public static class DuplicateGrouper

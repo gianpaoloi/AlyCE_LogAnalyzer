@@ -138,6 +138,8 @@ Statistika përmbledhëse, vëllimi i logjeve në kohë dhe grafikë ndarjeje p�
 
 Çdo rresht logu me filtra të avancuar. Kërko në tekstin e mesazhit, filtro sipas nivelit, mjedisit, kompanisë ose kohës nga titujt e kolonave, dhe shto kolona opsionale nga **Shto kolona…**. Kliko çdo rresht për hyrjen e plotë, me mesazhin e plotë dhe stack trace-in.
 
+Aktivizo **Grupo dublikatat** mbi rrjetën për të palosur rreshtat e përsëritur: rreshtat me të njëjtin nivel, logger dhe signature mesazhi bëhen një rresht me numërim `xN` dhe shfaqjen e parë/fundit, dhe totalet tregojnë rreshta dhe grupe. Mesazhet që ndryshojnë vetëm në numra, id ose vlera të cituara numërohen si një grup. Zgjero një grup për të listuar shfaqjet dhe hapur cilëndo; grupimi është vetëm shfaqje, eksporti dhe numërimet gjetkë përdorin çdo rresht.
+
 ### Triazhimi
 
 Të njëjtat gabime dhe paralajmërime, të grupuara sipas nënshkrimit të mesazhit. Pjesët e ndryshueshme të një mesazhi (id, GUID, shtigje, kohëzgjatje) normalizohen përpara grupimit. Kliko një rresht për të parë ngjarjet që e përbëjnë.
