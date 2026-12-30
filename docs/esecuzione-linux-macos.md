@@ -55,7 +55,12 @@ nell'archivio):
    una porta specifica, sempre salendo se è occupata;
 2. avvia il server `LogAnalyzer` legato **solo a `127.0.0.1`** su quella porta
    (variabile `LogAnalyzer__BindUrl`): l'app non ha autenticazione, per
-   progetto, quindi non è mai raggiungibile dalla rete;
+   progetto, quindi non è mai raggiungibile dalla rete. Il server accetta
+   solo richieste con host loopback e same-origin (contro DNS rebinding e
+   pagine web malevole), e il launcher genera un **token di accesso casuale
+   per avvio** (`ALYCE_ACCESS_TOKEN`, scambiato con un cookie alla prima
+   apertura) così altri utenti/processi locali non possono usarla: apri
+   l'app dal launcher, un indirizzo salvato senza token viene rifiutato;
 3. aspetta che il server risponda, stampa l'indirizzo
    (`http://127.0.0.1:<porta>`) e apre il browser di sistema (`xdg-open`);
    se non c'è un opener, stampa l'indirizzo da aprire a mano;

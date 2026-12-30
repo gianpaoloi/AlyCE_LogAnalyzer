@@ -4,6 +4,8 @@
 # Starts the server on a free loopback port, opens the system browser on it and
 # stops the server when this script ends (Ctrl+C or closing the terminal).
 # The server only ever binds to 127.0.0.1: it has no authentication, by design.
+# A fresh random access token per launch keeps other local users/processes out;
+# the browser exchanges it for a cookie on first navigation.
 #
 # Optional: ALYCE_PORT=5050 ./AlyCE-LogAnalyzer.sh  to prefer a specific port.
 set -u
@@ -39,6 +41,12 @@ open_browser() {
 start_port="${ALYCE_PORT:-5000}"
 server_pid=""
 
+# 256-bit per-launch token. Respect one the user exported; otherwise generate.
+if [ -z "${ALYCE_ACCESS_TOKEN:-}" ]; then
+    ALYCE_ACCESS_TOKEN="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    export ALYCE_ACCESS_TOKEN
+fi
+
 cleanup() {
     if [ -n "$server_pid" ] && kill -0 "$server_pid" 2>/dev/null; then
         kill "$server_pid" 2>/dev/null
@@ -55,6 +63,7 @@ for offset in $(seq 0 49); do
     fi
 
     url="http://127.0.0.1:$port"
+    open_url="$url/?alyce_token=$ALYCE_ACCESS_TOKEN"
     LogAnalyzer__BindUrl="$url" ./LogAnalyzer &
     server_pid=$!
 
@@ -66,7 +75,7 @@ for offset in $(seq 0 49); do
         if port_in_use "$port"; then
             echo "AlyCE Log Analyzer is running at $url"
             echo "Press Ctrl+C to stop it."
-            open_browser "$url"
+            open_browser "$open_url"
             wait "$server_pid"
             exit $?
         fi

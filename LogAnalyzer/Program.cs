@@ -131,6 +131,69 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
 
+// No authentication, so every request is checked before anything is served (see WebHostGuard):
+// a loopback Host header against DNS rebinding, same-origin against cross-site WebSocket
+// hijacking of the Blazor hub, and the launcher's per-launch token when one is set, against
+// other local users. In code, not only in AllowedHosts configuration, so widening that
+// setting cannot reopen the hole.
+var accessToken = Environment.GetEnvironmentVariable(WebHostGuard.TokenEnvironmentVariable);
+app.Use(async (context, next) =>
+{
+    var request = context.Request;
+    if (!WebHostGuard.IsLoopbackHostHeader(request.Host.Value))
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        await context.Response.WriteAsync("Bad host.");
+        return;
+    }
+
+    if (WebHostGuard.IsCrossSiteRequest(
+            request.Headers.Origin.ToString(),
+            request.Headers["Sec-Fetch-Site"].ToString(),
+            request.Host.Value))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsync("Cross-site requests are not accepted.");
+        return;
+    }
+
+    if (!string.IsNullOrEmpty(accessToken))
+    {
+        if (WebHostGuard.TokenMatches(request.Cookies[WebHostGuard.TokenCookieName], accessToken))
+        {
+            await next();
+            return;
+        }
+
+        // First navigation from the launcher carries the token once; exchange it for a
+        // SameSite=Strict cookie and redirect to the same address without it, so the token
+        // does not linger in the address bar, history or logs.
+        if (HttpMethods.IsGet(request.Method) &&
+            WebHostGuard.TokenMatches(request.Query[WebHostGuard.TokenQueryParameter], accessToken))
+        {
+            context.Response.Cookies.Append(WebHostGuard.TokenCookieName, accessToken, new CookieOptions
+            {
+                HttpOnly = true,
+                SameSite = SameSiteMode.Strict,
+                Path = "/",
+            });
+            var query = string.Join("&", request.Query
+                .Where(pair => pair.Key != WebHostGuard.TokenQueryParameter)
+                .SelectMany(pair => pair.Value.Select(value =>
+                    $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(value ?? "")}")));
+            context.Response.Redirect(request.Path + (query.Length > 0 ? "?" + query : ""));
+            return;
+        }
+
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsync(
+            "This AlyCE Log Analyzer instance needs its launch token. Open it from the launcher.");
+        return;
+    }
+
+    await next();
+});
+
 app.UseStaticFiles();
 app.UseAntiforgery();
 
