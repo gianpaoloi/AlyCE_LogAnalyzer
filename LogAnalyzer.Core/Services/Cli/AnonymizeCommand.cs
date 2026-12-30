@@ -74,6 +74,15 @@ public sealed class AnonymizeCommand : ICliCommand
                   (totals.Failed > 0 ? $", {totals.Failed} FAILED" : "") + ".");
         }
 
+        if (!options.DryRun && anonymizer.IncompleteCount > 0)
+        {
+            // A rule timed out on some text: the output may still contain values it was
+            // meant to hide, so it must not pass as fully anonymized.
+            stderr.WriteLine($"{CliHost.ToolName}: WARNING: {anonymizer.IncompleteCount:N0} text(s) could not be fully anonymized " +
+                             "(a regex rule timed out); the output may still contain values the rules were meant to hide.");
+            return 1;
+        }
+
         return totals.Failed > 0 ? 1 : 0;
     }
 

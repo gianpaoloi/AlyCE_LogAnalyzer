@@ -49,10 +49,30 @@ public sealed class LogStore
     /// </summary>
     public bool AnonymizeOnLoad { get; set; }
 
+    private LogAnonymizer? _loadAnonymizer;
+    private long _incompleteAtLoadStart;
+
     private LogParser NewLoadParser()
     {
         DatasetAnonymized = AnonymizeOnLoad;
-        return new() { Anonymizer = AnonymizeOnLoad ? _anonymizerSettings.GetAnonymizer() : null };
+        _loadAnonymizer = AnonymizeOnLoad ? _anonymizerSettings.GetAnonymizer() : null;
+        _incompleteAtLoadStart = _loadAnonymizer?.IncompleteCount ?? 0;
+        return new() { Anonymizer = _loadAnonymizer };
+    }
+
+    /// <summary>
+    /// A regex timeout during anonymization must never pass silently: the dataset is marked
+    /// anonymized, so the user has to know some texts may still hold values a rule meant to hide.
+    /// </summary>
+    private void WarnIfAnonymizationIncomplete(LogAnonymizer? anonymizer, long incompleteBefore)
+    {
+        if (anonymizer is null) return;
+        var incomplete = anonymizer.IncompleteCount - incompleteBefore;
+        if (incomplete <= 0) return;
+        var warning = $"Anonymization incomplete: {incomplete:N0} text(s) could not be fully anonymized " +
+                      "(a regex rule timed out) and may still contain values the rules were meant to hide.";
+        LoadWarning = string.IsNullOrEmpty(LoadWarning) ? warning : LoadWarning + " " + warning;
+        _log.LogWarning("Anonymization incomplete: {Count} text(s) timed out", incomplete);
     }
 
     /// <summary>True when the loaded lines have been anonymized, at load time or afterwards by <see cref="AnonymizeLoadedAsync"/>.</summary>
@@ -68,6 +88,7 @@ public sealed class LogStore
         if (IsLoading || current.Stats is null || DatasetAnonymized) return;
 
         var anonymizer = _anonymizerSettings.GetAnonymizer();
+        var incompleteBefore = anonymizer.IncompleteCount;
         var dataset = await Task.Run(() =>
         {
             var sources = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.Ordinal);
@@ -97,6 +118,7 @@ public sealed class LogStore
 
         _data = dataset;
         DatasetAnonymized = true;
+        WarnIfAnonymizationIncomplete(anonymizer, incompleteBefore);
         RaiseDataset();
     }
 
@@ -516,6 +538,7 @@ public sealed class LogStore
 
         var endedUtc = DateTime.UtcNow;
         Grafana = Grafana! with { EndedUtc = endedUtc, Bytes = loki.BytesReceived };
+        WarnIfAnonymizationIncomplete(_loadAnonymizer, _incompleteAtLoadStart);
         LastLoad = new LoadMetrics($"Grafana: {label}", startedUtc, stopwatch.Elapsed, entries.Count, loki.BytesReceived, LoadError is null);
         ReleaseLoad(cts);
     }
@@ -1049,6 +1072,7 @@ public sealed class LogStore
             var heapDelta = GC.GetTotalMemory(forceFullCollection: false) - heapBefore;
             LastLoad = new LoadMetrics(label, startedUtc, stopwatch.Elapsed, Entries.Count, bytes, LoadError is null,
                                        estimatedEntries, heapDelta, estimatedRam, DatasetAnonymized);
+            WarnIfAnonymizationIncomplete(_loadAnonymizer, _incompleteAtLoadStart);
             if (LastLoad.EstimateAccuracy is { } accuracy && LastLoad.HeapBytesPerEntry is { } perEntry)
                 _log.LogInformation($"Load calibration: {Entries.Count:N0} entries vs ~{estimatedEntries:N0} estimated (x{accuracy:F2}), heap delta {perEntry:N0} B/entry");
             ReleaseLoad(cts);
