@@ -64,7 +64,9 @@ installer and no admin rights are needed.
    `bash AlyCE-LogAnalyzer.sh`.
 3. The launcher picks a free loopback port (5000 by default; set `ALYCE_PORT` to prefer
    another), opens your browser, and stops the server on Ctrl+C. It only binds to
-   `127.0.0.1` and has no authentication, by design, so it is never reachable from the network.
+   `127.0.0.1`, so it is never reachable from the network, and the launcher protects it with a
+   random per-launch access token exchanged for a cookie: open the app through the launcher,
+   as a saved address without the token is refused.
 
 On macOS the archive is not signed or notarized yet, so Gatekeeper may refuse the first
 start: right-click `AlyCE-LogAnalyzer.command` → **Open** → **Open**, or use
@@ -157,7 +159,7 @@ Receives log events pushed over the network by NLog's `NLogViewer` target, with 
    <logger name="*" minlevel="Trace" writeTo="viewer" />
    ```
 
-   `includeScopeProperties` fills the Machine, Company, Username and Cid columns. It is on by default: you see the exact text before it leaves the computer, unless you switch it off for the session. On NLog 6 the target comes from the `NLog.Targets.Network` package; NLog 5 has it built in.
+   `includeScopeProperties` fills the Machine, Company, Username and Cid columns. It defaults to off, so keep `includeScopeProperties="true"` in the snippet. On NLog 6 the target comes from the `NLog.Targets.Network` package; NLog 5 has it built in.
 2. On the page, set the same port and press **Start listening**. The page shows the snippet for that port with a **Copy** button.
 3. By default the page listens on this machine only (127.0.0.1). Tick **all interfaces** to also accept events from other machines.
 
@@ -214,7 +216,7 @@ Type in the Explorer search box (also in File and Network Live Watch):
 ### Advanced rules (text or regex)
 
 - Each rule row matches literal text, or a regular expression when **Regex** is ticked. Rule rows do not use the query language.
-- A regex that takes too long to run is stopped after 250 ms.
+- A regex that takes too long to run is stopped after 100 ms.
 
 ### Help and AI for queries
 
@@ -405,8 +407,8 @@ Good to know:
 
 - The same value gets the same stand-in in every file of one run, so the files stay correlatable with each other.
 - Each file is rewritten line by line and moved into place only when complete; the encoding (UTF-8, or UTF-16/32 with a byte-order mark) and the line endings are kept.
-- Rules apply to one line at a time, so a pattern cannot match across lines. Files in a ZIP that `--include` does not match are copied unchanged and counted in the summary.
-- Exit code: `0` ok, `1` some file failed, `2` wrong arguments or rules (nothing was written).
+- Rules apply to one line at a time, so a pattern cannot match across lines. Files in a ZIP that `--include` does not match are copied unchanged, named in a warning and counted in the summary. A nested ZIP is not opened: it is copied unchanged, named, and makes the run exit with code `1`, as does an anonymization left incomplete by a regex timeout — in both cases the output may still contain values to hide.
+- Exit code: `0` ok, `1` some file failed, a nested ZIP was copied, or anonymization was incomplete, `2` wrong arguments or rules (nothing was written).
 
 ## Performance
 
@@ -459,7 +461,7 @@ Only one copy of the app can listen on a UDP port at a time. If the port is busy
 
 The version you are running is shown at the bottom of the navigation sidebar. Click it to copy the exact version and commit. Include it in any bug report, or using the "Feedback" link directly from the app.
 
-**Target platform:** Windows x64
+**Target platforms:** Windows x64, Linux x64, macOS Apple Silicon/Intel
 
 For issues or feature requests, contact the author:
 
