@@ -2,10 +2,10 @@
 
 - **Base:** `main` @ `f0fe147` (verificato live il 2026-12-30)
 - **Branch:** `fix/sicurezza-fase-1` — `main` intatto, nessuna PR (decisione del maintainer)
-- **Fonte:** audit `docs/audit-sicurezza-2026-12.md` su branch `docs/audit-sicurezza-2026-12`
-  (head `0292d60`), sezione "Fase 1 — prima della prossima release". L'audit branch tocca solo
-  quel report: nessun overlap di codice con questo branch; merge order indifferente, ma il
-  report andrebbe aggiornato con lo stato delle fix quando entrambi atterrano su `main`.
+- **Fonte:** audit `docs/audit-sicurezza-2026-12.md`, sezione "Fase 1 — prima della prossima
+  release". Durante questo lavoro il report è stato mergiato su `main` con PR #46
+  (`977a682`, solo documentazione): questo branch è basato su `f0fe147`, nessun overlap di
+  codice, merge pulito atteso. Il report andrebbe aggiornato con lo stato delle fix.
 - **Changelog:** entry in *Unreleased* solo per le fix app (regola del maintainer); il piano
   e i test non hanno entry.
 
