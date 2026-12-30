@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
+using LogAnalyzer.Services;
 using LogAnalyzer.Services.Updates;
 
 namespace LogAnalyzer.Maui.Services;
@@ -62,9 +63,25 @@ public sealed class WindowsUpdateInstaller : IUpdateInstaller
     public string? UnavailableReason { get; }
 
     public async Task InstallAsync(UpdateInfo update, IProgress<UpdateDownloadProgress>? progress,
-                                   CancellationToken cancellationToken = default)
+                                   CancellationToken cancellationToken = default,
+                                   bool allowUnpinnedRepository = false)
     {
         if (!CanInstall) throw new InvalidOperationException(UnavailableReason);
+
+        // Anti-downgrade rechecked here, not only in the checker: this is the step that runs
+        // code, so it must not trust that every caller compared versions first.
+        if (!ReleaseVersion.TryParse(AppVersion.Display, out var current) || !update.Version.IsNewerThan(current))
+            throw new InvalidOperationException(
+                $"Release {update.TagName} is not newer than the running version {AppVersion.Display}, " +
+                "so it will not be installed.");
+
+        // Pinned install source: hash and URL come from the same GitHub answer, so a custom
+        // (or imported) repository must not silently become the code that runs.
+        if (!allowUnpinnedRepository &&
+            !(UpdateDownload.IsPinnedRepository(update.Repository) && UpdateDownload.IsFromPinnedRepository(update.InstallerUrl)))
+            throw new InvalidOperationException(
+                $"Release {update.TagName} comes from {update.Repository}, not from " +
+                $"{UpdateOptions.DefaultRepository}, so it will not be installed without explicit confirmation.");
 
         if (!update.HasInstaller)
             throw new InvalidOperationException(

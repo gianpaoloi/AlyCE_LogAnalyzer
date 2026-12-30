@@ -49,10 +49,30 @@ public sealed class LogStore
     /// </summary>
     public bool AnonymizeOnLoad { get; set; }
 
+    private LogAnonymizer? _loadAnonymizer;
+    private long _incompleteAtLoadStart;
+
     private LogParser NewLoadParser()
     {
         DatasetAnonymized = AnonymizeOnLoad;
-        return new() { Anonymizer = AnonymizeOnLoad ? _anonymizerSettings.GetAnonymizer() : null };
+        _loadAnonymizer = AnonymizeOnLoad ? _anonymizerSettings.GetAnonymizer() : null;
+        _incompleteAtLoadStart = _loadAnonymizer?.IncompleteCount ?? 0;
+        return new() { Anonymizer = _loadAnonymizer };
+    }
+
+    /// <summary>
+    /// A regex timeout during anonymization must never pass silently: the dataset is marked
+    /// anonymized, so the user has to know some texts may still hold values a rule meant to hide.
+    /// </summary>
+    private void WarnIfAnonymizationIncomplete(LogAnonymizer? anonymizer, long incompleteBefore)
+    {
+        if (anonymizer is null) return;
+        var incomplete = anonymizer.IncompleteCount - incompleteBefore;
+        if (incomplete <= 0) return;
+        var warning = $"Anonymization incomplete: {incomplete:N0} text(s) could not be fully anonymized " +
+                      "(a regex rule timed out) and may still contain values the rules were meant to hide.";
+        LoadWarning = string.IsNullOrEmpty(LoadWarning) ? warning : LoadWarning + " " + warning;
+        _log.LogWarning("Anonymization incomplete: {Count} text(s) timed out", incomplete);
     }
 
     /// <summary>True when the loaded lines have been anonymized, at load time or afterwards by <see cref="AnonymizeLoadedAsync"/>.</summary>
@@ -68,6 +88,7 @@ public sealed class LogStore
         if (IsLoading || current.Stats is null || DatasetAnonymized) return;
 
         var anonymizer = _anonymizerSettings.GetAnonymizer();
+        var incompleteBefore = anonymizer.IncompleteCount;
         var dataset = await Task.Run(() =>
         {
             var sources = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.Ordinal);
@@ -97,6 +118,7 @@ public sealed class LogStore
 
         _data = dataset;
         DatasetAnonymized = true;
+        WarnIfAnonymizationIncomplete(anonymizer, incompleteBefore);
         RaiseDataset();
     }
 
@@ -470,6 +492,15 @@ public sealed class LogStore
                         entries.Add(entry);
                     }
 
+                    // Hard RAM cap, like every other load: a stream has no size up front,
+                    // so the running count is the only thing that can stop it in time.
+                    if (entries.Count > LoadEstimator.HardEntryCap(0, _guardrail))
+                    {
+                        LoadError = "Download stopped by the size guardrail: Grafana returned more " +
+                                    "entries than fit the available memory. Narrow the query or the time range.";
+                        cts.Cancel();
+                    }
+
                     if (entries.Count > 0) newest = entries[^1].Time;
 
                     // A Grafana download has no size up front, so the guardrail watches the
@@ -500,7 +531,8 @@ public sealed class LogStore
         }
         catch (OperationCanceledException)
         {
-            LoadError = "Load cancelled.";
+            // The hard-cap stop above cancels too; its explanation must survive.
+            LoadError ??= "Load cancelled.";
         }
         catch (Exception ex)
         {
@@ -516,6 +548,7 @@ public sealed class LogStore
 
         var endedUtc = DateTime.UtcNow;
         Grafana = Grafana! with { EndedUtc = endedUtc, Bytes = loki.BytesReceived };
+        WarnIfAnonymizationIncomplete(_loadAnonymizer, _incompleteAtLoadStart);
         LastLoad = new LoadMetrics($"Grafana: {label}", startedUtc, stopwatch.Elapsed, entries.Count, loki.BytesReceived, LoadError is null);
         ReleaseLoad(cts);
     }
@@ -978,11 +1011,17 @@ public sealed class LogStore
                 RaiseDataset();
             }
 
-            // A restricted load carries a hard cap on what it may actually keep: the
-            // estimate was sampled, and if reality materially exceeds it the load stops
-            // with an explanation instead of outgrowing the negotiated RAM budget.
+            // Every load carries a hard cap on what it may actually keep. A restricted load
+            // is capped near its confirmed estimate; an unrestricted one is capped by RAM,
+            // because the estimate assumes a typical line length and a crafted log of
+            // minimal lines ({}) holds far more entries than its bytes suggest. Either way
+            // reality exceeding the budget stops the load instead of OOMing the process.
             var budget = restriction is null
-                ? null
+                ? new KeptEntryBudget(
+                    LoadEstimator.HardEntryCap(
+                        append ? previous.Entries.Count : 0, _guardrail,
+                        estimate.AvailableRamBytes, confirmedPastBlock: estimate.Risk == LoadRisk.Block),
+                    isHardCap: true)
                 : new KeptEntryBudget(LoadLessEstimator.EntryCap(
                     estimate.EstimatedEntries, append ? previous.Entries.Count : 0,
                     _guardrail, estimate.AvailableRamBytes));
@@ -1018,12 +1057,17 @@ public sealed class LogStore
                 _log.LogWarning(
                     $"Load-less cap exceeded: kept {ex.Kept:N0} entries over the {ex.Limit:N0} cap " +
                     $"(~{estimate.EstimatedEntries:N0} estimated)");
-                LoadError =
-                    $"Load stopped by the size guardrail: the restricted load kept more than " +
-                    $"{ex.Limit:N0} entries (~{estimate.EstimatedEntries:N0} were estimated) — " +
-                    "the chosen window holds more than the sample suggested. " +
-                    "Choose a shorter window or split the files." +
-                    (publishedPartial ? " Showing the partial result." : "");
+                LoadError = ex.IsHardCap
+                    ? $"Load stopped by the size guardrail: the sources hold more than " +
+                      $"{ex.Limit:N0} entries (~{estimate.EstimatedEntries:N0} were estimated from " +
+                      "their size), more than fits the available memory. The lines are far " +
+                      "shorter than a typical log line. Split the files or load a shorter window." +
+                      (publishedPartial ? " Showing the partial result." : "")
+                    : $"Load stopped by the size guardrail: the restricted load kept more than " +
+                      $"{ex.Limit:N0} entries (~{estimate.EstimatedEntries:N0} were estimated) — " +
+                      "the chosen window holds more than the sample suggested. " +
+                      "Choose a shorter window or split the files." +
+                      (publishedPartial ? " Showing the partial result." : "");
             }
             catch (OperationCanceledException)
             {
@@ -1049,6 +1093,7 @@ public sealed class LogStore
             var heapDelta = GC.GetTotalMemory(forceFullCollection: false) - heapBefore;
             LastLoad = new LoadMetrics(label, startedUtc, stopwatch.Elapsed, Entries.Count, bytes, LoadError is null,
                                        estimatedEntries, heapDelta, estimatedRam, DatasetAnonymized);
+            WarnIfAnonymizationIncomplete(_loadAnonymizer, _incompleteAtLoadStart);
             if (LastLoad.EstimateAccuracy is { } accuracy && LastLoad.HeapBytesPerEntry is { } perEntry)
                 _log.LogInformation($"Load calibration: {Entries.Count:N0} entries vs ~{estimatedEntries:N0} estimated (x{accuracy:F2}), heap delta {perEntry:N0} B/entry");
             ReleaseLoad(cts);

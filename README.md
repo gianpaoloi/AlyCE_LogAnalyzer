@@ -245,7 +245,11 @@ free loopback port (5000 by default, walking up if it is taken; set `ALYCE_PORT`
 starts the server, opens your browser on it, and stops the server when you press Ctrl+C or close
 the terminal. If your extractor dropped the executable bit from the script, start it with
 `bash AlyCE-LogAnalyzer.sh`. The server only ever binds to `127.0.0.1` — it has no authentication,
-by design, so it is not reachable from the network.
+by design, so it is not reachable from the network. It accepts only loopback-host, same-origin
+requests (against DNS rebinding and malicious web pages), and the launcher generates a random
+per-launch access token, exchanged for a cookie when the browser first opens, so other local
+users cannot use it either: open the app through the launcher, as a saved address without the
+token is refused.
 
 The archive also contains the command-line tool (`cli/` plus the `ala` wrapper), e.g.
 `./ala anonymize app.log`; see [Command line](#command-line-anonymize-logs-without-the-ui).

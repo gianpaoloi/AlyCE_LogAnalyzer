@@ -158,7 +158,7 @@ Merr ngjarje logjesh të dërguara nëpër rrjet nga objektivi `NLogViewer` i NL
    <logger name="*" minlevel="Trace" writeTo="viewer" />
    ```
 
-   `includeScopeProperties` plotëson kolonat Machine, Company, Username dhe Cid. Është i çaktivizuar si parazgjedhje. Me NLog 6 objektivi vjen nga paketa `NLog.Targets.Network`; NLog 5 e ka të integruar.
+   `includeScopeProperties` plotëson kolonat Machine, Company, Username dhe Cid. Është i aktivizuar si parazgjedhje: sheh tekstin e saktë para se të largohet nga kompjuteri, përveç nëse e çaktivizon për sesionin. Me NLog 6 objektivi vjen nga paketa `NLog.Targets.Network`; NLog 5 e ka të integruar.
 2. Te faqja, cakto të njëjtën portë dhe shtyp **Nis dëgjimin**. Faqja shfaq fragmentin për atë portë me një buton **Kopjo**.
 3. Si parazgjedhje faqja dëgjon vetëm në këtë kompjuter (127.0.0.1). Zgjidh **all interfaces** për të pranuar ngjarje edhe nga kompjuterë të tjerë.
 
@@ -270,7 +270,7 @@ Jo të mbështetura drejtpërdrejt: Azure OpenAI dhe formate që nuk janë as Op
 
 ### Shqyrto para dërgimit
 
-Ndërrimi **Shqyrto tekstin para dërgimit** ndodhet pranë butonave AI. Është i çaktivizuar si parazgjedhje.
+Ndërrimi **Shqyrto tekstin para dërgimit** ndodhet pranë butonave AI. Është i aktivizuar si parazgjedhje: sheh tekstin e saktë para se të largohet nga kompjuteri, përveç nëse e çaktivizon për sesionin.
 
 - **Jo i zgjedhur:** kërkesa dërgohet menjëherë pasi shtyp butonin. Teksti nuk shfaqet, por vlerat si adresat e e-mailit, adresat IP, fjalëkalimet dhe token-ët maskohen para se të largohet nga kompjuteri.
 - **I zgjedhur:** teksti i saktë shfaqet dhe mund ta ndryshosh. Dërgo dërgon atë që është në kuti.

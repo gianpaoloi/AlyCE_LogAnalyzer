@@ -86,6 +86,40 @@ public class LogAnonymizerTests
     }
 
     [Fact]
+    public void A_rule_timeout_does_not_skip_the_other_masking_and_is_counted()
+    {
+        // The lookahead forces the classic backtracking engine, and (a+)+$ on a long
+        // non-matching run times out. The e-mail and IP after it must still be masked,
+        // and the incomplete text must be counted, never silent.
+        var config = new AnonymizerConfig
+        {
+            Regex = [new AnonymizerRegexRule(@"(?=a)(a+)+$", "X")],
+        };
+        var anonymizer = LogAnonymizer.Create(config);
+        var text = new string('a', 60) + "b contact j.doe@example.com from 192.0.2.50";
+
+        var result = anonymizer.Text(text);
+
+        Assert.NotNull(result);
+        Assert.DoesNotContain("j.doe@example.com", result);
+        Assert.DoesNotContain("192.0.2.50", result);
+        Assert.True(anonymizer.IncompleteCount > 0);
+    }
+
+    [Fact]
+    public void Ordinary_rules_report_no_incomplete_texts()
+    {
+        var config = new AnonymizerConfig
+        {
+            Regex = [new AnonymizerRegexRule(@"\bDOE JOHN\b", "ROSSI MARIO")],
+        };
+        var anonymizer = LogAnonymizer.Create(config);
+
+        Assert.Equal("ROSSI MARIO wrote", anonymizer.Text("DOE JOHN wrote"));
+        Assert.Equal(0, anonymizer.IncompleteCount);
+    }
+
+    [Fact]
     public void CustomersReplaceAllPseudonymizesCompanyEvenWithEmptyList()
     {
         var config = AnonymizerConfig.Empty();

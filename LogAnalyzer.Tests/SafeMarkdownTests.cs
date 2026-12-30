@@ -69,6 +69,25 @@ public class SafeMarkdownTests
         Assert.Contains("<li>one</li>", html);
     }
 
+    // GenericAttributes (part of UseAdvancedExtensions) writes {name=value} into the rendered
+    // tag; DisableHtml does not stop it. An imported README must not smuggle event handlers
+    // into markup the pages insert verbatim.
+    [Theory]
+    [InlineData("![x](https://example.com/404.png){onerror=alert(1)}")]
+    [InlineData("[click](https://example.com){onclick=alert(1)}")]
+    [InlineData("# Title {onmouseover=alert(1)}")]
+    [InlineData("![x](https://example.com/404.png){onerror=\"alert(1)\"}")]
+    public void Generic_attributes_cannot_inject_event_handlers(string markdown)
+    {
+        var html = SafeMarkdown.ToHtml(markdown);
+
+        // The attribute syntax may survive as literal text; what must never appear is an
+        // event-handler attribute on a rendered tag.
+        Assert.DoesNotContain("onerror=\"", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("onclick=\"", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("onmouseover=\"", html, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void Null_renders_as_empty()
     {

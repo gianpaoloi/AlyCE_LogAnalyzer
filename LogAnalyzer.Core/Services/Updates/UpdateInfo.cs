@@ -42,6 +42,13 @@ public sealed record UpdateInfo
     /// </summary>
     public string? InstallerSha256 { get; init; }
 
+    /// <summary>
+    /// The <c>owner/name</c> repository this release was read from, stamped by the checker.
+    /// Installation is pinned to the project's own repository unless the user explicitly
+    /// confirms a different one, so this is what the dialog and the installer check.
+    /// </summary>
+    public string Repository { get; init; } = UpdateOptions.DefaultRepository;
+
     /// <summary>False for a release that published no installer — nothing to install from.</summary>
     public bool HasInstaller => !string.IsNullOrWhiteSpace(InstallerUrl);
 }

@@ -9,6 +9,21 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Security hardening (audit Fase 1).** The loopback web host now accepts only loopback-host,
+  same-origin requests and, when started from the launcher, a random per-launch access token —
+  a malicious web page or another local user can no longer drive it. Markdown rendering no
+  longer lets generic attributes inject event handlers (Markdig updated to 1.7.0). Update
+  installation is pinned to this project's repository — a custom repository can be checked but
+  installing from it needs explicit confirmation — and rechecks that the release is newer.
+  Every load carries a hard entry cap derived from available RAM, so a crafted log of minimal
+  lines stops with an explanation instead of running out of memory. A saved Grafana credential
+  is cleared, with a warning, when a pasted link changes host instead of being sent there.
+  The AI request preview is on by default. An anonymizer rule that times out no longer skips
+  the remaining masking silently: the other steps still run and the incomplete result is
+  reported in the UI and by `ala anonymize` (which then exits non-zero).
+
 ### Added
 
 - **Advanced message filters in Live Watch and Network Live Watch.** The Message column header now has the same

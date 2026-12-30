@@ -131,7 +131,18 @@ public sealed class AnonymizerConfig
 /// </summary>
 public sealed class LogAnonymizer
 {
-    private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(2);
+    // Per match, per step. A pathological custom pattern on a crafted line must cost
+    // milliseconds, not seconds, and must never silently skip the steps after it.
+    private static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(250);
+
+    private long _incompleteTexts;
+
+    /// <summary>
+    /// How many texts could not be fully anonymized because a step timed out. Anything above
+    /// zero means the output may still contain values a rule was meant to hide: callers that
+    /// produce a shareable result must say so instead of presenting it as fully anonymized.
+    /// </summary>
+    public long IncompleteCount => Volatile.Read(ref _incompleteTexts);
 
     private static readonly Regex EmailRx = new(
         @"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}",
@@ -197,13 +208,13 @@ public sealed class LogAnonymizer
 
         foreach (var rule in config.Regex)
         {
-            try { _rules.Add((new Regex(rule.Pattern, RegexOptions.CultureInvariant | RegexOptions.Compiled, MatchTimeout), rule.Replacement)); }
+            try { _rules.Add((CompileUserPattern(rule.Pattern), rule.Replacement)); }
             catch (ArgumentException ex) { throw new ArgumentException($"Invalid regex \"{rule.Pattern}\": {ex.Message}", ex); }
         }
 
         if (config.KeepEmails is { } keep)
         {
-            try { _keepEmails = new Regex(keep, RegexOptions.CultureInvariant | RegexOptions.Compiled, MatchTimeout); }
+            try { _keepEmails = CompileUserPattern(keep); }
             catch (ArgumentException ex) { throw new ArgumentException($"Invalid keepEmails regex: {ex.Message}", ex); }
         }
 
@@ -249,6 +260,29 @@ public sealed class LogAnonymizer
 
         // "customers" are the companies of the Company field, so their stand-ins are named after it.
         return label == "customers" ? "company" : label;
+    }
+
+    /// <summary>
+    /// Compiles a user pattern on the non-backtracking engine when it can (linear time, no
+    /// catastrophic backtracking on a crafted line), falling back to the classic engine with
+    /// the short timeout for patterns that need lookaround or backreferences.
+    /// </summary>
+    private static Regex CompileUserPattern(string pattern)
+    {
+        try
+        {
+            return new Regex(pattern, RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, MatchTimeout);
+        }
+        catch (ArgumentException)
+        {
+            // Either invalid, or valid but not expressible without backtracking. The classic
+            // compile rethrows for the invalid case, so the caller reports it the same way.
+            return new Regex(pattern, RegexOptions.CultureInvariant | RegexOptions.Compiled, MatchTimeout);
+        }
+        catch (NotSupportedException)
+        {
+            return new Regex(pattern, RegexOptions.CultureInvariant | RegexOptions.Compiled, MatchTimeout);
+        }
     }
 
     private static Needle BuildNeedle(List<string> values, Dictionary<string, string> map, bool ignoreCase, bool wholeWord)
@@ -314,29 +348,47 @@ public sealed class LogAnonymizer
     {
         if (string.IsNullOrEmpty(text)) return text;
 
-        try
+        // Every step is isolated: a timeout in one rule skips only that rule, never the
+        // e-mail/literal/user/IP masking after it, and is counted so the caller can warn
+        // that the result may not be fully anonymized. Failing silently here would leave
+        // exactly the values the user meant to hide in a result they believe is safe.
+        var incomplete = false;
+
+        foreach (var (rx, replacement) in _rules)
         {
-            foreach (var (rx, replacement) in _rules)
-                if (rx.IsMatch(text)) text = rx.Replace(text, replacement);
-
-            if (text.Contains('@')) text = ReplaceMatches(EmailRx, text, _emailEvaluator);
-
-            foreach (var literal in _literals) text = literal.Apply(text);
-
-            if (_usersRx is not null) text = _usersRx.Apply(text);
-
-            if (_allUsers && !string.IsNullOrEmpty(knownUser) && !_userMap.ContainsKey(knownUser))
-                text = ReplaceWord(text, knownUser, PseudonymForUser(knownUser));
-
-            // An address needs a dot and a digit; skipping the regex for the many lines without them saves most of its cost.
-            if ((_allIps || _ipMap.Count > 0) && text.Contains('.') && text.AsSpan().IndexOfAnyInRange('0', '9') >= 0)
-                text = ReplaceMatches(IpRx, text, _ipEvaluator);
-        }
-        catch (RegexMatchTimeoutException)
-        {
-            // A pathological custom pattern must not stall the load; the text keeps whatever was applied before it.
+            try { text = rx.Replace(text, replacement); }
+            catch (RegexMatchTimeoutException) { incomplete = true; }
         }
 
+        if (text.Contains('@'))
+        {
+            try { text = ReplaceMatches(EmailRx, text, _emailEvaluator); }
+            catch (RegexMatchTimeoutException) { incomplete = true; }
+        }
+
+        foreach (var literal in _literals)
+        {
+            try { text = literal.Apply(text); }
+            catch (RegexMatchTimeoutException) { incomplete = true; }
+        }
+
+        if (_usersRx is not null)
+        {
+            try { text = _usersRx.Apply(text); }
+            catch (RegexMatchTimeoutException) { incomplete = true; }
+        }
+
+        if (_allUsers && !string.IsNullOrEmpty(knownUser) && !_userMap.ContainsKey(knownUser))
+            text = ReplaceWord(text, knownUser, PseudonymForUser(knownUser));
+
+        // An address needs a dot and a digit; skipping the regex for the many lines without them saves most of its cost.
+        if ((_allIps || _ipMap.Count > 0) && text.Contains('.') && text.AsSpan().IndexOfAnyInRange('0', '9') >= 0)
+        {
+            try { text = ReplaceMatches(IpRx, text, _ipEvaluator); }
+            catch (RegexMatchTimeoutException) { incomplete = true; }
+        }
+
+        if (incomplete) Interlocked.Increment(ref _incompleteTexts);
         return text;
     }
 
@@ -372,7 +424,12 @@ public sealed class LogAnonymizer
 
     private string EvaluateEmail(ReadOnlySpan<char> email)
     {
-        if (_keepEmails is not null && _keepEmails.IsMatch(email)) return email.ToString();
+        if (_keepEmails is not null)
+        {
+            // Fail closed: a keepEmails timeout masks the address instead of keeping it.
+            try { if (_keepEmails.IsMatch(email)) return email.ToString(); }
+            catch (RegexMatchTimeoutException) { Interlocked.Increment(ref _incompleteTexts); }
+        }
         if (_emailLookup.TryGetValue(email, out var known)) return known;
         return _emails.GetOrAdd(email.ToString(), _ => $"email-{Interlocked.Increment(ref _emailCounter)}@example.test");
     }

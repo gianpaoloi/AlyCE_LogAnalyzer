@@ -36,6 +36,26 @@ public static class UpdateDownload
             host.EndsWith("." + suffix, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>True when <paramref name="repository"/> is this project's own, the pinned install source.</summary>
+    public static bool IsPinnedRepository(string? repository) =>
+        string.Equals(repository?.Trim(), UpdateOptions.DefaultRepository, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// True when the installer URL is a release download of the pinned repository. The hash and
+    /// the URL arrive from the same GitHub answer, so without pinning whoever controls the
+    /// configured repository — or an imported configuration naming one — controls the code the
+    /// updater runs. A custom repository may still be *checked*; installing from it needs the
+    /// user's explicit confirmation in the dialog.
+    /// </summary>
+    public static bool IsFromPinnedRepository(string? url)
+    {
+        if (!IsTrustedUrl(url)) return false;
+        var uri = new Uri(url!);
+        if (!uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)) return false;
+        return uri.AbsolutePath.StartsWith(
+            $"/{UpdateOptions.DefaultRepository}/releases/download/", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>
     /// True for a SHA256 written as 64 hexadecimal digits. Anything else cannot be checked a download
     /// against, so the updater refuses to run a release that does not publish one.

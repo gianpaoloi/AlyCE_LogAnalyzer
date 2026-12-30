@@ -200,6 +200,33 @@ public static class LoadEstimator
     }
 
     /// <summary>
+    /// Hard cap on entries one load may actually keep, enforced while parsing whatever the
+    /// estimate said. The estimate divides source bytes by a typical line length, but a line
+    /// can be as short as <c>{}</c> (3 bytes) and still be a full entry, so a crafted log or
+    /// ZIP can hold ~80x the estimated entries and OOM the process the guardrail just waved
+    /// through. The cap is what fits the guardrail's block share of the available RAM at peak;
+    /// when the user explicitly confirmed past a Block verdict it rises to the whole available
+    /// RAM, which is the physical limit either way. Unknown RAM falls back to a generous
+    /// absolute cap rather than none.
+    /// </summary>
+    public static long HardEntryCap(
+        long alreadyLoadedEntries,
+        LoadGuardrailOptions? options = null,
+        long? availableRamBytes = null,
+        bool confirmedPastBlock = false)
+    {
+        options ??= new LoadGuardrailOptions();
+        var available = availableRamBytes ?? GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+        if (available <= 0) return 50_000_000;
+
+        var fraction = confirmedPastBlock ? 1.0 : options.BlockFraction;
+        var alreadyRam = Math.Max(0, alreadyLoadedEntries) * RamBytesPerEntry;
+        var budgetRam = fraction * available - alreadyRam;
+        var cap = (long)(budgetRam / (RamBytesPerEntry * PeakFactor));
+        return Math.Max(cap, 10_000);
+    }
+
+    /// <summary>
     /// The same estimate when the entry count is what is known — the Grafana stream, whose
     /// total size is not known until it has downloaded.
     /// </summary>

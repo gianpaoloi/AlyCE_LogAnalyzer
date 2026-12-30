@@ -142,10 +142,12 @@ public sealed class SessionState
     // ---- AI ----
 
     /// <summary>
-    /// When on, the text of an AI request is shown and can be edited before it is sent. Off by default: the request is
-    /// sent as built, with its values masked, and its text is not shown. Kept for the session, shared by every AI control.
+    /// When on, the text of an AI request is shown and can be edited before it is sent. On by default:
+    /// the redactor is a safety net, not a guarantee, so the user sees the exact text leaving the
+    /// machine unless they deliberately switch the preview off for the session. Kept for the
+    /// session, shared by every AI control.
     /// </summary>
-    public bool AiReview { get; set; }
+    public bool AiReview { get; set; } = true;
 
     /// <summary>The GitHub repository (owner/name) the last AI issue draft was sent to. Kept for the session only.</summary>
     public string? IssueRepository { get; set; }

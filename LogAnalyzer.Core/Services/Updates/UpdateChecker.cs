@@ -201,6 +201,7 @@ public sealed class UpdateChecker : IDisposable
                 return new UpdateCheckResult(UpdateStatus.Failed, null,
                     "GitHub's reply did not contain a release with a version tag.");
 
+            release = release with { Repository = _options.Repository };
             return release.Version.IsNewerThan(_current)
                 ? new UpdateCheckResult(UpdateStatus.UpdateAvailable, release)
                 : new UpdateCheckResult(UpdateStatus.UpToDate, release);

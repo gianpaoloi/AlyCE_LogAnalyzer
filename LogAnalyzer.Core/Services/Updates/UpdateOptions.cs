@@ -59,7 +59,9 @@ public sealed record UpdateOptions
             Enabled = bool.TryParse(configuration[$"{Section}:Enabled"], out var enabled)
                 ? enabled
                 : defaults.Enabled,
-            Repository = string.IsNullOrWhiteSpace(repository) ? defaults.Repository : repository.Trim(),
+            // Validated like the stored value: an unparseable repository from configuration
+            // (or an imported one) must not become the releases URL the app trusts.
+            Repository = UpdateChecker.IsValidRepository(repository) ? repository!.Trim() : defaults.Repository,
             CheckInterval = ReadHours($"{Section}:CheckIntervalHours", defaults.CheckInterval),
         };
 

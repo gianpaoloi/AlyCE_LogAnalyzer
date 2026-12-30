@@ -35,8 +35,14 @@ public interface IUpdateInstaller
     /// closes the app so it can be replaced. Returns only if something went wrong before the
     /// installer was started; otherwise the process is on its way out.
     /// </summary>
+    /// <param name="allowUnpinnedRepository">
+    /// True only when the user explicitly confirmed, in the dialog, installing from a repository
+    /// other than this project's own. Installation is pinned by default: a custom repository may
+    /// be checked, but its installer is not run on a plain click.
+    /// </param>
     Task InstallAsync(UpdateInfo update, IProgress<UpdateDownloadProgress>? progress,
-                      CancellationToken cancellationToken = default);
+                      CancellationToken cancellationToken = default,
+                      bool allowUnpinnedRepository = false);
 }
 
 /// <summary>
@@ -52,6 +58,7 @@ public sealed class UnsupportedUpdateInstaller : IUpdateInstaller
     public string? UnavailableReason { get; }
 
     public Task InstallAsync(UpdateInfo update, IProgress<UpdateDownloadProgress>? progress,
-                             CancellationToken cancellationToken = default) =>
+                             CancellationToken cancellationToken = default,
+                             bool allowUnpinnedRepository = false) =>
         throw new NotSupportedException(UnavailableReason);
 }

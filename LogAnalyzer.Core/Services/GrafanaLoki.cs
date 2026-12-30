@@ -104,6 +104,25 @@ public sealed class GrafanaLokiClient : IDisposable
         return IPAddress.TryParse(uri.Host, out var address) && IPAddress.IsLoopback(address);
     }
 
+    /// <summary>The origin (scheme://host[:port]) of an address, or null when it is not an absolute web address.</summary>
+    public static string? OriginOf(string? address) =>
+        Uri.TryCreate(address?.Trim(), UriKind.Absolute, out var uri) &&
+        (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            ? uri.GetLeftPart(UriPartial.Authority)
+            : null;
+
+    /// <summary>
+    /// True when both addresses share one origin. A saved credential belongs to the origin it was
+    /// saved for: sending it to a different origin — for example one a pasted Explore link brought
+    /// in — would hand the token or session cookie to whoever runs that host.
+    /// </summary>
+    public static bool SameOrigin(string? first, string? second)
+    {
+        var a = OriginOf(first);
+        var b = OriginOf(second);
+        return a is not null && b is not null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>
     /// Safety stop for a runaway query. Lines go to a temp file as they arrive, so this is not a memory
     /// limit; the parser then reads the file like any large <c>.log</c>.

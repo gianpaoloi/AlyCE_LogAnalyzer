@@ -1,5 +1,6 @@
 using System.Net;
 using LogAnalyzer.Services.Updates;
+using Microsoft.Extensions.Configuration;
 using Xunit;
 
 namespace LogAnalyzer.Tests;
@@ -245,6 +246,21 @@ public class UpdateCheckerTests
     /// Stands in for github.com. Counts requests, because "how often does this app call out to the
     /// internet" is a property worth asserting rather than assuming.
     /// </summary>
+    [Theory]
+    [InlineData("attacker/evil", "attacker/evil")]
+    [InlineData("../../etc", UpdateOptions.DefaultRepository)]
+    [InlineData("not-a-repository", UpdateOptions.DefaultRepository)]
+    [InlineData("", UpdateOptions.DefaultRepository)]
+    public void Repository_from_configuration_is_validated(string configured, string expected)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["LogAnalyzer:Updates:Repository"] = configured,
+        }).Build();
+
+        Assert.Equal(expected, UpdateOptions.FromConfiguration(config).Repository);
+    }
+
     private sealed class StubTransport : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _respond;

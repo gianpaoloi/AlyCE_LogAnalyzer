@@ -296,6 +296,42 @@ public class LoadEstimateTests : IDisposable
     }
 
     [Fact]
+    public void Hard_entry_cap_fits_the_block_share_of_ram()
+    {
+        // 16 GB available, block at 80%: cap * 512 B * 1.5 peak stays within that share,
+        // and confirming past Block raises it to the whole available RAM.
+        var available = 16L << 30;
+        var cap = LoadEstimator.HardEntryCap(0, availableRamBytes: available);
+        Assert.True(cap * LoadEstimator.RamBytesPerEntry * LoadEstimator.PeakFactor <= 0.80 * available);
+        Assert.True(LoadEstimator.HardEntryCap(0, availableRamBytes: available, confirmedPastBlock: true) > cap);
+        // Already-loaded entries eat into the same budget.
+        Assert.True(LoadEstimator.HardEntryCap(1_000_000, availableRamBytes: available) < cap);
+        // Unknown RAM still caps, generously, rather than not at all.
+        Assert.True(LoadEstimator.HardEntryCap(0, availableRamBytes: 0) > 0);
+    }
+
+    [Fact]
+    public async Task Minimal_lines_hit_the_hard_cap_instead_of_ooming()
+    {
+        // {} is a valid entry in 3 bytes: the byte-based estimate sees a tiny load, the
+        // hard cap sees the real entry count. A minuscule block fraction keeps the cap at
+        // its floor so the test needs only tens of thousands of lines.
+        var path = Path.Combine(_dir, "minimal.log");
+        File.WriteAllText(path, string.Concat(Enumerable.Repeat("{}\n", 100_000)), new UTF8Encoding(false));
+        var options = new LoadGuardrailOptions
+        {
+            WarnFraction = 0, ConfirmFraction = 0.0005, BlockFraction = 0.001, WarnEntries = 0,
+        };
+        var store = new LogStore(guardrail: options);
+
+        await store.LoadFromPathsAsync([path], includeDebug: true, CancellationToken.None);
+
+        Assert.NotNull(store.LoadError);
+        Assert.Contains("size guardrail", store.LoadError);
+        Assert.False(store.IsLoaded);
+    }
+
+    [Fact]
     public async Task Normal_load_records_the_estimate()
     {
         var store = new LogStore();
