@@ -25,6 +25,12 @@ public sealed class UpdateChecker : IDisposable
     /// </summary>
     private const string ApiVersion = "2022-11-28";
 
+    /// <summary>
+    /// Ceiling on GitHub's release answer. A release payload with its assets is tens of KB; this
+    /// is far past that and only refuses a body that cannot be a release description.
+    /// </summary>
+    public const long MaxResponseBytes = 2L * 1024 * 1024;
+
     private UpdateOptions _options;
     private readonly UpdateOptions _defaults;
     private readonly Storage.AppDatabase? _db;
@@ -190,11 +196,15 @@ public sealed class UpdateChecker : IDisposable
 
         try
         {
-            using var response = await _http.GetAsync(url, cancellationToken).ConfigureAwait(false);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            using var response = await _http.SendAsync(
+                request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
                 return new UpdateCheckResult(UpdateStatus.Failed, null, Describe(response.StatusCode));
 
-            var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var json = await ByteCaps.ReadStringCappedAsync(
+                response.Content, MaxResponseBytes, "GitHub's release answer", cancellationToken)
+                .ConfigureAwait(false);
             var release = GitHubReleaseParser.Parse(json);
 
             if (release is null)
@@ -224,6 +234,11 @@ public sealed class UpdateChecker : IDisposable
         catch (JsonException)
         {
             return new UpdateCheckResult(UpdateStatus.Failed, null, "GitHub's reply could not be read.");
+        }
+        catch (InvalidDataException ex)
+        {
+            // The byte ceiling above: reported like any other unhelpful answer, never thrown.
+            return new UpdateCheckResult(UpdateStatus.Failed, null, ex.Message);
         }
     }
 

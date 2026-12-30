@@ -25,8 +25,23 @@ public interface IAiChatClientFactory
 /// </summary>
 public sealed class AiChatClientFactory : IAiChatClientFactory
 {
-    /// <summary>The app's one HTTP client. A client per request would exhaust sockets.</summary>
-    public static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromMinutes(2) };
+    /// <summary>
+    /// Ceiling on a provider answer read through <see cref="SharedHttp"/>, the same bound the
+    /// Gemini client applies to its own reading. Answers are capped at about a thousand output
+    /// tokens, so this only refuses a body no real answer could need.
+    /// </summary>
+    public const long MaxResponseBytes = GeminiChatClient.MaxResponseBytes;
+
+    /// <summary>
+    /// The app's one HTTP client. A client per request would exhaust sockets. Every answer through
+    /// it is byte-capped in the handler, because the vendor SDKs do their own reading and would
+    /// otherwise buffer whatever a provider or gateway chose to send.
+    /// </summary>
+    public static readonly HttpClient SharedHttp = new(
+        new CappedResponseHandler(MaxResponseBytes, "The AI provider's answer", new HttpClientHandler()))
+    {
+        Timeout = TimeSpan.FromMinutes(2),
+    };
 
     /// <summary>Claude requires an output cap. Explanations are short, so this is ample.</summary>
     public const int AnthropicMaxTokens = 1024;

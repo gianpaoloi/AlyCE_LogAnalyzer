@@ -129,11 +129,41 @@ public sealed class GrafanaLokiClient : IDisposable
     /// </summary>
     public const int MaxLines = 5_000_000;
 
+    /// <summary>
+    /// Ceiling on one page's JSON body. A full page is <see cref="PageSize"/> lines, so this allows
+    /// roughly 13 KB per line on average — far past a real log line — while a hostile or broken server
+    /// cannot make the client buffer an unbounded document before the line cap ever gets a say.
+    /// </summary>
+    public const long MaxPageBytes = 64L * 1024 * 1024;
+
+    /// <summary>
+    /// Ceiling on the JSON received over a whole download, all pages together. Sized to
+    /// <see cref="MaxLines"/> at a generous average line size; past it the query is refused with an
+    /// error rather than paging (and writing) forever.
+    /// </summary>
+    public const long MaxTotalBytes = 2L * 1024 * 1024 * 1024;
+
+    /// <summary>
+    /// Ceiling on one log line, the same 8 MB the file path allows (<c>Utf8LineReader</c>). A longer
+    /// line refuses the download instead of being kept whole in memory.
+    /// </summary>
+    public const int MaxLineChars = 8 * 1024 * 1024;
+
+    /// <summary>
+    /// Ceiling on the wall-clock time of one download. The per-request timeout alone does not bound
+    /// paging: a server answering every page just inside it could keep the import busy indefinitely.
+    /// </summary>
+    public static readonly TimeSpan MaxDownloadDuration = TimeSpan.FromMinutes(30);
+
     /// <summary>Outcome of a download: how many lines were written.</summary>
     public readonly record struct Result(int Written);
 
     private readonly HttpClient _http;
+    private readonly long _maxPageBytes;
+    private readonly long _maxTotalBytes;
+    private readonly TimeSpan _maxDuration;
     private long _bytesReceived;
+    private long _downloadBaseline;
 
     /// <summary>
     /// Bytes of response body read from Grafana so far, across all pages. These are the bytes of the JSON
@@ -143,11 +173,21 @@ public sealed class GrafanaLokiClient : IDisposable
 
     /// <param name="handler">Test seam, like <c>UpdateChecker</c>. Null uses the default network stack.</param>
     public GrafanaLokiClient(HttpMessageHandler? handler = null)
+        : this(handler, MaxPageBytes, MaxTotalBytes, MaxDownloadDuration)
+    {
+    }
+
+    /// <summary>Test seam: the same client with ceilings small enough for a test to reach.</summary>
+    internal GrafanaLokiClient(HttpMessageHandler? handler, long maxPageBytes, long maxTotalBytes,
+                               TimeSpan maxDuration)
     {
         _http = handler is null
             ? new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = TimeSpan.FromMinutes(5);
+        _maxPageBytes = maxPageBytes;
+        _maxTotalBytes = maxTotalBytes;
+        _maxDuration = maxDuration;
     }
 
     /// <summary>
@@ -242,6 +282,9 @@ public sealed class GrafanaLokiClient : IDisposable
         var url = $"{query.BaseUrl.TrimEnd('/')}/api/datasources/proxy/uid/" +
                   $"{Uri.EscapeDataString(query.DatasourceUid)}/loki/api/v1/query_range";
 
+        // The total ceiling is per download, not per client: a reused client starts each
+        // download with the full budget again.
+        _downloadBaseline = BytesReceived;
         var written = 0;
         var boundaryNs = long.MinValue;
         var boundaryLines = new HashSet<string>(StringComparer.Ordinal);
@@ -251,49 +294,65 @@ public sealed class GrafanaLokiClient : IDisposable
             NewLine = "\n",
         };
 
-        while (true)
+        // One deadline for the whole download, paging included. The caller's token still wins: a
+        // user cancel stays a cancel, only the deadline is reported as the refusal it is.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(_maxDuration);
+        var token = deadline.Token;
+
+        try
         {
-            var page = await FetchPageAsync(url, logql, credential, cursorNs, endNs, ct);
-            if (page.Count == 0) break;
-
-            page.Sort((a, b) => a.Ns.CompareTo(b.Ns));
-
-            var writtenBefore = written;
-            var fresh = new List<string>(page.Count);
-            foreach (var (ns, line) in page)
+            while (true)
             {
-                if (ns == boundaryNs && boundaryLines.Contains(line)) continue;
+                var page = await FetchPageAsync(url, logql, credential, cursorNs, endNs, token);
+                if (page.Count == 0) break;
 
-                // A raw line break would split one record in two, as in GrafanaExport.
-                var clean = line.Replace('\r', ' ').Replace('\n', ' ');
-                await writer.WriteLineAsync(clean.AsMemory(), ct);
-                fresh.Add(clean);
-                written++;
-                if (written > MaxLines)
+                page.Sort((a, b) => a.Ns.CompareTo(b.Ns));
+
+                var writtenBefore = written;
+                var fresh = new List<string>(page.Count);
+                foreach (var (ns, line) in page)
+                {
+                    if (ns == boundaryNs && boundaryLines.Contains(line)) continue;
+
+                    // A raw line break would split one record in two, as in GrafanaExport.
+                    var clean = line.Replace('\r', ' ').Replace('\n', ' ');
+                    await writer.WriteLineAsync(clean.AsMemory(), token);
+                    fresh.Add(clean);
+                    written++;
+                    if (written > MaxLines)
+                        throw new InvalidDataException(
+                            $"More than {MaxLines:N0} lines match. Narrow the time range or add a label.");
+                }
+
+                // The lines of this page go to the caller now, in time order, so they can be shown while the rest downloads.
+                if (onLines is not null && fresh.Count > 0) await onLines(fresh);
+                onPage?.Invoke(written);
+
+                // A short page means the window is exhausted.
+                if (page.Count < PageSize) break;
+
+                var newestNs = page[^1].Ns;
+                if (newestNs >= endNs) break;
+
+                if (written == writtenBefore)
                     throw new InvalidDataException(
-                        $"More than {MaxLines:N0} lines match. Narrow the time range or add a label.");
+                        $"Grafana returned more than {PageSize:N0} lines with the same timestamp. Narrow the query.");
+
+                boundaryNs = newestNs;
+                boundaryLines = page.Where(e => e.Ns == newestNs).Select(e => e.Line).ToHashSet(StringComparer.Ordinal);
+                cursorNs = newestNs;
             }
 
-            // The lines of this page go to the caller now, in time order, so they can be shown while the rest downloads.
-            if (onLines is not null && fresh.Count > 0) await onLines(fresh);
-            onPage?.Invoke(written);
-
-            // A short page means the window is exhausted.
-            if (page.Count < PageSize) break;
-
-            var newestNs = page[^1].Ns;
-            if (newestNs >= endNs) break;
-
-            if (written == writtenBefore)
-                throw new InvalidDataException(
-                    $"Grafana returned more than {PageSize:N0} lines with the same timestamp. Narrow the query.");
-
-            boundaryNs = newestNs;
-            boundaryLines = page.Where(e => e.Ns == newestNs).Select(e => e.Line).ToHashSet(StringComparer.Ordinal);
-            cursorNs = newestNs;
+            await writer.FlushAsync(token);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            throw new InvalidDataException(
+                $"The Grafana download did not finish within {_maxDuration.TotalMinutes:0} minutes " +
+                "and was stopped. Narrow the time range or add a label.");
         }
 
-        await writer.FlushAsync(ct);
         return new Result(written);
     }
 
@@ -310,13 +369,21 @@ public sealed class GrafanaLokiClient : IDisposable
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         if (!response.IsSuccessStatusCode)
         {
-            var body = await response.Content.ReadAsStringAsync(ct);
+            var body = await ByteCaps.ReadSnippetAsync(response.Content, 64 * 1024, ct);
             throw new InvalidDataException(DescribeFailure(response.StatusCode, body, credential));
         }
 
-        await using var counted = new ByteCountingStream(
-            await response.Content.ReadAsStreamAsync(ct), n => Interlocked.Add(ref _bytesReceived, n));
-        using var doc = await JsonDocument.ParseAsync(counted, cancellationToken: ct);
+        // The page is parsed from a capped stream: whichever ceiling is nearer — this page's or the
+        // whole download's remainder — is the one that refuses the read, with its own message.
+        var remaining = _maxTotalBytes - (BytesReceived - _downloadBaseline);
+        var pageCap = Math.Min(_maxPageBytes, remaining);
+        await using var capped = new CappedReadStream(
+            await response.Content.ReadAsStreamAsync(ct), pageCap,
+            remaining < _maxPageBytes
+                ? "The Grafana download (all pages together)"
+                : "One page of the Grafana answer",
+            n => Interlocked.Add(ref _bytesReceived, n));
+        using var doc = await JsonDocument.ParseAsync(capped, cancellationToken: ct);
         return ReadEntries(doc.RootElement);
     }
 
@@ -342,7 +409,19 @@ public sealed class GrafanaLokiClient : IDisposable
                 var ts = value[0].GetString();
                 var line = value[1].GetString();
                 if (ts is null || line is null || !long.TryParse(ts, out var ns)) continue;
+
+                // The limit parameter is a request, not a promise: a server that answers with more
+                // than a page, or with a line past the file path's ceiling, is refused outright
+                // rather than trimmed, so nothing is silently missing from the result.
+                if (line.Length > MaxLineChars)
+                    throw new InvalidDataException(
+                        $"Grafana returned a log line longer than {MaxLineChars / (1024 * 1024)} MB, " +
+                        "which this app does not load. Narrow the query.");
                 entries.Add((ns, line));
+                if (entries.Count > PageSize)
+                    throw new InvalidDataException(
+                        $"Grafana returned more than {PageSize:N0} lines in one page, over the limit " +
+                        "that was asked for, so the answer was refused.");
             }
         }
 
@@ -368,11 +447,12 @@ public sealed class GrafanaLokiClient : IDisposable
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         if (!response.IsSuccessStatusCode)
         {
-            var body = await response.Content.ReadAsStringAsync(ct);
+            var body = await ByteCaps.ReadSnippetAsync(response.Content, 64 * 1024, ct);
             throw new InvalidDataException(DescribeFailure(response.StatusCode, body, credential));
         }
 
-        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        await using var stream = new CappedReadStream(
+            await response.Content.ReadAsStreamAsync(ct), 16L * 1024 * 1024, "The Grafana datasource list");
         using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
         if (doc.RootElement.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("Grafana answered, but not with a datasource list.");
@@ -414,43 +494,3 @@ public sealed class GrafanaLokiClient : IDisposable
     public void Dispose() => _http.Dispose();
 }
 
-/// <summary>A read-only stream that reports how many bytes passed through it. Used to count what a download receives.</summary>
-internal sealed class ByteCountingStream(Stream inner, Action<long> onBytes) : Stream
-{
-    public override bool CanRead => inner.CanRead;
-    public override bool CanSeek => false;
-    public override bool CanWrite => false;
-    public override long Length => throw new NotSupportedException();
-
-    public override long Position
-    {
-        get => throw new NotSupportedException();
-        set => throw new NotSupportedException();
-    }
-
-    public override void Flush() { }
-
-    public override int Read(byte[] buffer, int offset, int count)
-    {
-        var read = inner.Read(buffer, offset, count);
-        onBytes(read);
-        return read;
-    }
-
-    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-    {
-        var read = await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-        onBytes(read);
-        return read;
-    }
-
-    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-    public override void SetLength(long value) => throw new NotSupportedException();
-    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing) inner.Dispose();
-        base.Dispose(disposing);
-    }
-}

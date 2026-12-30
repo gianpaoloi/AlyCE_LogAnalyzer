@@ -37,6 +37,11 @@
             <RadzenCheckBox @bind-Value="State.NetworkAllInterfaces" Name="ai" Disabled="@Listener.IsListening" />
             <RadzenLabel Text="@(L["network.allInterfaces"])" Component="ai"
                          title="@(L["network.allInterfacesTitle"])" />
+            @if (State.NetworkAllInterfaces)
+            {
+                <RadzenBadge BadgeStyle="BadgeStyle.Warning" Text="@(L["network.allInterfacesWarning"])"
+                             title="@(L["network.allInterfacesTitle"])" />
+            }
             @* Stays enabled while listening — freezing the grid mid-stream is exactly what it is for. *@
             <RadzenCheckBox @bind-Value="State.NetworkAutoScroll" @bind-Value:after="OnAutoScrollChanged" Name="nas" />
             <RadzenLabel Text="@(L["network.autoScroll"])" Component="nas"
@@ -117,6 +122,13 @@
     {
         <RadzenBadge BadgeStyle="BadgeStyle.Warning" Text="@(L["network.datagramsIgnored", Listener.Ignored.ToString("N0")])"
                      title="@(L["network.datagramsIgnoredTitle"])" />
+    }
+    @* Drops are the rate/buffer ceilings doing their job; saying so keeps them from looking
+       like a sender that quietly stopped. *@
+    @if (Listener.Dropped > 0)
+    {
+        <RadzenBadge BadgeStyle="BadgeStyle.Warning" Text="@(L["network.dropped", Listener.Dropped.ToString("N0")])"
+                     title="@(L["network.droppedTitle"])" />
     }
     @if (!string.IsNullOrEmpty(Listener.LastError))
     {

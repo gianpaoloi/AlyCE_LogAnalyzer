@@ -20,6 +20,29 @@ namespace LogAnalyzer.Services;
 /// </summary>
 public sealed class LogStore
 {
+    /// <summary>Largest single uploaded <c>.log</c> (or Grafana export) accepted, spooled or not.</summary>
+    public const long MaxUploadFileBytes = 500L * 1024 * 1024;
+
+    /// <summary>Largest uploaded ZIP accepted. The entries inside have their own ceilings below.</summary>
+    public const long MaxZipUploadBytes = 2L * 1024 * 1024 * 1024;
+
+    /// <summary>
+    /// Ceiling on the temp files one drop may spool before the guardrail ever sees the load.
+    /// Without it, a hundred maximum-size files fill the temp disk first and ask questions later;
+    /// 4 GB is already far past what the RAM guardrail would let through as a dataset.
+    /// </summary>
+    public const long MaxSpoolBytes = 4L * 1024 * 1024 * 1024;
+
+    /// <summary>Most entries one uploaded ZIP may hold, log files or not.</summary>
+    public const int MaxZipEntries = 10_000;
+
+    /// <summary>
+    /// Ceiling on the declared decompressed size of the <c>.log</c> entries in one ZIP. The RAM
+    /// guardrail judges the same total before parsing; this refuses the absurd outright, before
+    /// any estimate dialog.
+    /// </summary>
+    public const long MaxZipDecompressedBytes = 16L * 1024 * 1024 * 1024;
+
     private readonly ILogger<LogStore> _log;
     private readonly LoadGuardrailOptions _guardrailDefault;
     private readonly LoadLimitsSettings? _limits;
@@ -375,7 +398,7 @@ public sealed class LogStore
 
                 await using var json = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
                                                       bufferSize: 64 * 1024, useAsync: true);
-                var temp = await ConvertExportToTempLogAsync(json, temps, ct);
+                var temp = await ConvertExportToTempLogAsync(json, temps, MaxSpoolBytes, ct);
                 sources.Add(FileSource(temp) with { Name = Path.GetFileName(path) });
             }
 
@@ -407,7 +430,7 @@ public sealed class LogStore
     /// </summary>
     /// <exception cref="InvalidDataException">The JSON is not a Grafana export, or holds no log records.</exception>
     private static async Task<string> ConvertExportToTempLogAsync(
-        Stream json, List<string> temps, CancellationToken ct)
+        Stream json, List<string> temps, long spoolBudgetBytes, CancellationToken ct)
     {
         var temp = Path.Combine(Path.GetTempPath(), $"alyce-grafana-{Guid.NewGuid():N}.log");
         temps.Add(temp);
@@ -415,7 +438,12 @@ public sealed class LogStore
         // Downloaded log content in a shared temp folder: owner-only from creation on Unix.
         await using (var target = PrivateFiles.Create(temp, useAsync: true))
         {
-            var result = await GrafanaExport.ConvertAsync(json, target, ct);
+            // The converted log counts against the same spool ceiling as a plain upload: a small
+            // export must not expand into an unbounded temp file.
+            await using var capped = new CappedWriteStream(
+                target, spoolBudgetBytes, "The converted Grafana export");
+            var result = await GrafanaExport.ConvertAsync(
+                new CappedReadStream(json, MaxUploadFileBytes, "The Grafana export"), capped, ct);
             if (result.Written == 0)
                 throw new InvalidDataException("The Grafana export contains no log records.");
         }
@@ -467,7 +495,10 @@ public sealed class LogStore
         var entries = new List<LogEntry>();
         DateTime? newest = null;
         long lastPublish = 0;
-        var guardrailAsked = false;
+        // The highest risk level already put to the user. Confirming at Confirm does not
+        // pre-approve Block: crossing into a higher level asks again.
+        var guardrailAskedAt = LoadRisk.None;
+        var confirmedPastBlock = false;
 
         using var loki = new GrafanaLokiClient();
         try
@@ -492,30 +523,33 @@ public sealed class LogStore
                         entries.Add(entry);
                     }
 
+                    if (entries.Count > 0) newest = entries[^1].Time;
+
+                    // A Grafana download has no size up front, so the guardrail watches the
+                    // running count instead: ask when the estimate reaches Confirm, and ask
+                    // again if it later reaches Block — a yes at Confirm was given for a
+                    // smaller download than the one now arriving. Refusing stops the download
+                    // and keeps what already arrived. Asked before the hard cap below, so a
+                    // confirmed override can raise that cap first, as in a file load.
+                    var estimate = LoadEstimator.EstimateEntries(entries.Count, _guardrail);
+                    if (estimate.Risk >= LoadRisk.Confirm && estimate.Risk > guardrailAskedAt)
+                    {
+                        guardrailAskedAt = estimate.Risk;
+                        LastLoadEstimate = estimate;
+                        if ((await CheckGuardrailAsync(estimate, cts.Token)).Kind != LoadChoiceKind.Proceed)
+                            cts.Cancel();
+                        else if (estimate.Risk == LoadRisk.Block)
+                            confirmedPastBlock = true;
+                    }
+
                     // Hard RAM cap, like every other load: a stream has no size up front,
                     // so the running count is the only thing that can stop it in time.
-                    if (entries.Count > LoadEstimator.HardEntryCap(0, _guardrail))
+                    if (entries.Count > LoadEstimator.HardEntryCap(
+                            0, _guardrail, confirmedPastBlock: confirmedPastBlock))
                     {
                         LoadError = "Download stopped by the size guardrail: Grafana returned more " +
                                     "entries than fit the available memory. Narrow the query or the time range.";
                         cts.Cancel();
-                    }
-
-                    if (entries.Count > 0) newest = entries[^1].Time;
-
-                    // A Grafana download has no size up front, so the guardrail watches the
-                    // running count instead: once the estimate reaches Confirm, ask once;
-                    // refusing stops the download and keeps what already arrived.
-                    if (!guardrailAsked)
-                    {
-                        var estimate = LoadEstimator.EstimateEntries(entries.Count, _guardrail);
-                        if (estimate.Risk >= LoadRisk.Confirm)
-                        {
-                            guardrailAsked = true;
-                            LastLoadEstimate = estimate;
-                            if ((await CheckGuardrailAsync(estimate, cts.Token)).Kind != LoadChoiceKind.Proceed)
-                                cts.Cancel();
-                        }
                     }
 
                     var now = Environment.TickCount64;
@@ -682,25 +716,58 @@ public sealed class LogStore
     /// Loads every *.log entry inside an uploaded ZIP. The stream is copied to a temp file first
     /// (ZipArchive needs a seekable source), then each entry is parsed like a folder load.
     /// </summary>
-    public async Task LoadFromZipAsync(Stream zipStream, string displayName, bool includeDebug, CancellationToken ct)
+    public Task LoadFromZipAsync(Stream zipStream, string displayName, bool includeDebug, CancellationToken ct) =>
+        LoadFromZipAsync(zipStream, displayName, includeDebug, ct,
+                         MaxZipUploadBytes, MaxZipEntries, MaxZipDecompressedBytes);
+
+    /// <summary>Test seam: the same ZIP load with ceilings small enough for a test to reach.</summary>
+    internal async Task LoadFromZipAsync(Stream zipStream, string displayName, bool includeDebug,
+                                         CancellationToken ct, long maxZipBytes, int maxEntries,
+                                         long maxDecompressedBytes)
     {
         _reloadSource = null;
+        if (IsLoading) return;
         // Not GetTempFileName: that one creates the file to reserve the name and gives up once
         // 65 535 stale .tmp files exist in the temp folder.
         var temp = Path.Combine(Path.GetTempPath(), $"alyce-{Guid.NewGuid():N}.zip");
         try
         {
             await using (var fs = PrivateFiles.Create(temp))
-                await zipStream.CopyToAsync(fs, ct);
+                await ByteCaps.CopyCappedAsync(zipStream, fs, maxZipBytes, "The uploaded ZIP", ct);
 
             List<LoadSource> sources;
             using (var archive = ZipFile.OpenRead(temp))
             {
-                sources = archive.Entries
-                    .Where(e => !string.IsNullOrEmpty(e.Name) &&
-                                e.Name.EndsWith(".log", StringComparison.OrdinalIgnoreCase))
-                    .OrderBy(e => e.FullName, StringComparer.OrdinalIgnoreCase)
-                    .Select(e => ZipSource(temp, e))
+                if (archive.Entries.Count > maxEntries)
+                    throw new InvalidDataException(
+                        $"The ZIP holds {archive.Entries.Count:N0} entries, over the {maxEntries:N0} " +
+                        "this app loads. Split the archive.");
+
+                var logs = archive.Entries
+                    .Select((entry, index) => (Entry: entry, Index: index))
+                    .Where(x => !string.IsNullOrEmpty(x.Entry.Name) &&
+                                x.Entry.Name.EndsWith(".log", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                // Two entries with one name are ambiguous — which copy is the log? — and reading
+                // by name would silently parse the first copy twice. Refused, with the name.
+                var duplicate = logs.GroupBy(x => x.Entry.FullName, StringComparer.OrdinalIgnoreCase)
+                                    .FirstOrDefault(g => g.Count() > 1);
+                if (duplicate is not null)
+                    throw new InvalidDataException(
+                        $"The ZIP holds more than one entry named '{duplicate.Key}', so it is not " +
+                        "clear which copy to load. Rename or remove the duplicates.");
+
+                var decompressed = logs.Sum(x => x.Entry.Length);
+                if (decompressed > maxDecompressedBytes)
+                    throw new InvalidDataException(
+                        $"The .log entries in the ZIP expand to {LoadEstimate.FormatBytes(decompressed)}, " +
+                        $"over the {LoadEstimate.FormatBytes(maxDecompressedBytes)} this app loads. " +
+                        "Split the archive.");
+
+                sources = logs
+                    .OrderBy(x => x.Entry.FullName, StringComparer.OrdinalIgnoreCase)
+                    .Select(x => ZipSource(temp, x.Index, x.Entry))
                     .ToList();
             }
 
@@ -740,23 +807,83 @@ public sealed class LogStore
     /// parser reads synchronously and on all cores. Copying first also gets each upload off the wire
     /// promptly instead of holding it open for as long as parsing takes.
     /// </para>
+    /// <para>
+    /// The spool is bounded either way: per file and in total (<see cref="MaxSpoolBytes"/>), aborting
+    /// with an error instead of filling the temp disk. When the caller knows the sizes up front —
+    /// a browser file does — the size guardrail is also judged on them <em>before</em> anything is
+    /// copied, so a load the user is going to refuse never reaches the disk at all.
+    /// </para>
     /// </summary>
-    public async Task EnqueueFromStreamsAsync(
-        IReadOnlyList<(string Name, Func<Stream> Open)> files, bool includeDebug, CancellationToken ct)
+    /// <param name="files">Name, declared size in bytes (negative when unknown) and stream opener.</param>
+    public Task EnqueueFromStreamsAsync(
+        IReadOnlyList<(string Name, long Size, Func<Stream> Open)> files, bool includeDebug, CancellationToken ct) =>
+        EnqueueFromStreamsAsync(files, includeDebug, ct, MaxSpoolBytes);
+
+    /// <summary>The same upload with unknown sizes: the spool ceilings still apply while copying.</summary>
+    public Task EnqueueFromStreamsAsync(
+        IReadOnlyList<(string Name, Func<Stream> Open)> files, bool includeDebug, CancellationToken ct) =>
+        EnqueueFromStreamsAsync(
+            files.Select(f => (f.Name, -1L, f.Open)).ToList(), includeDebug, ct, MaxSpoolBytes);
+
+    /// <summary>Test seam: the same upload with a spool ceiling small enough for a test to reach.</summary>
+    internal async Task EnqueueFromStreamsAsync(
+        IReadOnlyList<(string Name, long Size, Func<Stream> Open)> files, bool includeDebug,
+        CancellationToken ct, long maxSpoolBytes)
     {
         _reloadSource = null;
+        if (IsLoading) return;
         var spooled = new List<string>(files.Count);
         try
         {
+            var sizesKnown = files.All(f => f.Size >= 0);
+            long declaredTotal = 0;
+            var guardrailPreChecked = false;
+            if (sizesKnown)
+            {
+                foreach (var (name, size, _) in files)
+                {
+                    if (size > MaxUploadFileBytes)
+                        throw new InvalidDataException(
+                            $"'{name}' is {LoadEstimate.FormatBytes(size)}, over the " +
+                            $"{LoadEstimate.FormatBytes(MaxUploadFileBytes)} per-file upload limit.");
+                    declaredTotal += size;
+                }
+
+                if (declaredTotal > maxSpoolBytes)
+                    throw new InvalidDataException(
+                        $"The dropped files total {LoadEstimate.FormatBytes(declaredTotal)}, over the " +
+                        $"{LoadEstimate.FormatBytes(maxSpoolBytes)} that may be spooled for one load. " +
+                        "Drop fewer or smaller files.");
+
+                // Judged before the spool, on the declared sizes. A refusal here costs no disk;
+                // a yes is remembered so the load itself does not ask a second time — unless what
+                // actually arrived is larger than declared, which is checked after the copy.
+                var estimate = LoadEstimator.Estimate(declaredTotal, _data.Entries.Count, _guardrail);
+                if (estimate.Risk >= LoadRisk.Confirm)
+                {
+                    LastLoadEstimate = estimate;
+                    if ((await CheckGuardrailAsync(estimate, ct)).Kind != LoadChoiceKind.Proceed)
+                    {
+                        RaiseDataset();
+                        return;
+                    }
+
+                    guardrailPreChecked = true;
+                }
+            }
+
             var sources = new List<LoadSource>(files.Count);
-            foreach (var (name, open) in files)
+            long spooledBytes = 0;
+            foreach (var (name, _, open) in files)
             {
                 await using var source = open();
+                var budget = maxSpoolBytes - spooledBytes;
 
                 if (GrafanaExport.IsExportName(name))
                 {
                     // A Grafana export is converted to a temp .log while it is copied off the wire.
-                    var converted = await ConvertExportToTempLogAsync(source, spooled, ct);
+                    var converted = await ConvertExportToTempLogAsync(source, spooled, budget, ct);
+                    spooledBytes += new FileInfo(converted).Length;
                     sources.Add(FileSource(converted) with { Name = name });
                     continue;
                 }
@@ -766,15 +893,21 @@ public sealed class LogStore
 
                 await using (var target = PrivateFiles.Create(temp, useAsync: true))
                 {
-                    await source.CopyToAsync(target, ct);
+                    spooledBytes += await ByteCaps.CopyCappedAsync(
+                        source, target, Math.Min(MaxUploadFileBytes, budget), $"'{name}'", ct);
                 }
 
                 // Reads from the temp copy, but keeps the name the user recognises.
                 sources.Add(FileSource(temp) with { Name = name });
             }
 
+            // The pre-check only stands while reality stayed within what was declared. A converted
+            // export can grow past its input size; then the load asks again with the real numbers.
+            guardrailPreChecked &= sources.Sum(x => x.SizeHint) <= declaredTotal;
+
             var label = files.Count == 1 ? files[0].Name : $"{files.Count} files";
-            await RunLoadAsync(sources, label, includeDebug, parallel: true, append: true, ct);
+            await RunLoadAsync(sources, label, includeDebug, parallel: true, append: true, ct,
+                               guardrailPreChecked);
         }
         catch (OperationCanceledException)
         {
@@ -839,12 +972,13 @@ public sealed class LogStore
     /// point so they cannot drift apart.
     /// </summary>
     private async Task RunLoadAsync(
-        List<LoadSource> sources, string label, bool includeDebug, bool parallel, bool append, CancellationToken ct)
+        List<LoadSource> sources, string label, bool includeDebug, bool parallel, bool append, CancellationToken ct,
+        bool guardrailPreChecked = false)
     {
         if (Interlocked.CompareExchange(ref _loading, 1, 0) == 1) return;
 
         await PublishLoadAsync(sources, label, includeDebug, parallel, append,
-                               CancellationTokenSource.CreateLinkedTokenSource(ct));
+                               CancellationTokenSource.CreateLinkedTokenSource(ct), guardrailPreChecked);
     }
 
     /// <summary>
@@ -852,7 +986,7 @@ public sealed class LogStore
     /// </summary>
     private async Task PublishLoadAsync(
         List<LoadSource> sources, string label, bool includeDebug, bool parallel, bool append,
-        CancellationTokenSource cts)
+        CancellationTokenSource cts, bool guardrailPreChecked = false)
     {
         _loadCts = cts;
         LoadError = null;
@@ -895,7 +1029,11 @@ public sealed class LogStore
             var candidates = sources;
             for (var round = 0; ; round++)
             {
-                var choice = await CheckGuardrailAsync(estimate, token, canRestrict: true, debugIncluded: includeDebug);
+                // Already asked on the declared sizes before the spool, and what arrived stayed
+                // within them: asking again would be the same question twice.
+                var choice = guardrailPreChecked
+                    ? LoadChoice.Proceed
+                    : await CheckGuardrailAsync(estimate, token, canRestrict: true, debugIncluded: includeDebug);
                 if (choice.Kind == LoadChoiceKind.Cancel) return;
                 if (choice.Kind == LoadChoiceKind.Proceed) break;
 
@@ -1556,20 +1694,27 @@ public sealed class LogStore
     /// One <see cref="ZipArchive"/> per entry rather than a shared one: an archive cannot serve two
     /// entry streams at once, and re-reading the central directory is cheap next to parsing.
     /// </summary>
-    private static LoadSource ZipSource(string archivePath, ZipArchiveEntry entry)
+    private static LoadSource ZipSource(string archivePath, int index, ZipArchiveEntry entry)
     {
         var fullName = entry.FullName;
-        return new LoadSource(entry.Name, entry.Length, () =>
+        var declaredLength = entry.Length;
+        return new LoadSource(entry.Name, declaredLength, () =>
         {
             var archive = ZipFile.OpenRead(archivePath);
-            var target = archive.GetEntry(fullName);
-            if (target is null)
+            // By position, not by name: GetEntry(name) returns the first of any duplicates, which
+            // would parse one copy in place of another. Duplicates are refused before this, and
+            // the position keeps the entry that was checked the entry that is read.
+            var target = index < archive.Entries.Count ? archive.Entries[index] : null;
+            if (target is null || target.FullName != fullName)
             {
                 archive.Dispose();
                 throw new InvalidOperationException($"ZIP entry disappeared: {fullName}");
             }
 
-            return new ZipEntryStream(archive, target.Open());
+            // The decompressed bytes are capped at the declared length, so an archive whose
+            // entries expand past what the guardrail was shown is refused while reading.
+            return new ZipEntryStream(archive,
+                new CappedReadStream(target.Open(), declaredLength, $"ZIP entry '{fullName}'"));
         });
     }
 

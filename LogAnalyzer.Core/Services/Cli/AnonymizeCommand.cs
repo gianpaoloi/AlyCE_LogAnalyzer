@@ -11,12 +11,93 @@ namespace LogAnalyzer.Services.Cli;
 /// </summary>
 public sealed class AnonymizeCommand : ICliCommand
 {
+    /// <summary>Longest line rewritten, the same 8 MB ceiling the app loads with.</summary>
+    internal const int MaxLineChars = 8 * 1024 * 1024;
+
+    /// <summary>Most entries one ZIP may hold.</summary>
+    internal const int MaxZipEntries = 100_000;
+
+    /// <summary>
+    /// Ceiling on the work one job may do: input read plus output written, decompressed where
+    /// that applies, charged to one budget. Generous next to a real log bundle; it stops a ZIP
+    /// bomb (or a replacement rule that expands every line) from turning into unbounded disk
+    /// and CPU.
+    /// </summary>
+    internal const long MaxJobBytes = 16L * 1024 * 1024 * 1024;
+
+    /// <summary>Largest rules file accepted; a real one is a few KB of JSON.</summary>
+    internal const long MaxConfigBytes = 4L * 1024 * 1024;
+
     private sealed record Job(string Source, string RelativeName, string Destination);
 
     private sealed class Totals
     {
         public int Files, Failed, ZipEntriesCopied;
         public long Lines, Changed;
+
+        /// <summary>Entries copied unchanged, by name: they still hold the original data.</summary>
+        public readonly List<string> CopiedNames = new();
+
+        /// <summary>Nested ZIPs copied unchanged: archives inside the "anonymized" archive.</summary>
+        public readonly List<string> NestedZips = new();
+
+        /// <summary>Entry names that had to be made safe or unique, as "old -> new".</summary>
+        public readonly List<string> RenamedEntries = new();
+    }
+
+    /// <summary>A shared byte budget for one job, refused loudly once spent.</summary>
+    internal sealed class ByteBudget(long maxBytes)
+    {
+        private long _spent;
+
+        public void Consume(long bytes)
+        {
+            _spent += bytes;
+            if (_spent > maxBytes)
+                throw new InvalidDataException(
+                    $"input/output expands past the {LoadEstimate.FormatBytes(maxBytes)} limit for one file");
+        }
+
+        /// <summary>Wraps an output stream so what is written is charged to this budget too.</summary>
+        public Stream WrapOutput(Stream output) => new BudgetedWriteStream(output, this);
+    }
+
+    private sealed class BudgetedWriteStream(Stream inner, ByteBudget budget) : Stream
+    {
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => inner.CanWrite;
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() => inner.Flush();
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            budget.Consume(count);
+            inner.Write(buffer, offset, count);
+        }
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            budget.Consume(buffer.Length);
+            inner.Write(buffer);
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) inner.Dispose();
+            base.Dispose(disposing);
+        }
     }
 
     public string Name => "anonymize";
@@ -74,12 +155,34 @@ public sealed class AnonymizeCommand : ICliCommand
                   (totals.Failed > 0 ? $", {totals.Failed} FAILED" : "") + ".");
         }
 
+        if (!options.DryRun)
+        {
+            // Copied entries still hold the original data, so they are named, not just counted —
+            // and on stderr even with --quiet, because "anonymized" output that quietly contains
+            // clear text is exactly the failure this command exists to prevent.
+            foreach (var name in totals.CopiedNames)
+                stderr.WriteLine($"{CliHost.ToolName}: WARNING: ZIP entry '{name}' was copied unchanged " +
+                                 "(not matched by --include) and still holds its original data.");
+            foreach (var renamed in totals.RenamedEntries)
+                stderr.WriteLine($"{CliHost.ToolName}: WARNING: ZIP entry name made safe: {renamed}");
+        }
+
         if (!options.DryRun && anonymizer.IncompleteCount > 0)
         {
             // A rule timed out on some text: the output may still contain values it was
             // meant to hide, so it must not pass as fully anonymized.
             stderr.WriteLine($"{CliHost.ToolName}: WARNING: {anonymizer.IncompleteCount:N0} text(s) could not be fully anonymized " +
                              "(a regex rule timed out); the output may still contain values the rules were meant to hide.");
+            return 1;
+        }
+
+        if (!options.DryRun && totals.NestedZips.Count > 0)
+        {
+            // A nested archive was not opened, let alone anonymized: the result must not pass as
+            // clean, so this is a failure exit even though every file was written.
+            stderr.WriteLine($"{CliHost.ToolName}: WARNING: {totals.NestedZips.Count} nested ZIP archive(s) " +
+                             $"({string.Join(", ", totals.NestedZips)}) were copied unchanged and were NOT " +
+                             "anonymized. Extract and anonymize them separately.");
             return 1;
         }
 
@@ -92,6 +195,10 @@ public sealed class AnonymizeCommand : ICliCommand
         if (options.ConfigPath is not null)
         {
             if (!File.Exists(options.ConfigPath)) throw new UsageException($"Configuration file not found: {options.ConfigPath}");
+            if (new FileInfo(options.ConfigPath).Length > MaxConfigBytes)
+                throw new UsageException(
+                    $"{options.ConfigPath} is larger than the {LoadEstimate.FormatBytes(MaxConfigBytes)} " +
+                    "limit for a rules file.");
             try { config = AnonymizerConfig.Parse(File.ReadAllText(options.ConfigPath)); }
             catch (System.Text.Json.JsonException ex) { throw new UsageException($"{options.ConfigPath} is not a valid anonymizer configuration: {ex.Message}"); }
         }
@@ -239,12 +346,12 @@ public sealed class AnonymizeCommand : ICliCommand
         try
         {
             if (job.Source.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                (lines, changed, copied) = RewriteZip(job.Source, temp, anonymizer, patterns);
+                (lines, changed, copied) = RewriteZip(job.Source, temp, anonymizer, patterns, totals);
             else
             {
                 using var input = File.OpenRead(job.Source);
                 using var output = File.Create(temp);
-                (lines, changed) = RewriteText(input, output, anonymizer);
+                (lines, changed) = RewriteText(input, output, anonymizer, new ByteBudget(MaxJobBytes));
             }
 
             if (options.InPlace && options.Backup) File.Replace(temp, job.Destination, job.Destination + ".bak");
@@ -264,32 +371,65 @@ public sealed class AnonymizeCommand : ICliCommand
             stdout.WriteLine($"{job.Source} -> {(options.InPlace ? "(in place)" : job.Destination)}: {lines:N0} lines, {changed:N0} changed");
     }
 
-    private static (long Lines, long Changed, int Copied) RewriteZip(string source, string target, LogAnonymizer anonymizer, string[] patterns)
+    private static (long Lines, long Changed, int Copied) RewriteZip(
+        string source, string target, LogAnonymizer anonymizer, string[] patterns, Totals totals)
     {
         long lines = 0, changed = 0;
         var copied = 0;
+        var budget = new ByteBudget(MaxJobBytes);
+        var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         using var archive = ZipFile.OpenRead(source);
+        if (archive.Entries.Count > MaxZipEntries)
+            throw new InvalidDataException(
+                $"the ZIP holds {archive.Entries.Count:N0} entries, over the {MaxZipEntries:N0} limit");
+
         using var file = File.Create(target);
         using var result = new ZipArchive(file, ZipArchiveMode.Create);
         foreach (var entry in archive.Entries)
         {
-            var created = result.CreateEntry(entry.FullName, CompressionLevel.Optimal);
+            var isDirectory = entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\');
+            var safeName = SafeEntryName(entry.FullName, isDirectory);
+            if (safeName is null)
+            {
+                // Nothing usable is left of the name ("../", "/"): the entry is not carried over,
+                // and saying so beats silently dropping or silently keeping a traversal name.
+                totals.RenamedEntries.Add($"'{entry.FullName}' -> (dropped: no safe name)");
+                continue;
+            }
+
+            if (!usedNames.Add(safeName))
+            {
+                if (isDirectory) continue;   // a repeated folder entry carries no data
+                var unique = UniqueEntryName(safeName, usedNames);
+                totals.RenamedEntries.Add($"'{entry.FullName}' -> '{unique}' (duplicate name)");
+                safeName = unique;
+            }
+            else if (!string.Equals(safeName, entry.FullName, StringComparison.Ordinal))
+            {
+                totals.RenamedEntries.Add($"'{entry.FullName}' -> '{safeName}'");
+            }
+
+            var created = result.CreateEntry(safeName, CompressionLevel.Optimal);
             created.LastWriteTime = entry.LastWriteTime;
-            if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\')) continue;
+            if (isDirectory) continue;
 
             using var input = entry.Open();
             using var output = created.Open();
-            if (Matches(Path.GetFileName(entry.FullName), patterns) && !entry.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            if (Matches(Path.GetFileName(entry.FullName), patterns) &&
+                !entry.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
-                var (l, c) = RewriteText(input, output, anonymizer);
+                var (l, c) = RewriteText(input, output, anonymizer, budget);
                 lines += l;
                 changed += c;
             }
             else
             {
-                input.CopyTo(output);
+                CopyBudgeted(input, output, budget);
                 copied++;
+                totals.CopiedNames.Add(entry.FullName);
+                if (entry.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    totals.NestedZips.Add(entry.FullName);
             }
         }
 
@@ -297,14 +437,62 @@ public sealed class AnonymizeCommand : ICliCommand
     }
 
     /// <summary>
+    /// Makes an entry name safe to carry into the output archive: no parent-directory segments, no
+    /// absolute or drive-letter paths, no backslash separators, no alternate-data-stream colons.
+    /// The app never extracts ZIPs to disk, but the archive it produces may be extracted by a tool
+    /// that trusts names — and an "anonymized" file looks trustworthy. Returns null when nothing
+    /// usable remains.
+    /// </summary>
+    internal static string? SafeEntryName(string fullName, bool isDirectory)
+    {
+        var segments = fullName.Replace('\\', '/').Split('/')
+            .Where(segment => segment.Length > 0 && segment != "." && segment != "..")
+            .Select(segment => segment.Replace(':', '_'))
+            .ToList();
+        if (segments.Count == 0) return null;
+        var name = string.Join('/', segments);
+        return isDirectory ? name + "/" : name;
+    }
+
+    /// <summary>The first free "name (2).ext" variant of a duplicate entry name, and claims it.</summary>
+    private static string UniqueEntryName(string name, HashSet<string> usedNames)
+    {
+        var slash = name.LastIndexOf('/');
+        var dot = name.LastIndexOf('.');
+        var stem = dot > slash ? name[..dot] : name;
+        var extension = dot > slash ? name[dot..] : "";
+        for (var n = 2; ; n++)
+        {
+            var candidate = $"{stem} ({n}){extension}";
+            if (usedNames.Add(candidate)) return candidate;
+        }
+    }
+
+    /// <summary>Copies one entry unchanged, charged against the job's byte budget.</summary>
+    private static void CopyBudgeted(Stream input, Stream output, ByteBudget budget)
+    {
+        var buffer = new byte[64 * 1024];
+        int read;
+        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            budget.Consume(read);
+            output.Write(buffer, 0, read);
+        }
+    }
+
+    /// <summary>
     /// Anonymizes a text stream line by line. The encoding (including a byte-order mark) and each line's own
     /// ending (LF, CRLF, or none on the last line) are kept, so the output differs from the input only where a value was replaced.
     /// </summary>
-    internal static (long Lines, long Changed) RewriteText(Stream input, Stream output, LogAnonymizer anonymizer)
+    internal static (long Lines, long Changed) RewriteText(
+        Stream input, Stream output, LogAnonymizer anonymizer, ByteBudget? budget = null)
     {
         using var reader = new StreamReader(input, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: true, bufferSize: 1 << 16);
         reader.Peek(); // The encoding is only known once the first bytes were read.
-        using var writer = new StreamWriter(output, reader.CurrentEncoding, bufferSize: 1 << 16);
+        // Written bytes are charged to the same budget as read ones: a replacement rule can
+        // expand a line, and the disk ceiling has to hold for the output too.
+        using var writer = new StreamWriter(
+            budget?.WrapOutput(output) ?? output, reader.CurrentEncoding, bufferSize: 1 << 16);
 
         long lines = 0, changed = 0;
         var pending = new StringBuilder();
@@ -327,6 +515,7 @@ public sealed class AnonymizeCommand : ICliCommand
         int read;
         while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
         {
+            budget?.Consume(read);
             var rest = buffer.AsSpan(0, read);
             int newline;
             while ((newline = rest.IndexOf('\n')) >= 0)
@@ -337,6 +526,12 @@ public sealed class AnonymizeCommand : ICliCommand
             }
 
             pending.Append(rest);
+
+            // A line with no end in sight is refused, not buffered whole: an entry decompressed
+            // without a single newline would otherwise be held entire in memory.
+            if (pending.Length > MaxLineChars)
+                throw new InvalidDataException(
+                    $"a line longer than {MaxLineChars / (1024 * 1024)} MB was refused");
         }
 
         if (pending.Length > 0) Emit("");
@@ -381,7 +576,10 @@ public sealed class AnonymizeCommand : ICliCommand
           -h, --help          this text
 
         The same value always gets the same stand-in across all files of one run, so the logs stay correlatable.
-        Exit code: 0 ok, 1 some file failed, 2 bad arguments or configuration (nothing was written).
+        ZIP entries not matched by --include are copied unchanged and named in a warning; nested ZIP
+        archives are not opened, are named in a warning, and make the exit code 1. Entry names are
+        made safe (no "..", absolute or duplicate names); every rename is reported.
+        Exit code: 0 ok, 1 some file failed or a nested ZIP was copied, 2 bad arguments or configuration (nothing was written).
 
         Examples:
           {CliHost.ToolName} anonymize app.log
