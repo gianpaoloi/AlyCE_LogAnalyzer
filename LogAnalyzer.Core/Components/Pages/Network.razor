@@ -81,6 +81,12 @@
         {
             <RadzenText TextStyle="TextStyle.Caption" class="rz-text-danger">@L["live.queryError", _buffer.QueryError]</RadzenText>
         }
+        @if (_buffer.RegexFilterSuspended)
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false">
+                @L["live.regexSuspended", _buffer.RegexTimeouts.ToString("N0")]
+            </RadzenAlert>
+        }
 
         @* The sender's half of the setup. Shown here rather than only in the README because a page
            that is listening correctly and a page nobody is sending to look exactly the same. *@

@@ -81,6 +81,15 @@ public sealed class LiveEntryBuffer
     public const int MinKeptLimit = 100;
     public const int MaxKeptLimit = 100_000;
 
+    /// <summary>
+    /// Classic-engine regex timeouts tolerated in the live text query and message rules combined
+    /// before the regex filter is suspended (see <see cref="RegexFilterSuspended"/>). Smaller than
+    /// the Explorer scan's budget: a live producer/renderer meets the pattern on every batch, so
+    /// the same enforcement with a tighter cap keeps one pathological pattern from stalling the
+    /// tail or the grid again and again. Editing the query or a rule starts a fresh budget.
+    /// </summary>
+    public const long MaxLiveRegexTimeouts = 20;
+
     // Stable snapshots for the header combos and the logger tree, published as whole immutable
     // objects. Only rebuilt when a new value appears, so a dropdown's selection isn't disturbed on
     // every refresh.
@@ -96,6 +105,14 @@ public sealed class LiveEntryBuffer
     private volatile string? _text;
     private volatile QueryNode? _query;
     private volatile string? _queryError;
+
+    // The regex timeout budget shared by the text query (producer ingest and renderer rebuild)
+    // and the message rules (renderer rebuild). Replaced, with the suspension cleared, whenever
+    // the query or the rules change: a new pattern gets a fresh budget, the old one stays
+    // suspended instead of timing out on every incoming entry forever.
+    private volatile QueryEvaluationStats _regexStats = new(MaxLiveRegexTimeouts);
+    private int _regexSuspended;
+    private string? _rulesFingerprint;   // renderer only, like Rebuild itself
 
     private int _dirty;         // a redraw is due
     private int _bufferDirty;   // the snapshot no longer matches the ring
@@ -137,12 +154,17 @@ public sealed class LiveEntryBuffer
         get => _text;
         set
         {
+            var changed = !string.Equals(_text, value, StringComparison.Ordinal);
             _text = value;
             var parsed = LogQueryParser.Parse(value);
             if (parsed.IsValid)
             {
                 _query = parsed.Root;
                 _queryError = null;
+                // A new query is a new pattern: it gets a fresh regex timeout budget and any
+                // suspension of the previous pattern is lifted. An invalid edit keeps the
+                // previous query in force, budget and suspension included.
+                if (changed) ResetRegexBudget();
             }
             else
             {
@@ -154,11 +176,40 @@ public sealed class LiveEntryBuffer
     /// <summary>Why the current <see cref="TextFilter"/> did not parse, or null when it did.</summary>
     public string? QueryError => _queryError;
 
-    /// <summary>True when <paramref name="entry"/> passes the text query (or there is none).</summary>
+    /// <summary>
+    /// True when the text query / message rules timed out so often that regex filtering was
+    /// suspended: entries then pass unfiltered (nothing is dropped) until the user edits the
+    /// query or a rule. Declared here and shown on the live pages, never silent.
+    /// </summary>
+    public bool RegexFilterSuspended => Volatile.Read(ref _regexSuspended) == 1;
+
+    /// <summary>Classic-engine regex timeouts counted against the current budget.</summary>
+    public long RegexTimeouts => _regexStats.RegexTimeouts;
+
+    private void ResetRegexBudget()
+    {
+        _regexStats = new QueryEvaluationStats(MaxLiveRegexTimeouts);
+        Interlocked.Exchange(ref _regexSuspended, 0);
+    }
+
+    private void SuspendRegexFilter(QueryEvaluationStats stats)
+    {
+        // Only the current budget can suspend: a producer still evaluating with the previous
+        // pattern must not re-suspend the fresh budget the renderer just installed.
+        if (!ReferenceEquals(stats, _regexStats)) return;
+        if (Interlocked.Exchange(ref _regexSuspended, 1) == 0)
+            MarkDirty();   // the pages show the suspension; make sure they redraw
+    }
+
+    /// <summary>True when <paramref name="entry"/> passes the text query (or there is none, or it is suspended).</summary>
     private bool MatchesText(LogEntry entry)
     {
         var query = _query;
-        return query is null || QueryEvaluator.Matches(query, entry);
+        if (query is null || RegexFilterSuspended) return true;
+        var stats = _regexStats;
+        var hit = QueryEvaluator.Matches(query, entry, stats);
+        if (stats.IsTooSlow) SuspendRegexFilter(stats);
+        return hit;
     }
 
     /// <summary>Entries currently in the ring. Approximate by nature — the producer keeps appending.</summary>
@@ -296,8 +347,29 @@ public sealed class LiveEntryBuffer
         if (filter.MessageRules is { } ruleSource)
         {
             var rules = ruleSource.Select(r => r.Compile()).Where(r => r.IsActive).ToArray();
+            // Editing a rule is a new pattern: fresh timeout budget, suspension lifted — the
+            // same reset a text-query edit gets. An unchanged rule set keeps its budget, so a
+            // suspended rule is not retried (and re-timed-out) on every rebuild.
+            var fingerprint = string.Join("\n",
+                rules.Select(r => $"{r.Mode}|{r.UseRegex}|{r.CaseSensitive}|{r.Text}"));
+            if (!string.Equals(fingerprint, _rulesFingerprint, StringComparison.Ordinal))
+            {
+                var firstRules = _rulesFingerprint is null;
+                _rulesFingerprint = fingerprint;
+                if (!firstRules) ResetRegexBudget();
+            }
             if (rules.Length > 0)
-                q = q.Where(e => rules.All(r => r.Matches(e.Message) == (r.Mode == MessageFilterMode.Include)));
+            {
+                q = q.Where(e =>
+                {
+                    if (RegexFilterSuspended) return true;
+                    var stats = _regexStats;
+                    var hit = rules.All(r =>
+                        r.Matches(e.Message, stats) == (r.Mode == MessageFilterMode.Include));
+                    if (stats.IsTooSlow) SuspendRegexFilter(stats);
+                    return hit;
+                });
+            }
         }
         if (filter.Range is { } range)
             q = q.Where(e => range.Contains(e.Time));

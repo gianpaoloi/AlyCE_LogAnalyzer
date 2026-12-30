@@ -17,6 +17,22 @@ public interface ISecretProtector
     /// Stores call this on read so existing secrets migrate without the user re-entering them.
     /// </summary>
     string? TryReseal(string protectedText) => null;
+
+    /// <summary>
+    /// True when a secret this protector saved or read is held only by fallback protection whose
+    /// keys are not encrypted at rest (the OS keyring was unavailable). The pages that manage the
+    /// secret show a warning while this holds, instead of the fallback being visible only in a log
+    /// file. Protectors with no weaker fallback leave it false.
+    /// </summary>
+    bool UsesFallbackProtection => false;
+
+    /// <summary>
+    /// Removes the secret behind a value this protector made, when it is no longer referenced —
+    /// rotated, removed or forgotten — so it does not linger in the OS keyring. Best effort:
+    /// false when there is nothing to remove or the keyring cannot be reached. A value sealed by
+    /// a fallback protector has no separate entry to remove.
+    /// </summary>
+    bool Delete(string? protectedText) => false;
 }
 
 /// <summary>

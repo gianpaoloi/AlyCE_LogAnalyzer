@@ -104,12 +104,19 @@ public sealed class GrafanaLokiClient : IDisposable
         return IPAddress.TryParse(uri.Host, out var address) && IPAddress.IsLoopback(address);
     }
 
-    /// <summary>The origin (scheme://host[:port]) of an address, or null when it is not an absolute web address.</summary>
-    public static string? OriginOf(string? address) =>
-        Uri.TryCreate(address?.Trim(), UriKind.Absolute, out var uri) &&
-        (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
-            ? uri.GetLeftPart(UriPartial.Authority)
-            : null;
+    /// <summary>
+    /// The origin (scheme://host[:port]) of an address, or null when it is not an absolute web
+    /// address. Userinfo is never part of it: an origin is compared and shown, and
+    /// <c>user:password@</c> must not ride along into either.
+    /// </summary>
+    public static string? OriginOf(string? address)
+    {
+        if (!Uri.TryCreate(address?.Trim(), UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            return null;
+        var host = uri.HostNameType == UriHostNameType.IPv6 ? $"[{uri.Host}]" : uri.Host;
+        return uri.IsDefaultPort ? $"{uri.Scheme}://{host}" : $"{uri.Scheme}://{host}:{uri.Port}";
+    }
 
     /// <summary>
     /// True when both addresses share one origin. A saved credential belongs to the origin it was

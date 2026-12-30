@@ -195,6 +195,13 @@
         }
     </RadzenStack>
 
+    @if (Presets.UsesFallbackSecretProtection)
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false">
+            @L["grafana.secretFallbackWarning"]
+        </RadzenAlert>
+    }
+
     @if (!string.IsNullOrEmpty(_error))
     {
         <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false">@_error</RadzenAlert>

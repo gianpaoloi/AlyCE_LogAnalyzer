@@ -1808,10 +1808,12 @@ public sealed class LogStore
             for (var i = from; i < to; i++)
             {
                 if ((i - from) % 4096 == 4095)
-                {
                     ct.ThrowIfCancellationRequested();
-                    stats.ThrowIfTooSlow();
-                }
+                // The regex budget is checked on every entry, not every few thousand: with a
+                // classic-engine pattern timing out per entry, a coarse check burned thousands
+                // of 100 ms timeouts per chunk before refusing the query. The check is one
+                // volatile read, so it costs nothing next to the match itself.
+                stats.ThrowIfTooSlow();
                 if (filter.Matches(candidates[i], stats)) hits.Add(candidates[i]);
             }
             return hits;

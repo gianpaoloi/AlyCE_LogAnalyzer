@@ -62,8 +62,10 @@ public sealed class GeminiChatClient : IChatClient
             response.Content, MaxResponseBytes, "The AI provider's answer", cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            // The provider's own message helps the user fix it; the key is never shown, even if echoed back.
+            // The provider's own message helps the user fix it; the key is never shown, even if
+            // echoed back, and anything else secret-shaped in the reply is masked too.
             var detail = _apiKey.Length >= 4 ? json.Replace(_apiKey, "[key hidden]", StringComparison.Ordinal) : json;
+            detail = AiRedactor.Redact(detail).Text;
             throw AiFailure.FromStatus((int)response.StatusCode, providerDetail: detail);
         }
 

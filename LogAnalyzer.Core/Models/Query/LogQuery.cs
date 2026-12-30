@@ -483,17 +483,36 @@ public sealed class QueryEvaluationStats
     /// <summary>Timeouts tolerated before the query is refused as too slow.</summary>
     public const long MaxRegexTimeouts = 100;
 
+    private readonly long _maxRegexTimeouts;
     private long _regexTimeouts;
+    private volatile bool _tooSlow;
+
+    /// <param name="maxRegexTimeouts">
+    /// This run's budget. The Explorer scan uses <see cref="MaxRegexTimeouts"/>; the live buffer
+    /// passes a smaller one, because its producer and renderer must not stall on every batch.
+    /// </param>
+    public QueryEvaluationStats(long maxRegexTimeouts = MaxRegexTimeouts) =>
+        _maxRegexTimeouts = Math.Max(0, maxRegexTimeouts);
 
     public long RegexTimeouts => Interlocked.Read(ref _regexTimeouts);
 
-    internal void NoteRegexTimeout() => Interlocked.Increment(ref _regexTimeouts);
+    /// <summary>
+    /// True once the budget is spent. A volatile flag, so a scan can check it on every entry —
+    /// checking only every few thousand entries let a pathological pattern burn that many
+    /// per-match timeouts before the budget was enforced.
+    /// </summary>
+    public bool IsTooSlow => _tooSlow;
 
-    /// <exception cref="QueryTooSlowException">More than <see cref="MaxRegexTimeouts"/> timeouts.</exception>
+    internal void NoteRegexTimeout()
+    {
+        if (Interlocked.Increment(ref _regexTimeouts) > _maxRegexTimeouts)
+            _tooSlow = true;
+    }
+
+    /// <exception cref="QueryTooSlowException">More timeouts than this run's budget.</exception>
     public void ThrowIfTooSlow()
     {
-        var timeouts = RegexTimeouts;
-        if (timeouts > MaxRegexTimeouts) throw new QueryTooSlowException(timeouts);
+        if (_tooSlow) throw new QueryTooSlowException(RegexTimeouts);
     }
 }
 
