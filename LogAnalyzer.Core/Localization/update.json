@@ -15,5 +15,7 @@
   "update.close": { "en": "Close", "it": "Chiudi", "sq": "Mbyll" },
   "update.downloadAndInstall": { "en": "Download and install", "it": "Scarica e installa", "sq": "Shkarko dhe instalo" },
   "update.installing": { "en": "Installing…", "it": "Installazione…", "sq": "Po instalohet…" },
+  "update.unpinnedRepository": { "en": "This release comes from {0}, not from the project's own repository ({1}). Installing it runs code published by {0}.", "it": "Questa release proviene da {0}, non dalla repository del progetto ({1}). Installandola esegui codice pubblicato da {0}.", "sq": "Ky version vjen nga {0}, jo nga depoja e vetë projektit ({1}). Instalimi i tij ekzekuton kod të publikuar nga {0}." },
+  "update.unpinnedConfirm": { "en": "I understand: install the update from {0}", "it": "Ho capito: installa l'aggiornamento da {0}", "sq": "E kuptoj: instalo përditësimin nga {0}" },
   "update.installFailed": { "en": "The update could not be installed", "it": "Impossibile installare l'aggiornamento", "sq": "Përditësimi nuk mund të instalohej" }
 }

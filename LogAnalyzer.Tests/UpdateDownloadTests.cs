@@ -89,4 +89,29 @@ public class UpdateDownloadTests
     {
         Assert.False(UpdateDownload.IsValidSha256(hash));
     }
+
+    // Installation is pinned to the project's repository: hash and URL come from the same
+    // GitHub answer, so a custom/imported repository must not silently supply the code.
+    [Theory]
+    [InlineData("https://github.com/gianpaoloi/AlyCE_LogAnalyzer/releases/download/v1.3.0/Setup.exe", true)]
+    [InlineData("https://github.com/GianpaoloI/alyce_loganalyzer/releases/download/v1.3.0/Setup.exe", true)]
+    [InlineData("https://github.com/attacker/AlyCE_LogAnalyzer/releases/download/v1.3.0/Setup.exe", false)]
+    [InlineData("https://github.com/gianpaoloi/AlyCE_LogAnalyzer-evil/releases/download/v1/Setup.exe", false)]
+    [InlineData("https://objects.githubusercontent.com/github-production-release-asset/1/2", false)]
+    [InlineData("https://github.com/gianpaoloi/AlyCE_LogAnalyzer/releases/tag/v1.3.0", false)]
+    [InlineData(null, false)]
+    public void Only_the_pinned_repository_supplies_an_installer(string? url, bool expected)
+    {
+        Assert.Equal(expected, UpdateDownload.IsFromPinnedRepository(url));
+    }
+
+    [Theory]
+    [InlineData("gianpaoloi/AlyCE_LogAnalyzer", true)]
+    [InlineData(" GianpaoloI/AlyCE_LogAnalyzer ", true)]
+    [InlineData("attacker/AlyCE_LogAnalyzer", false)]
+    [InlineData(null, false)]
+    public void Pinned_repository_is_the_projects_own(string? repository, bool expected)
+    {
+        Assert.Equal(expected, UpdateDownload.IsPinnedRepository(repository));
+    }
 }

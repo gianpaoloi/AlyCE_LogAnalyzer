@@ -94,6 +94,20 @@
         </RadzenText>
     }
 
+    @if (UnpinnedRepository)
+    {
+        @* Installation is pinned to the project's repository; a custom one needs an explicit,
+           informed confirmation naming it, not a plain click on Download and install. *@
+        <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter"
+                     AllowClose="false">
+            @L["update.unpinnedRepository", Release.Repository, LogAnalyzer.Services.Updates.UpdateOptions.DefaultRepository]
+        </RadzenAlert>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+            <RadzenCheckBox @bind-Value="_confirmUnpinned" Name="confirm-unpinned-repository" />
+            <RadzenLabel Text="@L["update.unpinnedConfirm", Release.Repository]" Component="confirm-unpinned-repository" />
+        </RadzenStack>
+    }
+
     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
         <RadzenLink Path="@Release.ReleaseUrl" Target="_blank" Icon="open_in_new"
                     Text="@(L["update.releaseOnGitHub"])" class="update-link" />
@@ -104,7 +118,7 @@
         @if (Installer.CanInstall && Release.HasInstaller && LogAnalyzer.Services.Updates.UpdateDownload.IsValidSha256(Release.InstallerSha256) && _error is null)
         {
             <RadzenButton Text="@(L["update.downloadAndInstall"])" Icon="system_update_alt" ButtonStyle="ButtonStyle.Primary"
-                          IsBusy="@_busy" BusyText="@(L["update.installing"])" Disabled="@_busy" Click="@Install" />
+                          IsBusy="@_busy" BusyText="@(L["update.installing"])" Disabled="@(_busy || (UnpinnedRepository && !_confirmUnpinned))" Click="@Install" />
         }
     </RadzenStack>
 
@@ -115,7 +129,11 @@
     [Parameter, EditorRequired] public UpdateInfo Release { get; set; } = default!;
 
     private bool _busy;
+    private bool _confirmUnpinned;
     private string? _error;
+
+    private bool UnpinnedRepository =>
+        !LogAnalyzer.Services.Updates.UpdateDownload.IsPinnedRepository(Release.Repository);
     private UpdateDownloadProgress? _progress;
 
     private async Task Install()
@@ -133,7 +151,7 @@
                 InvokeAsync(StateHasChanged);
             });
 
-            await Installer.InstallAsync(Release, progress);
+            await Installer.InstallAsync(Release, progress, allowUnpinnedRepository: _confirmUnpinned);
 
             // Reached only if the installer started: the app is on its way out, so leave the dialog
             // as it is rather than flashing a state nobody will read.
