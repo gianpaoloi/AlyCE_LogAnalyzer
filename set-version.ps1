@@ -27,6 +27,9 @@
     The script never creates a tag unless asked (-Tag), and never pushes anything but the release
     branch. By default it opens a pull request; see -NoPullRequest to only edit the files.
 
+    Run with -h, -Help or --help, or with no arguments at all, to print this help and exit
+    without changing anything.
+
     The release workflow only publishes a tag that is an ancestor of main, so the flow is:
     run this script (branch, commit, push, open the pull request), merge the PR, then
     run -Tag on an up-to-date main. Tagging the branch commit would not work: a squash merge
@@ -66,10 +69,18 @@
     does not carry this version (checked against the winget manifest).
     Never pushes - the push command is printed for you to run.
 
+.PARAMETER Help
+    Print this help and exit without changing anything. Aliases: -h, --help.
+    Running with no arguments does the same.
+
 .PARAMETER Force
     Downgrade "pattern not found" from an error to a warning, and allow overwriting a CHANGELOG
     section that already exists for this version. Use when a file has been reworded and you intend
     to fix it by hand.
+
+.EXAMPLE
+    ./set-version.ps1 -h
+    Prints this help. Running with no arguments, -Help or --help does the same.
 
 .EXAMPLE
     ./set-version.ps1 1.0.2
@@ -92,8 +103,11 @@
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [Parameter(Mandatory = $true, Position = 0)]
+    [Parameter(Position = 0)]
     [string] $Version,
+
+    [Alias('h')]
+    [switch] $Help,
 
     [string] $Date = (Get-Date).ToString('yyyy-MM-dd'),
 
@@ -105,11 +119,25 @@ param(
 
     [switch] $Tag,
 
-    [switch] $Force
+    [switch] $Force,
+
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]] $RemainingArguments
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+
+# Help first, before any validation or file access: -h/-Help/--help, or no version given,
+# prints the full comment-based help and exits successfully without changing anything.
+if ($Help -or [string]::IsNullOrWhiteSpace($Version) -or
+    ($RemainingArguments -contains '--help')) {
+    Get-Help $PSCommandPath -Full | Out-String -Width 120 | Write-Host
+    return
+}
+if ($RemainingArguments) {
+    throw "Unexpected argument(s): $($RemainingArguments -join ' '). Run with -h for usage."
+}
 
 # The pull request is the default; -Tag is its own step and never opens one.
 $PullRequest = -not $NoPullRequest -and -not $Tag
