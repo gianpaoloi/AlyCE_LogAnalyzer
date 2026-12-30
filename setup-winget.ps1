@@ -14,7 +14,11 @@
     notes when gh can read them), then writes PackageVersion into all three manifests under
     winget/manifests/ and InstallerUrl + InstallerSha256 into the installer manifest. It validates
     the result with "winget validate" when the winget CLI is on PATH (a warning, not an error, when
-    it is not - unless submitting). By default it then branches chore/winget-manifests-<version>,
+    it is not - unless submitting). ReleaseDate and ReleaseNotesUrl are filled from the published
+    release too. Before submitting it refuses when another pull request for this package is still
+    open on microsoft/winget-pkgs (a pending first submission must merge first, or the new version
+    would be submitted as a second "New package"); re-running for a version whose submission PR is
+    already open reports that PR instead of opening a duplicate. By default it then branches chore/winget-manifests-<version>,
     commits, pushes and opens a pull request into BaseBranch, and finally submits the manifests to
     microsoft/winget-pkgs, so one command does every step. -NoPullRequest only skips the pull request
     here (the files are still edited); -NoSubmit stops before winget-pkgs.
@@ -141,7 +145,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
 
 $full = $Version.Trim()
 if ($full.StartsWith('v') -or $full.StartsWith('V')) { $full = $full.Substring(1) }
-if ($full -notmatch '^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$') {
+if ($full -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-([0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*))?$') {
     throw "Version '$Version' is not MAJOR.MINOR.PATCH[-suffix] (e.g. 1.2.3, v1.2.3, 1.3.0-rc1)."
 }
 
@@ -172,11 +176,42 @@ if ($Submit) {
         throw "$packageId $full is already in microsoft/winget-pkgs. Nothing to do (use -NoSubmit to only refresh the manifests here)."
     }
 }
+# Open submission PRs for this package on winget-pkgs. A pending PR for another version (above
+# all the first "New package" submission) must merge before a new version is submitted, or the
+# new version goes up as a second new package and the two collide in review. A PR for this very
+# version is the idempotent re-run case: the submit step reports it instead of duplicating it.
+function Get-OpenWingetPullRequests {
+    if (-not $hasGh) { return @() }
+    gh auth status --hostname github.com 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) { return @() }
+    $json = gh pr list --repo microsoft/winget-pkgs --state open --limit 50 `
+        --search $packageId --json number,title,url,headRefName 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $json) {
+        Write-Warning 'Could not list open microsoft/winget-pkgs pull requests; check by hand that none is pending for this package before submitting.'
+        return @()
+    }
+    @($json | ConvertFrom-Json | Where-Object { $_.title -like "*$packageId*" })
+}
+if ($Submit) {
+    $openPrs = @(Get-OpenWingetPullRequests)
+    $blockingPrs = @($openPrs | Where-Object { $_.title -notlike "*version $full*" })
+    if ($blockingPrs.Count -gt 0) {
+        $list = ($blockingPrs | ForEach-Object { "  #$($_.number) $($_.title) - $($_.url)" }) -join "`n"
+        $message = "microsoft/winget-pkgs already has open pull request(s) for ${packageId}:`n$list`n" +
+                   'Wait for the merge before submitting another version, or re-run with -NoSubmit to only refresh the manifests here.'
+        if ($WhatIfPreference) { Write-Warning $message } else { throw $message }
+    }
+    $sameVersionPrs = @($openPrs | Where-Object { $_.title -like "*version $full*" })
+    if ($sameVersionPrs.Count -gt 0) {
+        Write-Host "A submission PR for $full is already open: $($sameVersionPrs[0].url) (the submit step will report it, not duplicate it)." -ForegroundColor Yellow
+    }
+}
 $installerRelative = 'winget/manifests/TeamSystem.AlyCELogAnalyzer.installer.yaml'
+$localeRelative = 'winget/manifests/TeamSystem.AlyCELogAnalyzer.locale.en-US.yaml'
 $manifestRelatives = @(
     'winget/manifests/TeamSystem.AlyCELogAnalyzer.yaml'
     $installerRelative
-    'winget/manifests/TeamSystem.AlyCELogAnalyzer.locale.en-US.yaml'
+    $localeRelative
 )
 $manifestFiles = @($manifestRelatives | ForEach-Object { Get-RepoFile $_ })
 
@@ -249,6 +284,11 @@ else {
     Write-Warning "The v$full release has no notes; skipping the SHA256 cross-check."
 }
 
+# Release metadata for the manifests, from the published release itself - never typed by hand,
+# which is how ReleaseDate/ReleaseNotesUrl stayed on the previous version.
+$releaseDate = ([datetime] $release.published_at).ToUniversalTime().ToString('yyyy-MM-dd')
+$releaseNotesUrl = if ($release.html_url) { $release.html_url } else { "https://github.com/$owner/$repo/releases/tag/v$full" }
+
 # Plan every manifest edit in memory first. [^\r\n]* rather than .*$ - "." matches "\r", so
 # ".*$" in multiline mode would consume the CR of a CRLF file and leave a lone LF behind.
 $planned = @{}
@@ -260,6 +300,10 @@ foreach ($manifestFile in $manifestFiles) {
     if ($manifestFile.Relative -eq $installerRelative) {
         $edits += @{ Label = 'InstallerUrl'; Pattern = '(?m)^(\s*InstallerUrl:[ \t]*")[^"]*(")'; Value = $installerUrl; Suffix = '${2}' }
         $edits += @{ Label = 'InstallerSha256'; Pattern = '(?m)^(\s*InstallerSha256:[ \t]*")[^"]*(")'; Value = $sha256; Suffix = '${2}' }
+        $edits += @{ Label = 'ReleaseDate'; Pattern = '(?m)^(ReleaseDate:[ \t]*)[^\r\n]*'; Value = $releaseDate }
+    }
+    if ($manifestFile.Relative -eq $localeRelative) {
+        $edits += @{ Label = 'ReleaseNotesUrl'; Pattern = '(?m)^(ReleaseNotesUrl:[ \t]*)[^\r\n]*'; Value = $releaseNotesUrl }
     }
     foreach ($edit in $edits) {
         if ($text -notmatch $edit.Pattern) {
@@ -414,6 +458,17 @@ if ($LASTEXITCODE -eq 0) {
 $submitTitle = if ($packageExists) { "Update: $packageId version $full" } else { "New package: $packageId version $full" }
 $submitBranch = "$packageId-$full"
 
+# Idempotent re-run: a submission PR for this version is already open - report it, do not
+# push another branch or open a duplicate.
+$existingPrs = @(Get-OpenWingetPullRequests | Where-Object {
+    $_.title -like "*version $full*" -or $_.headRefName -eq $submitBranch })
+if ($existingPrs.Count -gt 0) {
+    Write-Host ''
+    Write-Host "Already submitted: $($existingPrs[0].url)" -ForegroundColor Green
+    Write-Host 'Follow the @wingetbot validation there; fix in that branch if it complains.'
+    return
+}
+
 if (-not $PSCmdlet.ShouldProcess('microsoft/winget-pkgs', "submit $packageId $full ($submitTitle)")) {
     Write-Host 'Nothing submitted (-WhatIf).' -ForegroundColor Yellow
     return
@@ -425,6 +480,15 @@ if ($LASTEXITCODE -ne 0) {
     gh repo fork microsoft/winget-pkgs --clone=false
     if ($LASTEXITCODE -ne 0) { throw 'gh repo fork failed. Fork microsoft/winget-pkgs by hand and re-run.' }
 }
+else {
+    # Keep the fork's default branch level with upstream, so the submission branch starts
+    # from current master instead of wherever the fork was left last time. A diverged fork
+    # default branch is a warning, not a stop: the PR diff is what review looks at.
+    gh repo sync "$login/winget-pkgs" --source microsoft/winget-pkgs 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "Could not sync $login/winget-pkgs with microsoft/winget-pkgs (diverged default branch?). Continuing; check the PR diff before review."
+    }
+}
 
 # winget-pkgs is huge: sparse, shallow, blob-filtered clone, only our publisher folder.
 $cloneDir = Join-Path ([System.IO.Path]::GetTempPath()) "alyce-winget-pkgs-$([guid]::NewGuid().ToString('N'))"
@@ -435,8 +499,13 @@ try {
     try {
         git sparse-checkout set manifests/t/TeamSystem
         if ($LASTEXITCODE -ne 0) { throw 'git sparse-checkout failed in the winget-pkgs clone.' }
-        git switch -c $submitBranch
-        if ($LASTEXITCODE -ne 0) { throw "Could not create branch $submitBranch in the winget-pkgs clone (already submitted from this fork?)." }
+        # The submission branch is script-owned and regenerated from the manifests, so an
+        # existing one (previous run that pushed but failed to open the PR) is reset to the
+        # cloned default branch and force-pushed below instead of failing the run.
+        git ls-remote --exit-code --heads origin $submitBranch 2>$null | Out-Null
+        $submitBranchExisted = $LASTEXITCODE -eq 0
+        git switch -C $submitBranch
+        if ($LASTEXITCODE -ne 0) { throw "Could not create branch $submitBranch in the winget-pkgs clone." }
 
         $targetDir = Join-Path $cloneDir "manifests/t/TeamSystem/AlyCELogAnalyzer/$full"
         New-Item -ItemType Directory -Force -Path $targetDir -WhatIf:$false | Out-Null
@@ -453,7 +522,12 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'git add failed in the winget-pkgs clone.' }
         git commit -m $submitTitle
         if ($LASTEXITCODE -ne 0) { throw 'git commit failed in the winget-pkgs clone.' }
-        git push -u origin $submitBranch
+        if ($submitBranchExisted) {
+            git push --force-with-lease -u origin $submitBranch
+        }
+        else {
+            git push -u origin $submitBranch
+        }
         if ($LASTEXITCODE -ne 0) { throw "git push of $submitBranch to $login/winget-pkgs failed." }
     }
     finally { Pop-Location }

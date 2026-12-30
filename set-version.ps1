@@ -125,7 +125,9 @@ $emDash = [char]0x2014
 $raw = $Version.Trim()
 if ($raw.StartsWith('v') -or $raw.StartsWith('V')) { $raw = $raw.Substring(1) }
 
-$match = [regex]::Match($raw, '^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$')
+# Same shape release.yml accepts for a tag: no leading zeros, suffix is dot-separated
+# alphanumeric/hyphen identifiers. Anything looser would bump files for a tag CI then rejects.
+$match = [regex]::Match($raw, '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-([0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*))?$')
 if (-not $match.Success) {
     throw "Version '$Version' is not MAJOR.MINOR.PATCH[-suffix] (e.g. 1.2.3, v1.2.3, 1.3.0-rc1)."
 }
@@ -226,7 +228,18 @@ if ($Tag) {
 $prBranch = "release/v$full"
 if ($PullRequest) {
     if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-    throw "Opening a pull request needs the GitHub CLI (gh) on PATH. Install it, or use -NoPullRequest."
+        throw "Opening a pull request needs the GitHub CLI (gh) on PATH. Install it, or use -NoPullRequest."
+    }
+    # Checked now, not after branch/commit/push: discovering unauthenticated gh at
+    # "gh pr create" leaves a pushed branch behind for no reason.
+    $env:GH_HOST = 'github.com'
+    gh auth status --hostname github.com 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw 'gh is not authenticated on github.com. Run "gh auth login --hostname github.com" first, or use -NoPullRequest.'
+    }
+    $startBranch = (git rev-parse --abbrev-ref HEAD).Trim()
+    if ($startBranch -ne $BaseBranch -and -not $Force) {
+        throw "On '$startBranch', not '$BaseBranch': branching the release bump from here would pull its commits into the release pull request. Switch to $BaseBranch (and pull), or re-run with -Force if that is really intended."
     }
     $dirtyBefore = @(git status --porcelain)
     if ($dirtyBefore.Count -gt 0) {
@@ -420,9 +433,8 @@ if ($changelog) { $files += $changelog }
 
 $branched = $false
 if ($PullRequest -and $PSCmdlet.ShouldProcess($prBranch, "create branch and open pull request into $BaseBranch")) {
-    $startBranch = (git rev-parse --abbrev-ref HEAD).Trim()
     if ($startBranch -ne $BaseBranch) {
-        Write-Warning "Branching from '$startBranch', not '$BaseBranch': its commits will be part of the pull request."
+        Write-Warning "Branching from '$startBranch', not '$BaseBranch' (-Force given): its commits will be part of the pull request."
     }
     git switch -c $prBranch
     if ($LASTEXITCODE -ne 0) { throw "Could not create branch $prBranch." }
