@@ -71,15 +71,19 @@ release must exist before the manifest can point to it.
    git push origin v1.2.10
    ```
 
-3. The `release.yml` workflow runs automatically on `v*.*.*` tags. It:
+3. The `release.yml` workflow runs automatically on `v*.*.*` tags. The release
+   job declares the `release` environment, so with required reviewers configured
+   it pauses for your manual approval in GitHub Actions before publishing. It:
    - runs the test suite,
    - publishes the MAUI app self-contained for `win-x64`,
    - compiles the Inno Setup installer `AlyCE-LogAnalyzer-Setup-<version>.exe`,
-   - computes its SHA256,
-   - creates the GitHub Release with the installer (and the portable ZIP) as
-     assets and the SHA256 printed in the release notes.
+   - builds the Linux/macOS `.tar.gz` web archives,
+   - computes SHA256 for every asset and attests build provenance for them
+     (`gh attestation verify`),
+   - creates the GitHub Release with all assets and the hashes in the notes.
 
-Wait for the workflow to finish green before continuing. If it fails, fix and
+Approve the environment gate if asked, then wait for the workflow to finish
+green before continuing. If it fails, fix and
 re-tag — never point a manifest at an installer you might replace later,
 because the hash would no longer match.
 
@@ -128,7 +132,7 @@ Rules that matter:
 - `InstallerSha256` uppercase hex, exactly as computed.
 - Keep `ManifestVersion` and the schema comment URLs (currently `1.28.0`) as they are unless you are
   deliberately upgrading the schema.
-- Update `ReleaseDate` and `ReleaseNotesUrl` for each release.
+- Update `ReleaseDate` and `ReleaseNotesUrl` for each release (`setup-winget.ps1` fills both from the published release; by hand, use its publish date and page URL).
 - Commit the filled manifests in this repo (a `chore(winget): ...` commit), so
   the repo always shows what was submitted.
 
@@ -299,8 +303,8 @@ Review feedback already applied to the manifests (1.2.10, schema `1.28.0`):
 - `ManifestVersion` and the `$schema` comment URLs are `1.28.0` in all three files.
 - No template comments (the old `HOW TO USE:` block) in the version manifest.
 - Optional metadata: `ReleaseDate` (installer manifest, the GitHub release's publish date) and
-  `ReleaseNotesUrl` (locale manifest, the release page). Both are per release: update them for each
-  version, `set-version.ps1` only bumps `PackageVersion`. `LicenseUrl` and `PrivacyUrl` are omitted on
+  `ReleaseNotesUrl` (locale manifest, the release page). Both are per release: `setup-winget.ps1`
+  fills them from the published release (`set-version.ps1` only bumps `PackageVersion`). `LicenseUrl` and `PrivacyUrl` are omitted on
   purpose (proprietary license, no license/privacy page to link).
 
 ## Step 8 — Verify after the merge
@@ -326,9 +330,15 @@ Once the package exists, each release is, with the automation:
 ./set-version.ps1 <x.y.z>            # bump branch + PR; merge it
 git checkout main; git pull
 ./set-version.ps1 <x.y.z> -Tag
-git push origin v<x.y.z>             # release workflow publishes the installer
+git push origin v<x.y.z>             # release workflow publishes (approve the release environment if asked)
 ./setup-winget.ps1 [<x.y.z>]         # version optional (default: latest release); does every step
 ```
+
+`setup-winget.ps1` refuses to submit while another pull request for this
+package is open on winget-pkgs — wait for that merge first (or use `-NoSubmit`
+to only refresh the manifests here). Re-running it for a version already
+submitted reports the open PR instead of duplicating it, syncs your fork with
+upstream, and resets its own submission branch if a previous run left one.
 
 Manually, the same loop is:
 
