@@ -50,9 +50,36 @@ public sealed class NetworkLogListener : IAsyncDisposable
     /// <summary>
     /// Ceiling on the batch waiting to be flushed. Reached only if events arrive faster than the
     /// 200 ms flush can publish them, in which case the newest are what matter — the consumer keeps
-    /// the newest 1 000 anyway.
+    /// the newest 1 000 anyway. 20 000 per flush window is 100 000 events a second, far past what
+    /// the page can show; past it, entries are dropped and counted in <see cref="Dropped"/>.
     /// </summary>
-    private const int MaxPendingEntries = 100_000;
+    private const int MaxPendingEntries = 20_000;
+
+    /// <summary>
+    /// The same ceiling in characters of event XML, so a batch of few but huge events is bounded
+    /// too, not only a batch of many small ones.
+    /// </summary>
+    private const int MaxPendingChars = 16 * 1024 * 1024;
+
+    /// <summary>
+    /// Ceiling on partial-event text buffered across <em>all</em> senders. The per-sender cap alone
+    /// multiplies by the sender cap; this is the total the process can be made to hold.
+    /// </summary>
+    private const int MaxTotalPartialChars = 16 * 1024 * 1024;
+
+    /// <summary>
+    /// Sustained intake ceilings, enforced as token buckets with one second of burst. Generous
+    /// next to a real sender (the consumer keeps the newest 1 000 events), but they turn an
+    /// unauthenticated flood — anyone on the LAN, with all interfaces on — into counted drops
+    /// instead of saturated CPU and memory. Datagrams past the ceiling are dropped before any
+    /// parsing work is spent on them.
+    /// </summary>
+    public const long MaxBytesPerSecond = 32L * 1024 * 1024;
+    public const long MaxDatagramsPerSecond = 20_000;
+
+    private readonly UdpRateLimiter _rateLimiter = new(MaxBytesPerSecond, MaxDatagramsPerSecond);
+    private long _totalPartialChars;
+    private long _lastDropNotifyTick;
 
     /// <summary>
     /// One splitter per sender, because a payload split across datagrams must be reassembled per
@@ -70,6 +97,7 @@ public sealed class NetworkLogListener : IAsyncDisposable
 
     private readonly object _gate = new();
     private List<LogEntry> _pending = new();
+    private long _pendingChars;
 
     private CancellationTokenSource? _cts;
     private Task? _receiveLoop;
@@ -96,6 +124,13 @@ public sealed class NetworkLogListener : IAsyncDisposable
     /// "packets are arriving but the grid is empty" is otherwise impossible to tell from silence.
     /// </summary>
     public long Ignored { get; private set; }
+
+    /// <summary>
+    /// Datagrams and parsed entries thrown away because a ceiling was hit: the intake rate, the
+    /// pending-batch caps, or the total partial-event buffer. Surfaced in the UI, because a rate
+    /// limit that drops silently looks exactly like a sender that stopped sending.
+    /// </summary>
+    public long Dropped { get; private set; }
 
     public DateTime? LastActivity { get; private set; }
     public string? LastError { get; private set; }
@@ -125,6 +160,9 @@ public sealed class NetworkLogListener : IAsyncDisposable
         TotalDatagrams = 0;
         TotalBytes = 0;
         Ignored = 0;
+        Dropped = 0;
+        _totalPartialChars = 0;
+        _rateLimiter.Reset();
         var address = allInterfaces ? IPAddress.Any : IPAddress.Loopback;
         Endpoint = $"udp://{(allInterfaces ? "0.0.0.0" : "127.0.0.1")}:{port}";
 
@@ -209,6 +247,7 @@ public sealed class NetworkLogListener : IAsyncDisposable
 
         cts.Dispose();
         _splitters.Clear();
+        _totalPartialChars = 0;
 
         // Whatever the flush loop had not published yet is still worth showing: the events were
         // received, and stopping a capture is exactly when the last few matter most.
@@ -267,15 +306,37 @@ public sealed class NetworkLogListener : IAsyncDisposable
     /// <summary>Reassembles, parses and queues everything one datagram turned out to contain.</summary>
     private void Consume(byte[] payload, string sender)
     {
+        // The rate ceiling is checked before any reassembly or parsing work is spent: dropping a
+        // flood has to be cheaper than processing it.
+        if (!_rateLimiter.TryConsume(payload.Length))
+        {
+            NoteDropped();
+            return;
+        }
+
         if (!_splitters.TryGetValue(sender, out var splitter))
         {
             // At the cap the oldest reassembly state goes: keeping a partial event for a sender
             // that has gone quiet matters far less than still accepting the ones that are talking.
-            if (_splitters.Count >= MaxSenders) _splitters.Clear();
+            if (_splitters.Count >= MaxSenders)
+            {
+                _splitters.Clear();
+                _totalPartialChars = 0;
+            }
+
             splitter = new Log4JEventSplitter();
             _splitters[sender] = splitter;
         }
 
+        // One payload decodes to at most one char per byte, so this bounds the buffered total
+        // before the bytes are decoded into it.
+        if (_totalPartialChars + payload.Length > MaxTotalPartialChars)
+        {
+            NoteDropped();
+            return;
+        }
+
+        var bufferedBefore = splitter.BufferedChars;
         splitter.Append(payload);
 
         var parsed = 0;
@@ -285,11 +346,21 @@ public sealed class NetworkLogListener : IAsyncDisposable
             if (entry is null) continue;
 
             parsed++;
+            var queued = false;
             lock (_gate)
             {
-                if (_pending.Count < MaxPendingEntries) _pending.Add(entry);
+                if (_pending.Count < MaxPendingEntries && _pendingChars + eventXml.Length <= MaxPendingChars)
+                {
+                    _pending.Add(entry);
+                    _pendingChars += eventXml.Length;
+                    queued = true;
+                }
             }
+
+            if (!queued) NoteDropped();
         }
+
+        _totalPartialChars += splitter.BufferedChars - bufferedBefore;
 
         if (parsed > 0)
         {
@@ -334,9 +405,23 @@ public sealed class NetworkLogListener : IAsyncDisposable
             // subscribers work through this one, and the lock is held for neither.
             batch = _pending;
             _pending = new List<LogEntry>();
+            _pendingChars = 0;
         }
 
         EntriesAppended?.Invoke(batch);
+        StatusChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Counts one drop and tells the UI, at most once a second: under a flood the counter changes
+    /// thousands of times a second, and notifying each one would be its own denial of service.
+    /// </summary>
+    private void NoteDropped()
+    {
+        Dropped++;
+        var now = Environment.TickCount64;
+        if (now - _lastDropNotifyTick < 1000) return;
+        _lastDropNotifyTick = now;
         StatusChanged?.Invoke();
     }
 
@@ -373,4 +458,43 @@ public sealed class NetworkLogListener : IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync() => await StopAsync().ConfigureAwait(false);
+}
+
+/// <summary>
+/// Two token buckets — bytes and datagrams — refilled continuously, each holding one second of
+/// burst. A datagram is admitted only when both buckets can pay for it, and neither is charged
+/// when it is refused, so a flood of tiny datagrams cannot starve the byte budget or vice versa.
+/// </summary>
+internal sealed class UdpRateLimiter(long bytesPerSecond, long datagramsPerSecond,
+                                     Func<long>? tickMs = null)
+{
+    private readonly Func<long> _tickMs = tickMs ?? (() => Environment.TickCount64);
+    private double _byteTokens = bytesPerSecond;
+    private double _datagramTokens = datagramsPerSecond;
+    private long _lastTick = -1;
+
+    public void Reset()
+    {
+        _byteTokens = bytesPerSecond;
+        _datagramTokens = datagramsPerSecond;
+        _lastTick = -1;
+    }
+
+    public bool TryConsume(int bytes)
+    {
+        var now = _tickMs();
+        if (_lastTick >= 0 && now > _lastTick)
+        {
+            var elapsedSeconds = (now - _lastTick) / 1000.0;
+            _byteTokens = Math.Min(bytesPerSecond, _byteTokens + elapsedSeconds * bytesPerSecond);
+            _datagramTokens = Math.Min(datagramsPerSecond,
+                                       _datagramTokens + elapsedSeconds * datagramsPerSecond);
+        }
+
+        _lastTick = now;
+        if (_byteTokens < bytes || _datagramTokens < 1) return false;
+        _byteTokens -= bytes;
+        _datagramTokens -= 1;
+        return true;
+    }
 }

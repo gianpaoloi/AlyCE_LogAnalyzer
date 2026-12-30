@@ -36,6 +36,12 @@ public sealed class GrafanaPresetStore
         _legacy = legacy;
     }
 
+    /// <summary>
+    /// True when the remembered sign-in is held only by fallback protection (OS keyring
+    /// unavailable), so the sign-in dialog can warn instead of it being visible only in the log.
+    /// </summary>
+    public bool UsesFallbackSecretProtection => _protector.UsesFallbackProtection;
+
     /// <summary>Presets sorted by name. Empty when nothing is stored yet or the database is unavailable.</summary>
     public async Task<List<GrafanaPreset>> GetAsync()
     {
@@ -97,10 +103,18 @@ public sealed class GrafanaPresetStore
             var cookie = OpenOrNull(storedCookie);
 
             // Secrets sealed before keyring protection migrate into the keyring on this read.
+            // A re-sealed entry whose write-back fails is removed again, not orphaned: the old
+            // value stays stored and migration retries on a later read.
             if (row.ProtectedToken is { Length: > 0 } && _protector.TryReseal(row.ProtectedToken) is { } resealedToken)
-                _repo.SaveSignIn(row with { ProtectedToken = resealedToken });
+            {
+                try { _repo.SaveSignIn(row with { ProtectedToken = resealedToken }); }
+                catch (Exception) { _protector.Delete(resealedToken); }
+            }
             if (storedCookie is { Length: > 0 } && _protector.TryReseal(storedCookie) is { } resealedCookie)
-                await WriteCookieAsync(resealedCookie);
+            {
+                try { await WriteCookieAsync(resealedCookie); }
+                catch (Exception) { _protector.Delete(resealedCookie); }
+            }
 
             return new GrafanaSignIn(row.BaseUrl, row.DatasourceUid, token, cookie, row.UseToken);
         }
@@ -117,36 +131,84 @@ public sealed class GrafanaPresetStore
     /// </summary>
     public async Task<bool> SaveSignInAsync(GrafanaSignIn signIn)
     {
+        string? protectedToken = null;
+        string? protectedCookie = null;
+        string? oldToken = null;
+        string? oldCookie = null;
+        var tokenStored = false;
+        var cookieStored = false;
         try
         {
             await _legacy.EnsureAsync();
 
+            // What this save replaces, so its keyring entries can be removed once the new
+            // values are the referenced ones.
+            oldToken = _repo.LoadSignIn()?.ProtectedToken;
+            oldCookie = await LoadCookieAsync();
+
             // Encrypt both secrets before writing anything, so a failure stores nothing.
-            var protectedToken = string.IsNullOrEmpty(signIn.Token) ? null : _protector.Protect(signIn.Token);
-            var protectedCookie = string.IsNullOrEmpty(signIn.SessionCookie) ? null : _protector.Protect(signIn.SessionCookie);
+            protectedToken = string.IsNullOrEmpty(signIn.Token) ? null : _protector.Protect(signIn.Token);
+            protectedCookie = string.IsNullOrEmpty(signIn.SessionCookie) ? null : _protector.Protect(signIn.SessionCookie);
 
             _repo.SaveSignIn(new GrafanaSignInRow(signIn.BaseUrl, signIn.DatasourceUid, signIn.UseToken, protectedToken));
+            tokenStored = true;
             await WriteCookieAsync(protectedCookie);
+            cookieStored = true;
+
+            if (!string.Equals(oldToken, protectedToken, StringComparison.Ordinal))
+                _protector.Delete(oldToken);
+            if (!string.Equals(oldCookie, protectedCookie, StringComparison.Ordinal))
+                _protector.Delete(oldCookie);
             return true;
         }
         catch (Exception)
         {
+            // Remove whichever newly sealed secret nothing ended up referencing; a half that
+            // was stored keeps its new secret and loses the replaced one instead.
+            if (tokenStored)
+            {
+                if (!string.Equals(oldToken, protectedToken, StringComparison.Ordinal))
+                    _protector.Delete(oldToken);
+            }
+            else
+            {
+                _protector.Delete(protectedToken);
+            }
+            if (cookieStored)
+            {
+                if (!string.Equals(oldCookie, protectedCookie, StringComparison.Ordinal))
+                    _protector.Delete(oldCookie);
+            }
+            else
+            {
+                _protector.Delete(protectedCookie);
+            }
             return false;
         }
     }
 
-    /// <summary>Removes the remembered sign-in, its token from the database and its cookie from the browser.</summary>
+    /// <summary>
+    /// Removes the remembered sign-in, its token from the database, its cookie from the
+    /// browser, and both secrets from the OS keyring.
+    /// </summary>
     public async Task ForgetSignInAsync()
     {
+        string? oldToken = null;
+        string? oldCookie = null;
         try
         {
             await _legacy.EnsureAsync();
+            oldToken = _repo.LoadSignIn()?.ProtectedToken;
+            oldCookie = await LoadCookieAsync();
             _repo.DeleteSignIn();
             await WriteCookieAsync(null);
+            _protector.Delete(oldToken);
+            _protector.Delete(oldCookie);
         }
         catch (Exception)
         {
-            // Nothing to forget if storage is unreachable.
+            // Storage unreachable: the stored references may still exist, so their keyring
+            // entries are left alone rather than deleted under a sign-in that is still saved.
         }
     }
 

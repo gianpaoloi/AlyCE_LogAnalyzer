@@ -41,11 +41,15 @@ public sealed class WindowsUpdateInstaller : IUpdateInstaller
     private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(30);
 
     /// <summary>
-    /// Cleared before each download rather than after the install — the process is gone by then, and
-    /// leaving the last installer behind is also what makes a failed update diagnosable.
+    /// A fresh, unpredictable directory per download. The old fixed name could be pre-planted by
+    /// another process of the same user — a junction there would have redirected the recursive
+    /// clear and the installer write wherever it pointed. A name nobody can guess, created new
+    /// and refused if it somehow already exists, leaves nothing to plant.
     /// </summary>
-    private static string DownloadDirectory =>
-        Path.Combine(Path.GetTempPath(), "AlyCE-LogAnalyzer-update");
+    private static string NewDownloadDirectory() =>
+        Path.Combine(Path.GetTempPath(), $"AlyCE-LogAnalyzer-update-{Guid.NewGuid():N}");
+
+    private const string DownloadDirectoryPrefix = "AlyCE-LogAnalyzer-update-";
 
     public WindowsUpdateInstaller()
     {
@@ -115,9 +119,12 @@ public sealed class WindowsUpdateInstaller : IUpdateInstaller
                                                     IProgress<UpdateDownloadProgress>? progress,
                                                     CancellationToken cancellationToken)
     {
-        var directory = DownloadDirectory;
-        TryClear(directory);
+        var directory = NewDownloadDirectory();
+        if (Directory.Exists(directory) || File.Exists(directory))
+            throw new InvalidOperationException(
+                "The update download directory already exists, so the download was refused.");
         Directory.CreateDirectory(directory);
+        TryClearOldDownloads(directory);
 
         var file = Path.Combine(directory, UpdateDownload.SafeFileName(update.InstallerName));
 
@@ -142,19 +149,30 @@ public sealed class WindowsUpdateInstaller : IUpdateInstaller
         {
             await using var source = await response.Content
                 .ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            await using var destination = new FileStream(file, FileMode.Create, FileAccess.Write,
+            await using var destination = new FileStream(file, FileMode.CreateNew, FileAccess.Write,
                                                          FileShare.None, DownloadBufferSize, useAsync: true);
 
             var buffer = new byte[DownloadBufferSize];
             long received = 0;
             int read;
 
+            // The declared size was only ever a progress-bar total; it is also the ceiling now
+            // (with headroom, and an absolute bound), so an oversized answer is refused while it
+            // downloads instead of after it has filled the disk. The partial file is deleted by
+            // the catch below, like any failed download.
+            var cap = UpdateDownload.DownloadCapBytes(update.InstallerSize);
+
             progress?.Report(new UpdateDownloadProgress(0, total));
 
             while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
             {
-                await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 received += read;
+                if (received > cap)
+                    throw new InvalidDataException(
+                        $"The installer download for {update.TagName} passed " +
+                        $"{cap / (1024 * 1024)} MB, more than the release declares, so it was " +
+                        "stopped and deleted rather than run.");
+                await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 progress?.Report(new UpdateDownloadProgress(received, total));
             }
         }
@@ -247,16 +265,37 @@ public sealed class WindowsUpdateInstaller : IUpdateInstaller
         MainThread.BeginInvokeOnMainThread(() => Application.Current?.Quit());
     }
 
-    private static void TryClear(string directory)
+    /// <summary>
+    /// Removes download directories from earlier attempts, a day old or more, so the per-download
+    /// names do not accumulate installers in the temp folder. Best effort and conservative: only
+    /// this app's own prefixed names, never a reparse point (a junction planted under a guessed
+    /// name must not turn the cleanup into a delete somewhere else), and anything locked or
+    /// unreadable is simply left for the next attempt.
+    /// </summary>
+    private static void TryClearOldDownloads(string current)
     {
         try
         {
-            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+            foreach (var directory in Directory.EnumerateDirectories(
+                         Path.GetTempPath(), DownloadDirectoryPrefix + "*"))
+            {
+                try
+                {
+                    if (string.Equals(directory, current, StringComparison.OrdinalIgnoreCase)) continue;
+                    var info = new DirectoryInfo(directory);
+                    if ((info.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                    if (info.LastWriteTimeUtc > DateTime.UtcNow.AddDays(-1)) continue;
+                    Directory.Delete(directory, recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Still locked by a running setup, or not ours to delete; left alone.
+                }
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Left over from a previous attempt and still locked; the download below overwrites the
-            // file it needs anyway.
+            // The temp folder could not even be listed; the download itself is unaffected.
         }
     }
 

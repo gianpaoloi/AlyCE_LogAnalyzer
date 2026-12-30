@@ -135,6 +135,10 @@
             <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">@L["feedback.linkShortened"]</RadzenText>
         }
 
+        <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false">
+            @L["feedback.publicWarning", Updates.Options.Repository]
+        </RadzenAlert>
+
         <div class="feedback-actions">
             @* An anchor rather than a button: the WebView hands a target="_blank" link to the system
                browser, which is how the About link leaves the app too. Without a title there is
@@ -235,7 +239,9 @@
     private string? _expected;
     private string? _actual;
     private string? _frequency;
-    private bool _includeEnvironment = true;
+    // Machine details are opt-in: the issue is public, so nothing about this computer is
+    // included until the user ticks the box (the app version still goes with a bug report).
+    private bool _includeEnvironment;
     private bool _includeResources;
     private string? _resourcesText;
     private DateTime _capturedAt;
@@ -347,12 +353,17 @@
         // The imported text is shown in the editor, so leave the preview.
         _detailsPreview = false;
 
-        var block = "```text\n" + newest.Replace("```", "'''") + "\n```";
+        // A log file is exactly where secrets and addresses hide, and the issue is public:
+        // mask what can be recognised before it reaches Details, and say how much was masked.
+        // The user still reads and can edit the result in the editor before submitting.
+        var (masked, redactions) = AiRedactor.Redact(newest);
+        var block = "```text\n" + masked.Replace("```", "'''") + "\n```";
         _details = string.IsNullOrWhiteSpace(_details) ? block : _details.TrimEnd() + "\n\n" + block;
 
-        _importMessage = newest.Length < text.TrimEnd().Length
+        _importMessage = (newest.Length < text.TrimEnd().Length
             ? L["feedback.importCut", ImportMaxChars.ToString("N0")]
-            : L["feedback.importAdded", fileName, newest.Length.ToString("N0")];
+            : L["feedback.importAdded", fileName, newest.Length.ToString("N0")])
+            + " " + L["feedback.importRedacted", redactions.ToString("N0")];
     }
 
     /// <summary>The folder the app writes its own log to, which the dialog starts in. Null when file logging is off.</summary>
@@ -391,9 +402,15 @@
         }
     }
 
+    // The last barrier before a public issue: title and text are masked again as the link is
+    // built, so a secret pasted by hand is caught the same way an imported one is. The editor
+    // keeps the user's own words; the warning above the button declares the masking.
+    private string _redactedTitle => AiRedactor.Redact(_title ?? string.Empty).Text;
+    private string _redactedIssueText => AiRedactor.Redact(_issueText).Text;
+
     /// <summary>True when the GitHub link would cut the text, so the form tells the user to copy the rest.</summary>
     private bool _linkShortened => IssueLink.IsShortened(
-        Updates.Options.Repository, _kind, _title, _issueText, _issueFooter);
+        Updates.Options.Repository, _kind, _redactedTitle, _redactedIssueText, _issueFooter);
 
     private string _titlePlaceholder => _kind == IssueKind.Bug
         ? L["feedback.bugTitlePlaceholder"]
@@ -421,7 +438,7 @@
     }
 
     private string _issueUrl => IssueLink.Build(
-        Updates.Options.Repository, _kind, _title, _issueText, _issueFooter);
+        Updates.Options.Repository, _kind, _redactedTitle, _redactedIssueText, _issueFooter);
 
     private string _searchUrl => IssueLink.SearchUrl(Updates.Options.Repository, _title);
 }

@@ -185,7 +185,12 @@ public static class LanguageCatalog
         @"(?is)</?(?:b|strong|code)>|<span\s+class=[""']mono[""\s]*>|</span>",
         RegexOptions.Compiled);
 
-    private static bool ContainsUnsafeMarkup(string text)
+    /// <summary>
+    /// True when the text carries HTML beyond the small allowlist (<c>b</c>, <c>strong</c>,
+    /// <c>code</c>, <c>span.mono</c>) that interface strings may use. The database import applies
+    /// the same check to stored translations, which are rendered as markup in places.
+    /// </summary>
+    public static bool ContainsUnsafeMarkup(string text)
     {
         var remaining = AllowedMarkupPattern.Replace(text, "");
         return remaining.Contains('<') || remaining.Contains('>');

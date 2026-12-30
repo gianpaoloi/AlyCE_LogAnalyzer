@@ -9,6 +9,13 @@
 <RadzenText TextStyle="TextStyle.H4">@L["ai.title"]</RadzenText>
 <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mb-3">@L["ai.intro"]</RadzenText>
 
+@if (Store.UsesFallbackSecretProtection)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" class="rz-mb-3">
+        @L["ai.secretFallbackWarning"]
+    </RadzenAlert>
+}
+
 <RadzenCard Variant="Variant.Outlined" class="rz-mb-3">
     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween"
                  Wrap="FlexWrap.Wrap" Gap="0.5rem">

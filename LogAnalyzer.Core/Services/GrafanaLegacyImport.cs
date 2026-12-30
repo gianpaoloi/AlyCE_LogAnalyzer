@@ -36,6 +36,10 @@ public sealed class GrafanaLegacyImport
     {
         if (_done) return;
 
+        GrafanaSignInRow? signIn = null;
+        string? cookie = null;
+        var signInWritten = false;
+        var cookieWritten = false;
         try
         {
             if (_repo.IsLegacyImported())
@@ -47,21 +51,34 @@ public sealed class GrafanaLegacyImport
             var presets = ParsePresets(await LoadAsync(PresetsKey));
             var lastLink = (await LoadAsync(LastLinkKey)).FirstOrDefault();
             var sections = ParseSections(await LoadAsync(SectionsKey));
-            var (signIn, cookie) = await ReadSignInAsync();
+            (signIn, cookie) = await ReadSignInAsync();
 
-            var signInWritten = _repo.ImportLegacy(presets, lastLink, sections, signIn);
+            signInWritten = _repo.ImportLegacy(presets, lastLink, sections, signIn);
             if (signInWritten && cookie is not null)
             {
                 // Only with a sign-in of its own: a cookie with no sign-in would be orphaned.
                 await _js.InvokeVoidAsync("pathHistorySave", GrafanaPresetStore.SessionCookieKey, new[] { cookie });
+                cookieWritten = true;
             }
 
             _done = true;
         }
         catch (Exception)
         {
-            // Browser storage not reachable yet, or the database refused the write: tried again on the next call.
+            // Browser storage not reachable yet, or the database refused the write: tried again
+            // on the next call. Secrets sealed for an import that did not land are removed, so
+            // each retry does not leave another orphan in the keyring.
+            if (!signInWritten) _protector.Delete(signIn?.ProtectedToken);
+            if (!cookieWritten) _protector.Delete(cookie);
             return;
+        }
+
+        if (!signInWritten)
+        {
+            // The import landed without a sign-in of its own (one was already saved): the
+            // legacy secrets sealed above are referenced by nothing.
+            _protector.Delete(signIn?.ProtectedToken);
+            _protector.Delete(cookie);
         }
 
         foreach (var key in new[] { PresetsKey, LastLinkKey, SectionsKey, SignInKey })

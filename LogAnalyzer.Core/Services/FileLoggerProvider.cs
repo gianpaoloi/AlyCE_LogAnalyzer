@@ -41,6 +41,10 @@ public sealed class FileLoggerProvider : ILoggerProvider
                 ? DefaultFolder
                 : Path.Combine(AppContext.BaseDirectory, settings.Folder); // an absolute path wins over the base
             System.IO.Directory.CreateDirectory(folder);
+            // The app log can carry paths and provider hosts: when the folder is the app's own
+            // default it is owner-only on Unix. A folder the user configured may be shared on
+            // purpose, so its permissions are left alone.
+            if (settings.Folder is null) PrivateFiles.RestrictDirectory(folder);
             _folder = folder;
 
             RemoveOldFiles(folder, settings.RetentionDays);
@@ -94,7 +98,9 @@ public sealed class FileLoggerProvider : ILoggerProvider
             lock (_gate)
             {
                 // ReadWrite sharing: the log can be opened in an editor, or read by a test, while the app is writing.
+                var isNew = !File.Exists(path);
                 using var file = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                if (isNew) PrivateFiles.RestrictFile(path);
                 using var writer = new StreamWriter(file, Encoding.UTF8);
                 writer.Write(text.ToString());
             }

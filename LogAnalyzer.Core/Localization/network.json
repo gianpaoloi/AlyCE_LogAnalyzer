@@ -42,5 +42,8 @@
   "network.allMachines": { "en": "All machines", "it": "Tutte le macchine", "sq": "Të gjitha makinat" },
   "network.couldNotStart": { "en": "Could not start listening", "it": "Impossibile avviare l'ascolto", "sq": "Nuk u nis dot dëgjimi" },
   "network.copied": { "en": "Copied", "it": "Copiato", "sq": "U kopjua" },
-  "network.copiedDetail": { "en": "NLog target and rule copied to the clipboard.", "it": "Target e regola di NLog copiati negli appunti.", "sq": "Target-i dhe rregulli i NLog u kopjuan në clipboard." }
+  "network.copiedDetail": { "en": "NLog target and rule copied to the clipboard.", "it": "Target e regola di NLog copiati negli appunti.", "sq": "Target-i dhe rregulli i NLog u kopjuan në clipboard." },
+  "network.allInterfacesWarning": { "en": "anyone on the network can send events to this port", "it": "chiunque sulla rete può inviare eventi a questa porta", "sq": "kushdo në rrjet mund të dërgojë ngjarje në këtë portë" },
+  "network.dropped": { "en": "{0} dropped (rate limit)", "it": "{0} scartati (limite di velocità)", "sq": "{0} të hedhura (kufiri i shpejtësisë)" },
+  "network.droppedTitle": { "en": "Datagrams or events thrown away because they arrived faster than the intake ceilings allow; the sender is unaffected (UDP)", "it": "Datagrammi o eventi scartati perché arrivati più velocemente di quanto consentano i limiti di ricezione; il mittente non ne risente (UDP)", "sq": "Datagrame ose ngjarje të hedhura sepse mbërritën më shpejt se sa lejojnë kufijtë e marrjes; dërguesi nuk ndikohet (UDP)" }
 }

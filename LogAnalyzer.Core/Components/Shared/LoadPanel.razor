@@ -330,8 +330,7 @@
         {
             _dropError = null;
             var zip = zipFiles[0];
-            const long maxZipBytes = 2L * 1024 * 1024 * 1024;
-            await using var stream = zip.OpenReadStream(maxZipBytes);
+            await using var stream = zip.OpenReadStream(LogStore.MaxZipUploadBytes);
             await Store.LoadFromZipAsync(stream, zip.Name, Store.IncludeDebug, CancellationToken.None);
             return;
         }
@@ -339,11 +338,13 @@
         if (logFiles.Count > 0)
         {
             _dropError = null;
-            const long maxLogBytes = 500L * 1024 * 1024;
             // One call for the whole set, and the streams are opened lazily as each file's turn
             // comes: enqueueing them one by one re-sorted everything already loaded once per file.
+            // The declared sizes go along, so the guardrail can judge the drop before any of it
+            // is spooled to a temp file.
             var sources = logFiles
-                .Select(f => (f.Name, Open: new Func<Stream>(() => f.OpenReadStream(maxLogBytes))))
+                .Select(f => (f.Name, f.Size,
+                              Open: new Func<Stream>(() => f.OpenReadStream(LogStore.MaxUploadFileBytes))))
                 .ToList();
 
             await Store.EnqueueFromStreamsAsync(sources, Store.IncludeDebug, CancellationToken.None);

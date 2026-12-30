@@ -207,3 +207,9 @@ document.addEventListener('pointerdown', (e) => {
     document.addEventListener('pointerup', up);
     document.addEventListener('pointercancel', up);
 });
+
+// Collapses the mobile navigation (the checkbox toggler) after a menu tap.
+window.collapseNavMenu = () => {
+    const toggler = document.querySelector('.navbar-toggler');
+    if (toggler) toggler.click();
+};

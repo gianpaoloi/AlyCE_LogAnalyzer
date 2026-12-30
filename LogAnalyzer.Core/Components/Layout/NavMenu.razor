@@ -17,7 +17,7 @@
 
 <input type="checkbox" title="@(L["nav.navigationMenu"])" class="navbar-toggler" />
 
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+<div class="nav-scrollable" @onclick="CollapseNav">
     @* Two groups, because the pages answer two different questions: the first three work on a set of
        files already on disk, the last two on events arriving right now. Plain headings rather than
        collapsible sections — five items never need folding away, and a nav item that hides itself is
@@ -135,6 +135,10 @@
             // nothing left to re-render and nothing to tell anyone about.
         }
     }
+
+    /// <summary>Collapses the mobile navigation after a tap. A Blazor handler, not an inline
+    /// <c>onclick</c> attribute, so the web host's CSP can forbid inline script.</summary>
+    private async Task CollapseNav() => await JS.InvokeVoidAsync("collapseNavMenu");
 
     private async Task ShowUpdate()
     {

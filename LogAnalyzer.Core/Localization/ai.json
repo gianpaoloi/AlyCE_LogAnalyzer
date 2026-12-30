@@ -668,5 +668,6 @@
     "en": "Share of answers by model",
     "it": "Quota delle risposte per modello",
     "sq": "Pjesa e përgjigjeve sipas modelit"
-  }
+  },
+  "ai.secretFallbackWarning": { "en": "Saved API keys are not protected by the operating system keyring on this computer: the keyring was unavailable, so they use fallback protection whose keys are not encrypted at rest. Anyone who can read this computer's files and database could recover them. Start a desktop session with a keyring and save the provider again to protect the key.", "it": "Le chiavi API salvate non sono protette dal portachiavi del sistema operativo su questo computer: il portachiavi non era disponibile, quindi usano una protezione di riserva le cui chiavi non sono cifrate a riposo. Chi può leggere file e database di questo computer potrebbe recuperarle. Avvia una sessione desktop con portachiavi e salva di nuovo il provider per proteggere la chiave.", "sq": "Çelësat API të ruajtur nuk mbrohen nga portofoli i çelësave i sistemit operativ në këtë kompjuter: portofoli nuk ishte i disponueshëm, prandaj përdorin mbrojtje rezervë çelësat e së cilës nuk janë të enkriptuar në pushim. Kushdo që mund të lexojë skedarët dhe bazën e të dhënave të këtij kompjuteri mund t'i rikuperojë. Nis një sesion desktop me portofol çelësash dhe ruaj përsëri ofruesin për të mbrojtur çelësin." }
 }

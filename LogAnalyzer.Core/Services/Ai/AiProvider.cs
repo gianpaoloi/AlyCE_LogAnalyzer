@@ -49,6 +49,10 @@ public sealed record AiSettings(AiProviderKind Kind, string BaseUrl, string Mode
     {
         if (!Uri.TryCreate(BaseUrl?.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
             return "Enter the address of the provider, starting with https:// (or http:// for a local server).";
+        // Credentials do not belong in the address: they would be copied into logs, error
+        // messages and saved settings next to the host name. The key has its own field.
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+            return "Remove the user name and password from the provider address; put the API key in the API key field instead.";
         if (string.IsNullOrWhiteSpace(Model)) return "Enter the model name.";
         if (KeyRequired && !HasKey) return "Enter the API key.";
         // The key is a credential: it must not travel in clear text to a remote host.
@@ -89,6 +93,21 @@ public static class AiEndpoints
     /// "https://host/v1" both give "https://host/v1".
     /// </summary>
     public static string V1(string baseUrl) => Root(baseUrl) + "/v1";
+
+    /// <summary>
+    /// Scheme, host and port of an address, for logs and error messages — never the userinfo
+    /// (<c>user:password@</c>) an address may carry, and never the path, which can hold a token.
+    /// An address that does not parse is reported as invalid rather than quoted back.
+    /// </summary>
+    public static string DescribeAuthority(string? baseUrl)
+    {
+        if (!Uri.TryCreate(baseUrl?.Trim(), UriKind.Absolute, out var uri))
+            return "(invalid address)";
+        var host = uri.HostNameType == UriHostNameType.IPv6 ? $"[{uri.Host}]" : uri.Host;
+        return uri.IsDefaultPort
+            ? $"{uri.Scheme}://{host}"
+            : $"{uri.Scheme}://{host}:{uri.Port}";
+    }
 }
 
 /// <summary>
@@ -185,10 +204,7 @@ public static class AiFailure
 
         if (settings is not null)
         {
-            var host = Uri.TryCreate(settings.BaseUrl?.Trim(), UriKind.Absolute, out var uri)
-                ? uri.GetLeftPart(UriPartial.Authority)
-                : settings.BaseUrl ?? "(no address)";
-            lines.Add($"Address: {host}. Model: {settings.Model}.");
+            lines.Add($"Address: {AiEndpoints.DescribeAuthority(settings.BaseUrl)}. Model: {settings.Model}.");
         }
 
         if (!string.IsNullOrWhiteSpace(providerDetail))
@@ -200,11 +216,17 @@ public static class AiFailure
         return string.Join("\n", lines);
     }
 
-    private static string Clean(string text, AiSettings? settings)
+    /// <summary>
+    /// Text quoted from a provider or an exception chain, made safe to show and to log: the
+    /// configured key is removed wherever it appears, and the general redactor masks anything
+    /// else secret-shaped (tokens, credentials in a URL, …) the provider may have echoed.
+    /// </summary>
+    internal static string Clean(string text, AiSettings? settings)
     {
         var value = text.Trim();
         if (settings?.ApiKey is { Length: >= 4 } key)
             value = value.Replace(key, "[key hidden]", StringComparison.Ordinal);
+        value = AiRedactor.Redact(value).Text;
         return value.Length > MaxDetailChars ? value[..MaxDetailChars] + "…" : value;
     }
 

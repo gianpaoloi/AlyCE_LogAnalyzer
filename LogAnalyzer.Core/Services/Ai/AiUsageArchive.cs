@@ -31,11 +31,13 @@ public sealed class AiUsageArchive
     {
         if (events.Count == 0) return;
 
-        Directory.CreateDirectory(_folder);
+        PrivateFiles.EnsurePrivateDirectory(_folder);
         var entryName = $"ai_usage_event_{nowUtc:yyyyMMdd_HHmmss_fffffff}.csv";
         var csv = BuildCsv(events);
 
-        using var stream = new FileStream(ZipPathFor(nowUtc), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var zipPath = ZipPathFor(nowUtc);
+        using var stream = new FileStream(zipPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        PrivateFiles.RestrictFile(zipPath);
         using var zip = new ZipArchive(stream, stream.Length == 0 ? ZipArchiveMode.Create : ZipArchiveMode.Update);
         var entry = zip.CreateEntry(entryName, CompressionLevel.Optimal);
         using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
@@ -61,11 +63,17 @@ public sealed class AiUsageArchive
         return builder.ToString();
     }
 
-    /// <summary>Quotes a CSV field when it holds a comma, a quote or a line break, doubling any quotes inside it.</summary>
+    /// <summary>
+    /// Quotes a CSV field when it holds a comma, a quote or a line break, doubling any quotes
+    /// inside it, and defuses a leading formula character the same way the log export does:
+    /// provider and model names come from configuration a database import can replace.
+    /// </summary>
     private static string Field(string? value)
     {
         if (string.IsNullOrEmpty(value)) return "";
-        return value.IndexOfAny([',', '"', '\r', '\n']) < 0 ? value : "\"" + value.Replace("\"", "\"\"") + "\"";
+        var escape = LogExport.LooksLikeFormula(value);
+        if (!escape && value.IndexOfAny([',', '"', '\r', '\n']) < 0) return value;
+        return "\"" + (escape ? "'" : "") + value.Replace("\"", "\"\"") + "\"";
     }
 
     private static string FormatUtc(DateTime value) =>
