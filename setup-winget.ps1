@@ -4,9 +4,10 @@
 
 .DESCRIPTION
     Run this after the GitHub Release for a version is published, because only then do the installer
-    URL and its SHA256 exist. The version is optional:
+    URL and its SHA256 exist. With no arguments (or -h) it prints this help and changes nothing:
 
-        ./setup-winget.ps1            the latest published (non-draft, non-prerelease) GitHub Release
+        ./setup-winget.ps1 -h         this help
+        ./setup-winget.ps1 -Latest    the latest published (non-draft, non-prerelease) GitHub Release
         ./setup-winget.ps1 1.2.3      that specific version; it must be MAJOR.MINOR.PATCH[-suffix] and
                                       a published release with the installer asset must exist for it
 
@@ -29,8 +30,16 @@
     memory first.
 
 .PARAMETER Version
-    Optional. The version to create the manifests for, with or without a leading "v". When omitted,
-    the latest published GitHub Release of the origin repository is used.
+    Optional. The version to create the manifests for, with or without a leading "v". When omitted
+    (with any other switch, e.g. -WhatIf or -Latest), the latest published GitHub Release of the
+    origin repository is used. With no arguments at all, help is printed instead.
+
+.PARAMETER Latest
+    Use the latest published GitHub Release explicitly. This is the old no-argument behaviour,
+    now opt-in so that running the script bare prints help instead of submitting anything.
+
+.PARAMETER Help
+    Print this help and exit without changing anything. Alias: -h. --help is accepted too.
 
 .PARAMETER NoPullRequest
     Only edit the manifests in the working tree: no branch, commit, push or pull request here.
@@ -58,8 +67,12 @@
     Preview every step for the latest release; downloads the installer, writes and submits nothing.
 
 .EXAMPLE
-    ./setup-winget.ps1
+    ./setup-winget.ps1 -Latest
     Do everything for the latest release: manifests, pull request here, pull request on winget-pkgs.
+
+.EXAMPLE
+    ./setup-winget.ps1 -h
+    Print help and exit. Running with no arguments does the same.
 
 .EXAMPLE
     ./setup-winget.ps1 1.2.3 -NoSubmit
@@ -76,11 +89,34 @@ param(
 
     [switch] $NoSubmit,
 
-    [switch] $Force
+    [switch] $Force,
+
+    [switch] $Latest,
+
+    [Alias('h')]
+    [switch] $Help,
+
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]] $RemainingArguments
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+
+# Help first, before any validation or file access: -h/-Help/--help, or no arguments at all,
+# prints the full comment-based help and exits successfully without changing anything. Bare
+# invocation used to mean "latest release, do everything"; that is now the explicit -Latest.
+if ($Help -or $PSBoundParameters.Count -eq 0 -or
+    ($RemainingArguments -contains '--help')) {
+    Get-Help $PSCommandPath -Full | Out-String -Width 120 | Write-Host
+    return
+}
+if ($RemainingArguments) {
+    throw "Unexpected argument(s): $($RemainingArguments -join ' '). Run with -h for usage."
+}
+if ($Latest -and -not [string]::IsNullOrWhiteSpace($Version)) {
+    throw "Pass either a version or -Latest, not both. Run with -h for usage."
+}
 
 $PullRequest = -not $NoPullRequest
 $Submit = -not $NoSubmit
