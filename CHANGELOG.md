@@ -11,6 +11,24 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Fixed
 
+- **Security hardening (audit Phase 2).** Inputs now carry generous but hard ceilings with
+  explicit errors instead of silent truncation: Grafana Loki pages/downloads, UDP network log
+  rate and buffers, uploaded files/ZIPs (the load guardrail is judged before anything is
+  spooled to disk), AI provider answers and the update download. `ala anonymize` no longer
+  copies nested ZIPs or unmatched entries in clear without naming them (nested ZIPs fail the
+  run), and output entry names are made safe. Regex timeout budgets are enforced consistently
+  in Explorer and Live (a suspended Live filter is declared in the UI and passes entries
+  unfiltered). The AI/feedback redactor also masks JWTs, common API-key shapes, PEM private
+  keys and URL credentials; feedback logs are masked before entering the report and the
+  environment is no longer included by default. When secrets fall back to unencrypted-at-rest
+  storage on Linux/macOS the app now warns in the UI; rotated/removed secrets are deleted
+  from the OS keyring; API-key headers are stripped on cross-host AI redirects; logs no longer
+  carry URL userinfo. Importing a configuration database or a language now shows a diff of
+  the sensitive contents (providers, update repository, prompts, translations) and asks for
+  explicit confirmation. Data files are owner-only (0600) on Unix, CSV export neutralizes
+  formula-leading cells completely, the web host sends security headers (CSP included), and
+  Blazor circuits/SignalR messages are bounded.
+
 - **Security hardening (audit Fase 1).** The loopback web host now accepts only loopback-host,
   same-origin requests and, when started from the launcher, a random per-launch access token —
   a malicious web page or another local user can no longer drive it. Markdown rendering no

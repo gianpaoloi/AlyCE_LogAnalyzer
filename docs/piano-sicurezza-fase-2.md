@@ -23,8 +23,27 @@
 ## Status
 
 - [x] Plan published
-- [ ] Block 1 — input caps
-- [ ] Block 2 — regex/redaction
-- [ ] Block 3 — secrets
-- [ ] Block 4 — import/local data/headers/SignalR
-- [ ] Test suite base vs branch, changelog, report
+- [x] Block 1 — input caps
+- [x] Block 2 — regex/redaction
+- [x] Block 3 — secrets
+- [x] Block 4 — import/local data/headers/SignalR
+- [x] Test suite base vs branch, changelog, report
+
+## Result (2026-12-30)
+
+- All four blocks implemented and pushed incrementally on this branch.
+- Tests (in-process runner, same method): base `main` (Phase 1 merged) 915 pass / 8 fail /
+  2 unsupported -> branch 998 pass / 8 fail / 2 unsupported (+83 new tests). The 8 failures
+  are identical on base and branch: 6 UDP socket tests (`Permission denied` in the sandbox),
+  1 sample-corpus path artifact, 1 runner constructor artifact.
+- Build Release, 0 warnings: Core, Tests, web host. MAUI/Windows installer code changed but
+  not compiled here (no Windows workload).
+- Declared residuals: DB export still includes sealed secrets (stronger warning only, no
+  "exclude secrets" option yet); update installer handle still released after launch
+  (mitigated by a random per-download directory); redactor is best-effort; keyring deletion
+  is best-effort and pre-existing orphans cannot be enumerated; CSP verified by curl, not in
+  an interactive browser; SignalR receive cap lowered 10 MB -> 4 MB (very large pastes now
+  fail); real macOS Keychain / Linux libsecret deletion unverified.
+- Language: plan, comments and changelog in English; new UI strings in en/it/sq; no in-app
+  documentation needed changes. Existing Italian repository documentation outside this
+  scope (audit report, Phase 1 plan, Linux/macOS guide, multiplatform plan) remains Italian.
