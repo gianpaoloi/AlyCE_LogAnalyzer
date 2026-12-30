@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Markdig;
+using Markdig.Extensions.GenericAttributes;
 
 namespace LogAnalyzer.Services;
 
@@ -15,13 +16,33 @@ namespace LogAnalyzer.Services;
 /// </summary>
 public static class SafeMarkdown
 {
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions()
-        .DisableHtml()
-        .Build();
+    private static readonly MarkdownPipeline Pipeline = BuildPipeline();
+
+    private static MarkdownPipeline BuildPipeline()
+    {
+        var builder = new MarkdownPipelineBuilder()
+            .UseAdvancedExtensions()
+            .DisableHtml();
+
+        // UseAdvancedExtensions includes GenericAttributes, which writes arbitrary
+        // {name=value} attributes into the rendered tag. DisableHtml does not stop it,
+        // because it is not raw HTML: ![x](https://a/404){onerror=alert(1)} would render
+        // an <img> carrying an onerror handler, and the result is inserted as markup.
+        // Nothing in the app relies on author-supplied attributes, so the extension goes.
+        builder.Extensions.TryRemove<GenericAttributesExtension>();
+
+        return builder.Build();
+    }
 
     /// <summary>Matches an <c>href</c> or <c>src</c> attribute as Markdig writes it, with double quotes.</summary>
     private static readonly Regex UrlAttribute = new(@"\b(href|src)=""([^""]*)""", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Matches an event-handler attribute (<c>onerror=…</c> and friends) as a renderer would write it.
+    /// Defence in depth behind removing GenericAttributes: no rendered tag may carry a handler,
+    /// whatever extension or future pipeline change produced it.
+    /// </summary>
+    private static readonly Regex EventAttribute = new(@"\s+on[a-z]+\s*=\s*""[^""]*""", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>Whitespace and control characters, which browsers ignore inside a URL scheme.</summary>
     private static readonly Regex Invisible = new(@"[\s\x00-\x1F\x7F]+", RegexOptions.Compiled);
@@ -41,7 +62,7 @@ public static class SafeMarkdown
 
     /// <summary>Replaces each link or image target that uses a scheme outside its allowed set.</summary>
     internal static string Neutralise(string html) =>
-        UrlAttribute.Replace(html, match =>
+        UrlAttribute.Replace(EventAttribute.Replace(html, string.Empty), match =>
         {
             var isLink = match.Groups[1].Value.Equals("href", StringComparison.OrdinalIgnoreCase);
             var allowed = isLink ? LinkSchemes : ImageSchemes;
