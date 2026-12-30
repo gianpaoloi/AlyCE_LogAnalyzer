@@ -56,8 +56,19 @@
 
 ## Status
 
-- [ ] Plan published
-- [ ] setup-winget.ps1: open-PR guard, ReleaseDate/ReleaseNotesUrl, idempotent submit
-- [ ] set-version.ps1: regex, gh auth, base-branch guard
-- [ ] Docs: winget-readme.md, README release section
-- [ ] Verification
+- [x] Plan published
+- [x] setup-winget.ps1: open-PR guard, ReleaseDate/ReleaseNotesUrl, idempotent submit
+- [x] set-version.ps1: regex, gh auth, base-branch guard
+- [x] Docs: winget-readme.md, README release section
+- [x] Verification
+
+## Verification (2026-12-30)
+
+- Version regex simulated against accepted/rejected shapes (leading zeros and
+  malformed suffixes rejected, `1.3.0-rc1` accepted); manifest edit patterns
+  matched against the current manifests.
+- `pwsh` is not available in the agent environment, so no PowerShell parse or
+  `-WhatIf` run was possible here. On Windows before the next release:
+  `./set-version.ps1 <version> -WhatIf` and `./setup-winget.ps1 -WhatIf`
+  (the latter should name the still-open winget-pkgs PR as a warning).
+- No real submission, tag or release was performed.
