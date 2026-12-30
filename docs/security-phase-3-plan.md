@@ -50,9 +50,20 @@
 
 ## Status
 
-- [ ] Plan published
-- [ ] D3/D4 packages, global.json, nuget.config, lock files, Dependabot
-- [ ] WebView2 bootstrapper verification in setup.iss
-- [ ] Workflow patch (locked restore, persist-credentials, toolchain pins, conditional signing)
-- [ ] Signing options/costs + manual steps documented
-- [ ] Build/restore verification and test counts vs base
+- [x] Plan published (`7b37fa7`)
+- [x] D3/D4 packages, global.json, nuget.config, lock files, Dependabot (`9f39d0d`). Microsoft
+  packages aligned to 10.0.16 (Logging, Logging.Debug, Data.Sqlite, ProtectedData; Validation
+  already was). Lock files generated for Core, web host, Cli, Tests, Benchmarks and verified with
+  a locked-mode restore; MAUI lock file still needs a Windows/MAUI-workload restore (opt-out in
+  its csproj until then).
+- [x] WebView2 bootstrapper verification in setup.iss (`a58afd2`): Authenticode status Valid +
+  signer Microsoft Corporation, fail closed. Inno Setup compilation not verified here (no ISCC).
+- [x] Workflow patch in `docs/security-phase-3/` (locked restore, persist-credentials,
+  runner/SDK pins, release environment, conditional signing). YAML parses; no run has proven it.
+  Required-check names change with the runner matrix: ruleset update documented in the README.
+- [x] Signing options/costs + manual steps documented in `docs/security-phase-3/README.md`
+  (Azure Artifact Signing eligibility caveat for an individual in Italy, OV/EV, Apple).
+- [x] Build/restore verification: locked restore OK; Tests project builds Release with
+  0 warnings on this branch. `dotnet test` cannot connect to the testhost in this sandbox
+  (same limitation as Phases 1-2), so no test counts; no application code changed in Phase 3,
+  only package versions, build configuration, installer script and docs.
