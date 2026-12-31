@@ -150,8 +150,8 @@ else
                     @* Two rows: search and actions first, view options (columns, duplicate
                        grouping, AI ask) second, so no control is squeezed or hidden by wrapping. *@
                     <RadzenStack Orientation="Orientation.Vertical" Gap="0.6rem">
-                    @* Row 1 filters the rows; row 2 shapes the view (columns, grouping, loggers)
-                       and holds the data actions (anonymize, download) at the right edge. *@
+                    @* Row 1 filters the rows and holds the data actions (anonymize, download) at the right edge;
+                       row 2 shapes the view (columns, grouping, loggers). *@
                     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
                         <RadzenTextBox @bind-Value="State.ExplorerText" @bind-Value:after="QueueApply" Placeholder="@(L["explorer.searchMessage"])"
                                        title="@(L["explorer.searchSyntax"])" style="min-width:220px" />
@@ -162,6 +162,16 @@ else
                         <RadzenButton Text="@(L["explorer.reset"])" Icon="clear" Click="Reset" ButtonStyle="ButtonStyle.Light" title="@(L["explorer.reset.tip"])" />
                         <RadzenButton Text="@(L["ai.query.button"])" Icon="auto_awesome" ButtonStyle="ButtonStyle.Primary"
                                       Size="ButtonSize.Small" Click="OpenAi" Disabled="@(!_aiReady)" title="@(L["explorer.ask.tip"])" />
+                        <div style="margin-left:auto"></div>
+                        <RadzenButton Text="@(L["explorer.anonymize"])" Icon="visibility_off" Click="AnonymizeLoaded" ButtonStyle="ButtonStyle.Warning"
+                                      Disabled="@(Store.DatasetAnonymized || Store.IsLoading)" title="@(L["explorer.anonymize.tip"])" />
+                        <RadzenSplitButton Text="@(L["explorer.download"])" Icon="download" Click="OnDownload" ButtonStyle="ButtonStyle.Success" title="@(L["explorer.download.tip"])"
+                                           Disabled="@(_filtered.Count == 0)">
+                            <ChildContent>
+                                <RadzenSplitButtonItem Text="CSV (.csv)" Value="csv" />
+                                <RadzenSplitButtonItem Text="@(L["explorer.logLines"])" Value="json" />
+                            </ChildContent>
+                        </RadzenSplitButton>
                     </RadzenStack>
                     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap" class="rz-mt-2">
                         <RadzenDropDown @bind-Value="State.ExplorerColumns" Multiple="true" AllowClear="true" Chips="true"
@@ -182,16 +192,6 @@ else
                         <RadzenButton Icon="account_tree" Text="@(State.ExplorerShowLoggers ? L["explorer.hideLoggers"] : L["explorer.loggers"])"
                                       Click="@(() => State.ExplorerShowLoggers = !State.ExplorerShowLoggers)" ButtonStyle="ButtonStyle.Secondary"
                                       title="@(L["explorer.loggers.tip"])" />
-                        <div style="margin-left:auto"></div>
-                        <RadzenButton Text="@(L["explorer.anonymize"])" Icon="visibility_off" Click="AnonymizeLoaded" ButtonStyle="ButtonStyle.Warning"
-                                      Disabled="@(Store.DatasetAnonymized || Store.IsLoading)" title="@(L["explorer.anonymize.tip"])" />
-                        <RadzenSplitButton Text="@(L["explorer.download"])" Icon="download" Click="OnDownload" ButtonStyle="ButtonStyle.Success" title="@(L["explorer.download.tip"])"
-                                           Disabled="@(_filtered.Count == 0)">
-                            <ChildContent>
-                                <RadzenSplitButtonItem Text="CSV (.csv)" Value="csv" />
-                                <RadzenSplitButtonItem Text="@(L["explorer.logLines"])" Value="json" />
-                            </ChildContent>
-                        </RadzenSplitButton>
                     </RadzenStack>
                     <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-mt-1">@L["explorer.filterHint"]</RadzenText>
                     </RadzenStack>
