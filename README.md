@@ -396,6 +396,10 @@ also materialises message signatures, roughly doubles-to-triples that first pass
 tables by rows, duplicate share, key, sort and warm/cold:
 [`docs/deduplication-benchmarks-2026-12.md`](docs/deduplication-benchmarks-2026-12.md).
 
+![Duplicate grouping time by duplicate share](docs/benchmarks/dedup-grouping-time.svg)
+
+![Duplicate grouping allocations by duplicate share](docs/benchmarks/dedup-grouping-allocations.svg)
+
 ### Re-run the benchmarks locally
 
 You need Git and the .NET SDK band pinned in [`global.json`](global.json) (currently 10.0.405) —

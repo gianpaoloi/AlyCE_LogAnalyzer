@@ -42,7 +42,13 @@ dotnet run -c Release --project LogAnalyzer.Benchmarks -- --filter "*Deduplicati
 ## Warm grouping (signatures already materialised)
 
 Repeat Explorer query / Live regroup: lazy signature and short-message caches are warm.
-Median ms / allocated MB per grouping pass.
+Median ms / allocated MB per grouping pass. Charts show the warm `similar-first`
+series by rows and duplicate share (log scale, because the 1,000,000-row line would
+flatten the others on a linear axis); grouping off measured ~0 ms / 0 MB.
+
+![Duplicate grouping time by duplicate share](benchmarks/dedup-grouping-time.svg)
+
+![Duplicate grouping allocations by duplicate share](benchmarks/dedup-grouping-allocations.svg)
 
 
 ### 10,000 rows
