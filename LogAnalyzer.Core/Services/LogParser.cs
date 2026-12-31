@@ -78,6 +78,30 @@ public sealed class LogParser
 
     /// <summary>When set, message, company and user name are anonymized as each line is parsed. May be shared between parsers.</summary>
     public LogAnonymizer? Anonymizer { get; set; }
+
+    // Anonymized thread/cid/logger values, remembered per parser: the same few values
+    // repeat on every line, and a plain dictionary here avoids three contended
+    // concurrent-dictionary lookups per line in the shared anonymizer when several
+    // workers parse at once. Reset whenever the anonymizer instance changes, since a
+    // different instance may map the same value to a different stand-in.
+    private readonly Dictionary<string, string> _anonFields = new(StringComparer.Ordinal);
+    private LogAnonymizer? _anonFieldsFor;
+    private const int MaxAnonFields = 4096;
+
+    private string? AnonField(LogAnonymizer anonymizer, string? value)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length > 256) return anonymizer.Field(value);
+        if (!ReferenceEquals(_anonFieldsFor, anonymizer))
+        {
+            _anonFields.Clear();
+            _anonFieldsFor = anonymizer;
+        }
+        if (_anonFields.TryGetValue(value, out var hit)) return hit;
+        var result = anonymizer.Field(value) ?? "";
+        if (_anonFields.Count < MaxAnonFields) _anonFields[value] = result;
+        return result;
+    }
+
     private string? _anonSourceIn;
     private string _anonSourceOut = "";
 
@@ -122,9 +146,9 @@ public sealed class LogParser
             message = anonymizer.Text(message, username);
             company = anonymizer.Company(company);
             environment = anonymizer.Environment(environment);
-            threadId = anonymizer.Field(threadId);
-            cid = anonymizer.Field(cid);
-            logger = anonymizer.Field(logger);
+            threadId = AnonField(anonymizer, threadId);
+            cid = AnonField(anonymizer, cid);
+            logger = AnonField(anonymizer, logger);
             username = anonymizer.User(username);
 
             // The source name (file names inside a ZIP often carry the customer) is the same for a whole file, so it is cached.

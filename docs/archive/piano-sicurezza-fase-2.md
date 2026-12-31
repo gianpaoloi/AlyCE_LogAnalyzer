@@ -1,8 +1,10 @@
+> **Archived 2026-12-31.** Implemented or superseded; kept as a historical record. See the [documentation index](../README.md).
+
 # Security fixes plan — Phase 2 (input and secrets hardening)
 
 - **Base:** `main` @ `99a7fcb` (Phase 1 merged with PR #47 on 2026-12-30; branch `fix/sicurezza-fase-1` no longer exists on the remote, so no stacking: this branch starts from `main`).
 - **Branch:** `fix/sicurezza-fase-2` — no PR (maintainer's decision), `main` untouched.
-- **Source:** `docs/audit-sicurezza-2026-12.md`, section "Phase 2 — input and secrets hardening".
+- **Source:** `docs/archive/audit-sicurezza-2026-12.md`, section "Phase 2 — input and secrets hardening".
 - **Changelog:** app/installer fixes only, under Unreleased.
 - **Language:** repository documentation and code comments in English (standing rule, 2026-12-30); in-app documentation (QUICK-INFO, in-app help) and localized UI strings stay in the three languages en/it/sq — any Phase 2 fix touching in-app docs updates all three. Existing Italian repository documentation outside this scope is not translated here.
 

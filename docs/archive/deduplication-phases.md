@@ -1,3 +1,5 @@
+> **Archived 2026-12-31.** Implemented or superseded; kept as a historical record. See the [documentation index](../README.md).
+
 # Deduplication phases
 
 Status overview for duplicate grouping in AlyCE Log Analyzer. This file is

@@ -583,4 +583,4 @@ Punti di decisione restanti: applicare la patch workflow e aprire la PR della
 Fase A; domanda reale Linux/macOS prima dello spike Fase B; account Apple
 Developer e packaging Linux prima della Fase C (§Domande aperte). Aggiornare
 questo file man mano che le fasi avanzano, come fatto per
-`docs/piano-guardrail-ricerca.md`.
+`docs/archive/piano-guardrail-ricerca.md`.

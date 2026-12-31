@@ -1,9 +1,28 @@
 # Anonymizer cost: benchmarks
 
 What the **Anonymize** option costs while loading, measured with [BenchmarkDotNet](https://benchmarkdotnet.org/)
-(project `LogAnalyzer.Benchmarks`). The figures are indicative: they come from one laptop (Intel Core Ultra 7 265U,
-.NET 10, Release build), and the run-to-run spread is large for the bigger logs, so compare the ratios rather than
-the absolute numbers. For load, filter, triage and export by file size (1 – 500 MB) see [benchmarks.md](benchmarks.md).
+(project `LogAnalyzer.Benchmarks`). The figures are indicative and the run-to-run spread is large for the bigger
+logs, so compare the ratios rather than the absolute numbers. For load, filter, triage and export by file size
+(1 – 500 MB) see [benchmarks.md](benchmarks.md).
+
+## Execution environment
+
+Historical run behind the tables below — only what was recorded at the time:
+
+| Item | Recorded value |
+|---|---|
+| Host / CPU | One laptop, Intel Core Ultra 7 265U |
+| SDK / runtime | .NET 10 (exact SDK and runtime versions not recorded) |
+| Build | Release |
+| Harness | BenchmarkDotNet (version and job settings not recorded) |
+| Date, OS, RAM, core count, GC mode, storage | Not recorded — not reconstructed after the fact |
+
+The anonymizer on/off load was re-measured on 2026-12-31 on a different, fully recorded host (shared Linux VM,
+AMD EPYC 9D25, 4 logical CPUs visible with a 1.5-CPU quota, about 7.8 GiB RAM, Ubuntu 24.04.5 LTS,
+.NET SDK 10.0.405 / runtime 10.0.16, Release, BenchmarkDotNet 0.15.8, non-concurrent workstation GC); those
+numbers, corpus and method are in
+[parallel-parsing-benchmarks-2026-12.md](parallel-parsing-benchmarks-2026-12.md#environment-and-corpus) and are
+not mixed into the historical tables below.
 
 ## How the logs were built
 

@@ -1,8 +1,10 @@
+> **Archived 2026-12-31.** Implemented or superseded; kept as a historical record. See the [documentation index](../README.md).
+
 # Piano — Fix di sicurezza Fase 1 (pre-release)
 
 - **Base:** `main` @ `f0fe147` (verificato live il 2026-12-30)
 - **Branch:** `fix/sicurezza-fase-1` — `main` intatto, nessuna PR (decisione del maintainer)
-- **Fonte:** audit `docs/audit-sicurezza-2026-12.md`, sezione "Fase 1 — prima della prossima
+- **Fonte:** audit `docs/archive/audit-sicurezza-2026-12.md`, sezione "Fase 1 — prima della prossima
   release". Durante questo lavoro il report è stato mergiato su `main` con PR #46
   (`977a682`, solo documentazione): questo branch è basato su `f0fe147`, nessun overlap di
   codice, merge pulito atteso. Il report andrebbe aggiornato con lo stato delle fix.

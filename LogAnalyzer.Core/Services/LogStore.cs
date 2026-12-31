@@ -1148,6 +1148,33 @@ public sealed class LogStore
                 RaiseDataset();
             }
 
+            // Single-file range parsing publishes completed prefix ranges the same way:
+            // in file order, throttled, never a later range before an earlier one.
+            void OnPrefixCompleted(IReadOnlyList<IReadOnlyList<LogEntry>> prefixRanges)
+            {
+                lock (publishGate)
+                {
+                    // The ranges arrive unmerged on purpose: most completions are
+                    // throttled away here, and merging first would copy the whole
+                    // prefix for a publish that never happens.
+                    var prefixCount = prefixRanges.Sum(r => r.Count);
+                    var grown = prefixCount - publishedEntries;
+                    var due = stopwatch.Elapsed - lastPublishAt >= PartialPublishInterval;
+                    var meaningful = grown >= Math.Min(50_000, Math.Max(1, estimate.EstimatedEntries / 20));
+                    if (!due || !meaningful) return;
+
+                    var runs = new List<IReadOnlyList<LogEntry>>();
+                    if (append && previous.Entries.Count > 0) runs.Add(previous.Entries);
+                    runs.AddRange(prefixRanges);
+                    _data = BuildDataset(MergeInTimeOrder(runs), fileCount, path,
+                                         isPartial: true, expectedEntries: expected);
+                    publishedEntries = prefixCount;
+                    lastPublishAt = stopwatch.Elapsed;
+                    publishedPartial = true;
+                }
+                RaiseDataset();
+            }
+
             // Every load carries a hard cap on what it may actually keep. A restricted load
             // is capped near its confirmed estimate; an unrestricted one is capped by RAM,
             // because the estimate assumes a typical line length and a crafted log of
@@ -1169,7 +1196,7 @@ public sealed class LogStore
                 {
                     var parsed = ParseSources(sources, includeDebug, parallel,
                                               append ? previous.Entries.Count : 0, token, OnSourceCompleted, since,
-                                              keptFractions, budget);
+                                              keptFractions, budget, OnPrefixCompleted);
                     token.ThrowIfCancellationRequested();
 
                     // Both sides are already in time order, so appending is a merge rather than a
@@ -1273,7 +1300,8 @@ public sealed class LogStore
     private List<LogEntry> ParseSources(
         List<LoadSource> sources, bool includeDebug, bool parallel, long alreadyCounted, CancellationToken ct,
         Action<int, IReadOnlyList<LogEntry>>? onSourceCompleted = null, DateTime? since = null,
-        double[]? keptFractions = null, KeptEntryBudget? budget = null)
+        double[]? keptFractions = null, KeptEntryBudget? budget = null,
+        Action<IReadOnlyList<IReadOnlyList<LogEntry>>>? onPrefixCompleted = null)
     {
         var perSource = new IReadOnlyList<LogEntry>[sources.Count];
         var parsed = alreadyCounted;
@@ -1290,7 +1318,22 @@ public sealed class LogStore
             onSourceCompleted?.Invoke(index, perSource[index]);
         }
 
-        if (parallel && sources.Count > 1)
+        if (parallel && sources.Count == 1 &&
+            TryParseSingleSourceInRanges(sources[0], includeDebug, ct, since,
+                keptFractions is { Length: > 0 } ? keptFractions[0] : 1, budget,
+                batch =>
+                {
+                    Interlocked.Exchange(ref _entriesParsed, Interlocked.Add(ref parsed, batch));
+                    RaiseProgress();
+                },
+                onPrefixCompleted) is { } ranged)
+        {
+            perSource[0] = ranged;
+            Interlocked.Increment(ref _filesProcessed);
+            RaiseProgress();
+            onSourceCompleted?.Invoke(0, ranged);
+        }
+        else if (parallel && sources.Count > 1)
         {
             var options = new ParallelOptions
             {
@@ -1332,10 +1375,18 @@ public sealed class LogStore
     {
         // Sized by what the restriction is expected to keep, not by the whole source:
         // a window keeping a tenth of a huge file must not preallocate for all of it.
-        var list = new List<LogEntry>(
-            LoadLessEstimator.CapacityFor(source.SizeHint, keptFraction, MaxEstimatedCapacity));
-
+        var capacity = LoadLessEstimator.CapacityFor(source.SizeHint, keptFraction, MaxEstimatedCapacity);
         using var stream = source.Open();
+        return ParseStream(stream, source.Name, parser, includeDebug, ct, capacity,
+                           onBytesConsumed, since, budget);
+    }
+
+    private static IReadOnlyList<LogEntry> ParseStream(
+        Stream stream, string sourceName, LogParser parser, bool includeDebug, CancellationToken ct,
+        int capacity, Action<long>? onBytesConsumed = null, DateTime? since = null,
+        KeptEntryBudget? budget = null, Action<int>? onEntriesKept = null)
+    {
+        var list = new List<LogEntry>(capacity);
         using var lines = new Utf8LineReader(stream);
 
         var sinceCheck = 0;
@@ -1358,7 +1409,7 @@ public sealed class LogStore
                 }
             }
 
-            var entry = parser.TryParse(line, source.Name);
+            var entry = parser.TryParse(line, sourceName);
             if (entry is null) continue;
             if (!includeDebug && LogLevels.IsDebug(entry.Level)) continue;
             if (since is { } cutoff && entry.Time < cutoff) continue;
@@ -1366,19 +1417,222 @@ public sealed class LogStore
 
             // Report kept entries to the shared cap in batches: contention stays negligible
             // and the overshoot past the cap is at most one batch per worker.
-            if (budget is not null && ++keptSinceReport >= 1024)
+            if (++keptSinceReport >= 1024)
             {
-                budget.Add(keptSinceReport);
+                budget?.Add(keptSinceReport);
+                onEntriesKept?.Invoke(keptSinceReport);
                 keptSinceReport = 0;
             }
         }
 
         budget?.Add(keptSinceReport);
+        if (keptSinceReport > 0) onEntriesKept?.Invoke(keptSinceReport);
 
         var totalConsumed = lines.BytesConsumed;
         if (totalConsumed > reportedBytes) onBytesConsumed?.Invoke(totalConsumed - reportedBytes);
 
         return InTimeOrder(list);
+    }
+
+    // Single-file parallel parsing (priority plan Phase 1). Files below 64 MB stay
+    // sequential: before/after benchmarks (docs/parallel-parsing-benchmarks-2026-12.md)
+    // showed files just above the original 8 MB threshold loading slower in parallel
+    // (10 MB: +55-139%, 50 MB: +19% in the interleaved harness), while 100 MB and up
+    // gained. Internal and settable so equivalence tests can force tiny ranges on
+    // small corpora.
+    internal static long ParallelParseMinBytes = 64L * 1024 * 1024;
+    internal static long ParallelParseRangeBytes = 8L * 1024 * 1024;
+
+    // Mirrors Utf8LineReader.MaxLineBytes: a line longer than this is discarded whole by
+    // the sequential reader, so range alignment must never start inside one and parse
+    // its tail as a fresh line.
+    private const long MaxLineBytesForAlignment = 8L * 1024 * 1024;
+
+    /// <summary>
+    /// Parses one large seekable source as byte ranges aligned to line boundaries, one
+    /// worker per range, then merges the ranges in file order. Returns null when the
+    /// source is not eligible (small, non-seekable such as a ZIP entry, or one core),
+    /// leaving the sequential parser in charge. The guardrail budget is the load-wide
+    /// one shared by every worker, cancellation stops all of them, and completed
+    /// prefix ranges are published in order through <paramref name="onPrefixCompleted"/>.
+    /// </summary>
+    private IReadOnlyList<LogEntry>? TryParseSingleSourceInRanges(
+        LoadSource source, bool includeDebug, CancellationToken ct, DateTime? since,
+        double keptFraction, KeptEntryBudget? budget, Action<int> onEntriesKept,
+        Action<IReadOnlyList<IReadOnlyList<LogEntry>>>? onPrefixCompleted)
+    {
+        if (Environment.ProcessorCount <= 1) return null;
+
+        long length;
+        long[] starts;
+        using (var probe = source.Open())
+        {
+            if (!probe.CanSeek) return null;
+            length = probe.Length;
+            if (length < ParallelParseMinBytes) return null;
+
+            // More ranges than cores (up to four per core), scheduled by Parallel.For:
+            // with exactly one range per core the slowest range is the load time, and
+            // line cost varies enough (anonymizer hits, long exceptions) for that tail
+            // to waste a visible share of the gain. Extra ranges only add small lists;
+            // the merge copies the same references either way.
+            var ranges = (int)Math.Clamp(length / Math.Max(1, ParallelParseRangeBytes),
+                                         Environment.ProcessorCount, Environment.ProcessorCount * 4);
+            starts = new long[ranges];
+            for (var i = 1; i < ranges; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                starts[i] = AlignToLineStart(probe, length * i / ranges, length);
+            }
+        }
+
+        // Alignment can collapse neighbouring ranges (one enormous line); keep each
+        // distinct start once so the ranges still cover the file exactly once.
+        starts = starts.Distinct().OrderBy(x => x).ToArray();
+        if (starts.Length < 2) return null;
+
+        var perRange = new IReadOnlyList<LogEntry>?[starts.Length];
+        var prefixGate = new object();
+        var prefixDone = 0;
+
+        void ParseRange(int index, LogParser parser)
+        {
+            var start = starts[index];
+            var end = index + 1 < starts.Length ? starts[index + 1] : length;
+            var capacity = LoadLessEstimator.CapacityFor(
+                (long)((end - start) * keptFraction), 1, MaxEstimatedCapacity);
+            using var stream = source.Open();
+            stream.Seek(start, SeekOrigin.Begin);
+            using var bounded = new BoundedReadStream(stream, end - start);
+            perRange[index] = ParseStream(bounded, source.Name, parser, includeDebug, ct,
+                capacity, bytes => Interlocked.Add(ref _bytesRead, bytes), since, budget,
+                onEntriesKept);
+
+            if (onPrefixCompleted is null) return;
+            IReadOnlyList<LogEntry>[]? prefix = null;
+            lock (prefixGate)
+            {
+                // Publish only a completed prefix, never a later range before an
+                // earlier one, and only when the prefix actually grew. The ranges go
+                // unmerged: the caller throttles publishes and merges only then.
+                var done = 0;
+                while (done < perRange.Length && perRange[done] is not null) done++;
+                if (done > prefixDone && done < perRange.Length)
+                {
+                    prefixDone = done;
+                    prefix = perRange.Take(done).Cast<IReadOnlyList<LogEntry>>().ToArray();
+                }
+            }
+            if (prefix is not null) onPrefixCompleted(prefix);
+        }
+
+        var options = new ParallelOptions
+        {
+            CancellationToken = ct,
+            MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, starts.Length),
+        };
+        try
+        {
+            Parallel.For(0, starts.Length, options,
+                () => NewLoadParser(),
+                (index, _, parser) => { ParseRange(index, parser); return parser; },
+                _ => { });
+        }
+        catch (AggregateException ex) when (
+            ex.InnerExceptions.OfType<LoadLessLimitExceededException>().Any())
+        {
+            throw ex.InnerExceptions.OfType<LoadLessLimitExceededException>().First();
+        }
+        catch (AggregateException ex) when (
+            ex.InnerExceptions.All(e => e is OperationCanceledException))
+        {
+            throw new OperationCanceledException(ct);
+        }
+
+        return MergeInTimeOrder(perRange.Cast<IReadOnlyList<LogEntry>>().ToArray());
+    }
+
+    /// <summary>
+    /// First line start at or after <paramref name="nominal"/>: just past the next
+    /// newline, or the end of the file. When the line crossing the nominal offset is
+    /// longer than the reader's line ceiling, the sequential reader discards it whole,
+    /// so alignment likewise jumps past its end instead of starting inside it.
+    /// </summary>
+    private static long AlignToLineStart(Stream stream, long nominal, long length)
+    {
+        if (nominal <= 0) return 0;
+        if (nominal >= length) return length;
+
+        // Already at a line start?
+        stream.Seek(nominal - 1, SeekOrigin.Begin);
+        if (stream.ReadByte() == '\n') return nominal;
+
+        // Is the crossing line oversized? No newline in the ceiling-sized window
+        // behind the offset means it started more than a ceiling ago.
+        var windowStart = Math.Max(0, nominal - (MaxLineBytesForAlignment + 1));
+        if (windowStart > 0 && !ContainsNewline(stream, windowStart, nominal))
+            return SkipPastNextNewline(stream, nominal, length);
+
+        return SkipPastNextNewline(stream, nominal, length);
+    }
+
+    private static bool ContainsNewline(Stream stream, long from, long to)
+    {
+        var buffer = new byte[64 * 1024];
+        stream.Seek(from, SeekOrigin.Begin);
+        var remaining = to - from;
+        while (remaining > 0)
+        {
+            var read = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
+            if (read <= 0) return false;
+            if (buffer.AsSpan(0, read).IndexOf((byte)'\n') >= 0) return true;
+            remaining -= read;
+        }
+        return false;
+    }
+
+    private static long SkipPastNextNewline(Stream stream, long from, long length)
+    {
+        var buffer = new byte[64 * 1024];
+        stream.Seek(from, SeekOrigin.Begin);
+        var position = from;
+        while (position < length)
+        {
+            var read = stream.Read(buffer, 0,
+                (int)Math.Min(buffer.Length, length - position));
+            if (read <= 0) return length;
+            var newline = buffer.AsSpan(0, read).IndexOf((byte)'\n');
+            if (newline >= 0) return position + newline + 1;
+            position += read;
+        }
+        return length;
+    }
+
+    /// <summary>Read-only view over the next <c>length</c> bytes of a seeked stream: one parse range.</summary>
+    private sealed class BoundedReadStream(Stream inner, long total) : Stream
+    {
+        private long _remaining = total;
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => total;
+        public override long Position
+        {
+            get => total - _remaining;
+            set => throw new NotSupportedException();
+        }
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (_remaining <= 0) return 0;
+            var read = inner.Read(buffer, offset, (int)Math.Min(count, _remaining));
+            _remaining -= read;
+            return read;
+        }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
     }
 
     /// <summary>

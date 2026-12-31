@@ -9,7 +9,7 @@
     NU1015 (MAUI PackageReference without version) and NETSDK1147 naming the
     maui-tizen workload, even though this Windows-only project never needs tizen:
     the SDK suggests tizen because it is a workload that provides the missing MAUI
-    packs. See docs/maui-local-build-plan.md.
+    packs. See docs/archive/maui-local-build-plan.md.
 
     This script installs the SDK version from global.json and the maui-windows
     workload only (no tizen, no android/ios) into a user-local folder using

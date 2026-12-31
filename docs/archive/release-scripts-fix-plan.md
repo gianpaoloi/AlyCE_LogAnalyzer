@@ -1,3 +1,5 @@
+> **Archived 2026-12-31.** Implemented or superseded; kept as a historical record. See the [documentation index](../README.md).
+
 # Release scripts fix plan (set-version.ps1, setup-winget.ps1)
 
 - **Date:** 2026-12-30

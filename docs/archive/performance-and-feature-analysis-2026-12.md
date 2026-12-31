@@ -1,3 +1,5 @@
+> **Archived 2026-12-31.** Implemented or superseded; kept as a historical record. See the [documentation index](../README.md).
+
 # Performance and feature analysis — 2026-12-31
 
 Static analysis of `main` after deduplication Phase 2 merged (PR #64), the

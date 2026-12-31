@@ -1,3 +1,5 @@
+> **Archived 2026-12-31.** Implemented or superseded; kept as a historical record. See the [documentation index](../README.md).
+
 # Audit di sicurezza — AlyCE_LogAnalyzer (dicembre 2026)
 
 - **Data:** 2026-12-30

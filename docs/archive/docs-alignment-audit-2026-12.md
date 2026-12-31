@@ -1,3 +1,5 @@
+> **Archived 2026-12-31.** Implemented or superseded; kept as a historical record. See the [documentation index](../README.md).
+
 # Documentation alignment audit — 2026-12-30
 
 Static audit of `main@57dc3cc` (README, QUICK-INFO en/it/sq, `docs/`,
@@ -116,9 +118,9 @@ the plan below.
 ## Low / language debt
 
 - Italian pre-rule documents to translate or mark historical:
-  `docs/audit-sicurezza-2026-12.md`, `docs/piano-sicurezza-fase-1.md`,
+  `docs/archive/audit-sicurezza-2026-12.md`, `docs/archive/piano-sicurezza-fase-1.md`,
   `docs/esecuzione-linux-macos.md`, `docs/piano-multipiattaforma.md`,
-  `docs/piano-guardrail-ricerca.md`; unify `piano-*` vs `*-plan.md` names.
+  `docs/archive/piano-guardrail-ricerca.md`; unify `piano-*` vs `*-plan.md` names.
 - QUICK-INFO lows: portable ZIP tree omits `ala.exe`/`ala.cmd`; it/sq claim
   the page ships as README.txt (only English does); installer PATH task text
   mistranslated; version-copy description wrong; attestation/SmartScreen
