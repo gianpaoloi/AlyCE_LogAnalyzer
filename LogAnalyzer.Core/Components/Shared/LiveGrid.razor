@@ -1,4 +1,5 @@
 @inject Localizer L
+@inject PreferencesSettings Prefs
 
 @* The grid both live pages show: the same columns, the same header filters and the same logger
    panel, whether the entries came from a tailed file or from the network listener. Only the
@@ -57,16 +58,34 @@
                 </RadzenStack>
             </RadzenCard>
         }
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap" class="rz-mb-2">
+            <GroupingPicker Code="@_groupingCode" CodeChanged="OnGroupingCodeChanged"
+                            Sort="@_groupSort" SortChanged="OnGroupSortChanged" />
+            @if (_groupingKey is not null)
+            {
+                <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">@L["explorer.entriesGrouped", _groupedRows.ToString("N0"), _groupCount.ToString("N0")]</RadzenText>
+            }
+            @if (_groupingBusy)
+            {
+                <RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" ShowValue="false" ProgressBarStyle="ProgressBarStyle.Info" />
+                <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["explorer.grouping.busy"]</RadzenText>
+            }
+            @if (_groupingError is not null)
+            {
+                <RadzenText TextStyle="TextStyle.Caption" class="rz-text-danger">@_groupingError</RadzenText>
+            }
+        </RadzenStack>
         @* Data is a cached list, not a fresh one per render: it used to be rebuilt (under the
            buffer lock) on every single render, which also handed Radzen a new reference each time
-           and made it re-filter, re-sort and re-page the whole buffer. *@
-        <RadzenDataGrid Data="@Data" TItem="LogEntry" AllowPaging="true" PageSize="50"
+           and made it re-filter, re-sort and re-page the whole buffer. With grouping on, the rows are
+           the group representatives, regrouped off the UI thread when the snapshot is replaced. *@
+        <RadzenDataGrid Data="@_displayRows" TItem="LogEntry" AllowPaging="true" PageSize="50"
                         Density="Density.Compact" AllowSorting="true" AllowColumnResize="true"
                         RowSelect="@OnRowSelect"
                         PagerHorizontalAlign="HorizontalAlign.Center" ShowPagingSummary="true">
             <Columns>
                 @* Every filter lives in its column header, on one line — as in the Explorer. *@
-                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.time"])" Property="Time" Width="200px">
+                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.time"])" Property="Time" Width="170px">
                     <HeaderTemplate>
                         <div class="col-filter">
                             <span class="col-filter-title">@L["grid.time"]</span>
@@ -76,7 +95,7 @@
                     </HeaderTemplate>
                     <Template Context="e"><span class="mono">@e.Time.ToString("HH:mm:ss.fff")</span></Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.level"])" Property="Level" Width="200px" Filterable="false">
+                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.level"])" Property="Level" Width="190px" Filterable="false" TextAlign="TextAlign.Center">
                     <HeaderTemplate>
                         <div class="col-filter">
                             <span class="col-filter-title">@L["grid.level"]</span>
@@ -87,7 +106,7 @@
                     </HeaderTemplate>
                     <Template Context="e"><LevelBadge Level="@e.Level" /></Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="LogEntry" Title="@(EnvironmentTitle ?? L["grid.environment"])" Property="Environment" Width="240px" Filterable="false">
+                <RadzenDataGridColumn TItem="LogEntry" Title="@(EnvironmentTitle ?? L["grid.environment"])" Property="Environment" Width="240px" Filterable="false" TextAlign="TextAlign.Center">
                     <HeaderTemplate>
                         <div class="col-filter">
                             <span class="col-filter-title">@(EnvironmentTitle ?? L["grid.environment"])</span>
@@ -98,7 +117,7 @@
                         </div>
                     </HeaderTemplate>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.company"])" Property="Company" Width="220px" Filterable="false">
+                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.company"])" Property="Company" Width="150px" Filterable="false" TextAlign="TextAlign.Center">
                     <HeaderTemplate>
                         <div class="col-filter">
                             <span class="col-filter-title">@L["grid.company"]</span>
@@ -131,11 +150,20 @@
                         </div>
                     </HeaderTemplate>
                     <Template Context="e">
-                        @e.ShortMessage
-                        @if (e.HasStackTrace)
-                        {
-                            <RadzenBadge BadgeStyle="BadgeStyle.Danger" Text="@(L["grid.stack"])" class="rz-ml-1" />
-                        }
+                        @* One line: the text is cut with an ellipsis and its full value is on hover; the group
+                           badge (range on hover) sits at the end of the line. *@
+                        <div style="display:flex; align-items:center; gap:.4rem; min-width:0;">
+                            @if (GroupOf(e) is { Count: > 1 } group)
+                            {
+                                <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@($"x{group.Count:N0}")" style="flex:none;"
+                                             title="@L["explorer.groupRange", group.FirstSeen.ToString("MM-dd HH:mm:ss"), group.LastSeen.ToString("MM-dd HH:mm:ss")]" />
+                            }
+                            <span title="@e.Message" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@e.ShortMessage</span>
+                            @if (e.HasStackTrace)
+                            {
+                                <RadzenBadge BadgeStyle="BadgeStyle.Danger" Text="@(L["grid.stack"])" style="flex:none;" />
+                            }
+                        </div>
                     </Template>
                 </RadzenDataGridColumn>
             </Columns>
@@ -208,6 +236,134 @@
 
     private string? _selectedLogger;
 
+    // Duplicate grouping, rendered only: the buffer, its counters and the header filters see every row.
+    // Regrouped when the page hands over a new snapshot, which is the only time the rows change. The
+    // pass runs on the thread pool, as in the Explorer: on a large buffer grouping synchronously on
+    // every snapshot froze the page in micro-bursts while the tail was being watched. A newer
+    // snapshot (or a mode change) supersedes a pass still running; only the newest is applied, and
+    // until it lands the grid keeps showing the previous grouped rows.
+    private string _groupingCode = "off";
+    private string _groupSort = DuplicateGrouper.SortFirstSeen;
+    private DuplicateKey? _groupingKey;
+    private IEnumerable<LogEntry>? _groupedFrom;
+    private IEnumerable<LogEntry> _displayRows = Array.Empty<LogEntry>();
+    private Dictionary<(string Level, string Logger, string Text), LogEntryGroup> _groupByKey = new();
+    private int _groupedRows;
+    private int _groupCount;
+    /// <summary>True while a grouping pass runs on the thread pool; drives the spinner.</summary>
+    private bool _groupingBusy;
+    /// <summary>Declared grouping failure; the previous rows stay on screen while it shows.</summary>
+    private string? _groupingError;
+    /// <summary>Increments per request so only the newest pass is applied.</summary>
+    private int _groupSeq;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(Data, _groupedFrom)) _ = RegroupAsync();
+    }
+
+    /// <summary>One finished grouping pass: built off the UI thread, then applied on it.</summary>
+    private sealed record GroupingState(
+        DuplicateKey? Key,
+        List<LogEntry> DisplayRows,
+        Dictionary<(string Level, string Logger, string Text), LogEntryGroup> ByKey,
+        int Rows,
+        int Groups);
+
+    private static GroupingState BuildGrouping(IEnumerable<LogEntry> data, DuplicateKey key, string sort)
+    {
+        var rows = data as List<LogEntry> ?? data.ToList();
+        var groups = DuplicateGrouper.Sort(DuplicateGrouper.Group(rows, key), sort);
+        var byKey = new Dictionary<(string Level, string Logger, string Text), LogEntryGroup>(groups.Count);
+        foreach (var g in groups)
+            byKey[DuplicateGrouper.KeyOf(g.Representative, key)] = g;
+        return new(key, groups.Select(g => g.Representative).ToList(), byKey, rows.Count, groups.Count);
+    }
+
+    private async Task RegroupAsync()
+    {
+        var seq = ++_groupSeq;
+        var data = Data;
+        _groupedFrom = data;
+        var key = DuplicateGrouper.KeyForCode(_groupingCode);
+        if (key is not { } k)
+        {
+            _groupingKey = null;
+            _groupByKey = new();
+            _displayRows = data;
+            _groupedRows = 0;
+            _groupCount = 0;
+            _groupingBusy = false;
+            _groupingError = null;
+            return;
+        }
+
+        var sort = _groupSort;
+        _groupingBusy = true;
+        _groupingError = null;
+        StateHasChanged();
+        try
+        {
+            var state = await Task.Run(() => BuildGrouping(data, k, sort));
+            if (seq != _groupSeq) return;
+            _groupingKey = state.Key;
+            _displayRows = state.DisplayRows;
+            _groupByKey = state.ByKey;
+            _groupedRows = state.Rows;
+            _groupCount = state.Groups;
+        }
+        catch (Exception ex)
+        {
+            if (seq != _groupSeq) return;
+            _groupingError = L["explorer.grouping.failed", ex.Message];
+        }
+        finally
+        {
+            if (seq == _groupSeq)
+            {
+                _groupingBusy = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private LogEntryGroup? GroupOf(LogEntry e) =>
+        _groupingKey is { } key && _groupByKey.TryGetValue(DuplicateGrouper.KeyOf(e, key), out var group) ? group : null;
+
+    /// <summary>The group a row was merged into while grouping is on, for the detail dialog of the page.</summary>
+    public LogEntryGroup? GroupFor(LogEntry e) => GroupOf(e);
+
+    /// <summary>The grouping mode in use, as the dropdown shows it; empty when grouping is off.</summary>
+    public string GroupingModeName() => _groupingCode switch
+    {
+        "similar" => L["explorer.grouping.similar"],
+        "exact" => L["explorer.grouping.exact"],
+        "anyLogger" => L["explorer.grouping.anyLogger"],
+        _ => "",
+    };
+
+    private void OnGroupingCodeChanged(string code)
+    {
+        _groupingCode = code;
+        SavePreferences();
+        _ = RegroupAsync();
+    }
+
+    private void OnGroupSortChanged(string sort)
+    {
+        _groupSort = sort;
+        SavePreferences();
+        _ = RegroupAsync();
+    }
+
+    /// <summary>Remembered for both Live pages, which share this grid.</summary>
+    private void SavePreferences()
+    {
+        var current = Prefs.Current;
+        if (current.LiveGrouping == _groupingCode && current.LiveGroupSort == _groupSort) return;
+        Prefs.Save(current with { LiveGrouping = _groupingCode, LiveGroupSort = _groupSort });
+    }
+
     /// <summary>Advanced message rules, edited in place; the page rebuilds its snapshot on <see cref="RulesChanged"/>.</summary>
     [Parameter] public List<MessageRule> MessageRules { get; set; } = new();
     [Parameter] public EventCallback RulesChanged { get; set; }
@@ -218,12 +374,16 @@
 
     private IReadOnlyList<ModeChoice> ModeChoices = Array.Empty<ModeChoice>();
 
-    protected override void OnInitialized() =>
+    protected override void OnInitialized()
+    {
         ModeChoices = new List<ModeChoice>
         {
             new(MessageFilterMode.Include, L["explorer.adv.include"]),
             new(MessageFilterMode.Exclude, L["explorer.adv.exclude"]),
         };
+        _groupingCode = Prefs.Current.LiveGrouping;
+        _groupSort = Prefs.Current.LiveGroupSort;
+    }
 
     private string AdvancedText() =>
         MessageRules.Count == 0 ? L["explorer.advanced"] : $"{L["explorer.advanced"]} ({MessageRules.Count})";

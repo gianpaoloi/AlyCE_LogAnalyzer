@@ -35,6 +35,30 @@ public enum DuplicateKey
 /// </summary>
 public static class DuplicateGrouper
 {
+    /// <summary>Sort code for groups in the order they first appear (the default).</summary>
+    public const string SortFirstSeen = "first";
+
+    /// <summary>Sort code for the most frequent groups first.</summary>
+    public const string SortByCount = "count";
+
+    /// <summary>
+    /// The key a stored UI code stands for: "similar", "exact" or "anyLogger". Null for anything else,
+    /// which includes "off" — no grouping.
+    /// </summary>
+    public static DuplicateKey? KeyForCode(string? code) => code switch
+    {
+        "similar" => DuplicateKey.LevelLoggerSignature,
+        "exact" => DuplicateKey.LevelLoggerExactMessage,
+        "anyLogger" => DuplicateKey.LevelSignature,
+        _ => null,
+    };
+
+    /// <summary>Orders groups for display. Ties keep first-seen order, because the sort is stable.</summary>
+    public static IReadOnlyList<LogEntryGroup> Sort(IReadOnlyList<LogEntryGroup> groups, string sortCode) =>
+        sortCode == SortByCount
+            ? groups.OrderByDescending(g => g.Count).ToList()
+            : groups;
+
     /// <summary>The grouping key of one entry. Null fields normalise to empty string.</summary>
     public static (string Level, string Logger, string Text) KeyOf(
         LogEntry entry, DuplicateKey key = DuplicateKey.LevelLoggerSignature)

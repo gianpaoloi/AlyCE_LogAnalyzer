@@ -186,7 +186,7 @@
     <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">· @L["live.clickRow"]</RadzenText>
 </RadzenStack>
 
-<LiveGrid Data="@_buffer.Snapshot"
+<LiveGrid @ref="_liveGrid" Data="@_buffer.Snapshot"
           @bind-Levels="State.LiveLevels" @bind-Levels:after="OnDisplayFilterChanged"
           @bind-Environments="State.LiveEnvironments" @bind-Environments:after="OnDisplayFilterChanged"
           @bind-Companies="State.LiveCompanies" @bind-Companies:after="OnDisplayFilterChanged"
@@ -230,6 +230,9 @@
     /// long watch flat. Per page, so leaving and coming back starts from an empty grid.
     /// </summary>
     private LiveEntryBuffer _buffer = default!;
+
+    /// <summary>The grid, asked which group a row belongs to when its detail opens.</summary>
+    private LiveGrid? _liveGrid;
 
     private List<string> _recentFiles = new();
     private bool _starting;     // guards against a second Start while a slow path is being opened
@@ -449,7 +452,12 @@
     {
         await DialogService.OpenAsync<LogDetail>(
             $"{e.Level} · {e.Time:HH:mm:ss.fff}",
-            new Dictionary<string, object?> { { "Entry", e } },
+            new Dictionary<string, object?>
+            {
+                { "Entry", e },
+                { "Group", _liveGrid?.GroupFor(e) },
+                { "GroupingLabel", _liveGrid?.GroupingModeName() },
+            },
             new DialogOptions { Width = "900px", Height = "auto", Resizable = true, Draggable = true });
     }
 

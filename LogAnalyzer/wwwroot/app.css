@@ -166,6 +166,25 @@ h2 { font-size: 1.05rem; margin: 0 0 .6rem; color: var(--txt); }
 /* per-column header filter (combo lives in the header, so selection persists) */
 .col-filter { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 2px 0; }
 .col-filter-title { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+/* compact header filters: every control in a column header gets the same shorter height */
+.col-filter .rz-dropdown, .col-filter .rz-textbox, .col-filter .rz-button, .col-filter .time-filter-button { height: 30px; min-height: 30px; box-sizing: border-box; font-size: .75rem; }
+.col-filter .rz-dropdown, .col-filter .rz-textbox, .col-filter .rz-button { height: 30px; min-height: 30px; font-size: .75rem; }
+.col-filter .rz-dropdown-label, .col-filter .rz-textbox { padding-top: 0; padding-bottom: 0; line-height: 1.2; }
+/* the open list of a header dropdown: same smaller text as the header */
+.col-filter .rz-dropdown-panel, .col-filter .rz-dropdown-item { font-size: .75rem; }
+/* app-wide: the Radzen controls get the same compact size as the grid headers; the top bar (.top-row) keeps its own */
+.rz-dropdown:not(.top-row *), .rz-textbox:not(.top-row *), .rz-datepicker:not(.top-row *), .rz-numeric:not(.top-row *), .rz-button:not(.top-row *) { height: 30px; min-height: 30px; font-size: .75rem; }
+.rz-dropdown:not(.top-row *), .rz-dropdown-panel:not(.top-row *) { --rz-dropdown-item-font-size: .75rem; }
+.rz-dropdown-items li:not(.top-row *), .rz-dropdown-item:not(.top-row *), .rz-dropdown-items-wrapper:not(.top-row *) li { font-size: .75rem; }
+/* multi-select header dropdowns show chips: let the box grow to fit them instead of clipping at 30px */
+.col-filter .rz-dropdown:has(.rz-chip) { height: auto; min-height: 30px; }
+.col-filter .rz-dropdown:has(.rz-chip) .rz-dropdown-label { height: auto; min-height: 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.col-filter .rz-chip { font-size: .7rem; line-height: 1.2; padding: 0 .3rem; height: auto; min-height: 18px; }
+/* the 30px app-wide dropdowns (filters, Add columns, group duplicates): centre the text in the box instead of letting it sit low and get clipped */
+.rz-dropdown:not(.top-row *) .rz-dropdown-label { display: flex; align-items: center; height: 100%; padding-top: 0; padding-bottom: 0; line-height: 1.2; }
+/* the column-header filters get room: taller boxes and the normal control text size (they come after the 30px app-wide rule, so they win) */
+.col-filter .rz-dropdown, .col-filter .rz-textbox, .col-filter .rz-button, .col-filter .time-filter-button { height: 30px; min-height: 30px; font-size: .75rem; }
+.col-filter .rz-chip { font-size: .7rem; min-height: 20px; }
 /* Time column header: a button styled like the neighbouring dropdowns, opening the from/to popup */
 .time-filter-button { display: flex; align-items: center; justify-content: space-between; gap: .4rem; width: 100%;
     height: var(--rz-input-height); padding: 0 .6rem; font: inherit; font-size: var(--rz-input-font-size);
@@ -191,6 +210,8 @@ h2 { font-size: 1.05rem; margin: 0 0 .6rem; color: var(--txt); }
 
 /* log table (custom, non-Radzen) */
 .table-panel { padding: 0; overflow-x: auto; }
+/* the live/network log grid fills the whole content column; the MESSAGE column (no fixed width) takes what the fixed ones leave */
+.side-main .rz-data-grid, .side-main .rz-grid-table { width: 100%; }
 .log-table { width: 100%; border-collapse: collapse; font-size: .8rem; color: var(--txt); }
 .log-table thead th { position: sticky; top: 0; background: var(--panel-2); text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--border); font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
 .log-table td { padding: .35rem .6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -232,6 +253,8 @@ h2 { font-size: 1.05rem; margin: 0 0 .6rem; color: var(--txt); }
 .load-busy-text { font-size: .82rem; color: var(--fluobrand); font-variant-numeric: tabular-nums; }
 .load-busy-block { display: flex; align-items: center; justify-content: center; gap: .6rem; padding: 2.5rem 1rem; }
 .load-busy-block .load-busy-text { font-size: .9rem; }
+/* the data grid's own loading spinner: same colour as the other spinners (ProgressBarStyle.Info) */
+.rz-datatable-loading-content, .rz-datatable-loading-content .rzi-circle-o-notch { color: var(--rz-info) !important; }
 .drop-zone-busy { pointer-events: none; opacity: .7; border-style: solid; }
 
 /* log volume panel (Grafana-style stacked bars) */

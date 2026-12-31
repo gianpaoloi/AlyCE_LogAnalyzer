@@ -153,7 +153,7 @@
 
 @* Machine, not Environment: a log4j event has no environment field, so the listener puts the
    sending machine's name in that column. See Log4JXmlParser. *@
-<LiveGrid Data="@_buffer.Snapshot" EnvironmentTitle="@(L["network.machine"])" EnvironmentPlaceholder="@(L["network.allMachines"])"
+<LiveGrid @ref="_liveGrid" Data="@_buffer.Snapshot" EnvironmentTitle="@(L["network.machine"])" EnvironmentPlaceholder="@(L["network.allMachines"])"
           @bind-Levels="State.NetworkLevels" @bind-Levels:after="OnDisplayFilterChanged"
           @bind-Environments="State.NetworkEnvironments" @bind-Environments:after="OnDisplayFilterChanged"
           @bind-Companies="State.NetworkCompanies" @bind-Companies:after="OnDisplayFilterChanged"
@@ -175,6 +175,9 @@
 
     /// <summary>The received events and everything collected from them. See <see cref="LiveEntryBuffer"/>.</summary>
     private LiveEntryBuffer _buffer = default!;
+
+    /// <summary>The grid, asked which group a row belongs to when its detail opens.</summary>
+    private LiveGrid? _liveGrid;
 
     private bool _starting;     // guards against a second Start while the socket is being bound
 
@@ -375,7 +378,12 @@
     {
         await DialogService.OpenAsync<LogDetail>(
             $"{e.Level} · {e.Time:HH:mm:ss.fff}",
-            new Dictionary<string, object?> { { "Entry", e } },
+            new Dictionary<string, object?>
+            {
+                { "Entry", e },
+                { "Group", _liveGrid?.GroupFor(e) },
+                { "GroupingLabel", _liveGrid?.GroupingModeName() },
+            },
             new DialogOptions { Width = "900px", Height = "auto", Resizable = true, Draggable = true });
     }
 

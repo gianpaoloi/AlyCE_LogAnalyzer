@@ -1,0 +1,49 @@
+@inject Localizer L
+
+@* The "Group duplicates" control shared by the Explorer and the Live pages: the mode, and once a mode
+   is picked, the order of its groups. The owner decides what grouping does with its rows. *@
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.3rem" Wrap="FlexWrap.Wrap">
+    <RadzenText TextStyle="TextStyle.Body2" title="@(L["explorer.groupDuplicates.tip"])">@L["explorer.groupDuplicates"]</RadzenText>
+    <RadzenDropDown Value="@Code" ValueChanged="@CodeChanged" Data="@ModeOptions"
+                    TextProperty="Text" ValueProperty="Code" TValue="string" Style="width:200px"
+                    title="@(L["explorer.groupDuplicates.tip"])" ItemRender="OnItemRender" />
+    @if (Code != "off")
+    {
+        <RadzenDropDown Value="@Sort" ValueChanged="@SortChanged" Data="@SortOptions"
+                        TextProperty="Text" ValueProperty="Code" TValue="string" Style="width:160px"
+                        title="@(L["explorer.grouping.sort.tip"])" ItemRender="OnItemRender" />
+    }
+</RadzenStack>
+
+@code {
+    /// <summary>"off", or the code of a mode (see <see cref="DuplicateGrouper.KeyForCode"/>).</summary>
+    [Parameter] public string Code { get; set; } = "off";
+    [Parameter] public EventCallback<string> CodeChanged { get; set; }
+
+    /// <summary><see cref="DuplicateGrouper.SortFirstSeen"/> or <see cref="DuplicateGrouper.SortByCount"/>.</summary>
+    [Parameter] public string Sort { get; set; } = DuplicateGrouper.SortFirstSeen;
+    [Parameter] public EventCallback<string> SortChanged { get; set; }
+
+    private sealed record Choice(string Code, string Text, string Tip);
+
+    private IReadOnlyList<Choice> ModeOptions =>
+    [
+        new("off", L["explorer.grouping.off"], L["explorer.grouping.off.tip"]),
+        new("similar", L["explorer.grouping.similar"], L["explorer.grouping.similar.tip"]),
+        new("exact", L["explorer.grouping.exact"], L["explorer.grouping.exact.tip"]),
+        new("anyLogger", L["explorer.grouping.anyLogger"], L["explorer.grouping.anyLogger.tip"]),
+    ];
+
+    private IReadOnlyList<Choice> SortOptions =>
+    [
+        new(DuplicateGrouper.SortFirstSeen, L["explorer.grouping.sort.first"], L["explorer.grouping.sort.first.tip"]),
+        new(DuplicateGrouper.SortByCount, L["explorer.grouping.sort.count"], L["explorer.grouping.sort.count.tip"]),
+    ];
+
+    /// <summary>Puts each choice's help sentence on its dropdown item as a hover tooltip.</summary>
+    private void OnItemRender(DropDownItemRenderEventArgs<string> args)
+    {
+        if (args.Item is Choice choice)
+            args.Attributes["title"] = choice.Tip;
+    }
+}

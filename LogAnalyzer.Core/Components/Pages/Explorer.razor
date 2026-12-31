@@ -4,6 +4,7 @@
 @inject AiUsageStore UsageStore
 @inject DialogService DialogService
 @inject SessionState State
+@inject PreferencesSettings Prefs
 @inject IJSRuntime JS
 @inherits ObservingComponentBase
 @implements IDisposable
@@ -170,6 +171,7 @@ else
                             <ChildContent>
                                 <RadzenSplitButtonItem Text="CSV (.csv)" Value="csv" />
                                 <RadzenSplitButtonItem Text="@(L["explorer.logLines"])" Value="json" />
+                                <RadzenSplitButtonItem Text="@(L["explorer.export.grouped"])" Value="grouped" Disabled="@(!Grouping)" />
                             </ChildContent>
                         </RadzenSplitButton>
                     </RadzenStack>
@@ -177,18 +179,17 @@ else
                         <RadzenDropDown @bind-Value="State.ExplorerColumns" Multiple="true" AllowClear="true" Chips="true"
                                         Placeholder="@(L["explorer.addColumns"])" title="@(L["explorer.addColumns.tip"])" Data="@LogColumns.Optional"
                                         TextProperty="Title" ValueProperty="Key" TValue="IEnumerable<string>" Style="width:300px" />
-                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.3rem">
-                            <RadzenText TextStyle="TextStyle.Body2" title="@(L["explorer.groupDuplicates.tip"])">@L["explorer.groupDuplicates"]</RadzenText>
-                            <RadzenDropDown @bind-Value="_groupingCode" @bind-Value:after="OnGroupingChanged" Data="@GroupingOptions"
-                                            TextProperty="Text" ValueProperty="Code" TValue="string" Style="width:200px"
-                                            title="@(L["explorer.groupDuplicates.tip"])" ItemRender="OnGroupingItemRender" />
-                            @if (_groupingBusy)
-                            {
-                                <RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" ShowValue="false" />
-                                <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["explorer.grouping.busy"]</RadzenText>
-                            }
-
-                        </RadzenStack>
+                        <GroupingPicker Code="@_groupingCode" CodeChanged="OnGroupingCodeChanged"
+                                        Sort="@_groupSort" SortChanged="OnGroupSortChanged" />
+                        @if (_groupingBusy)
+                        {
+                            <RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" ShowValue="false" ProgressBarStyle="ProgressBarStyle.Info" />
+                            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["explorer.grouping.busy"]</RadzenText>
+                        }
+                        @if (_groupingError is not null)
+                        {
+                            <RadzenText TextStyle="TextStyle.Caption" class="rz-text-danger">@_groupingError</RadzenText>
+                        }
                         <RadzenButton Icon="account_tree" Text="@(State.ExplorerShowLoggers ? L["explorer.hideLoggers"] : L["explorer.loggers"])"
                                       Click="@(() => State.ExplorerShowLoggers = !State.ExplorerShowLoggers)" ButtonStyle="ButtonStyle.Secondary"
                                       title="@(L["explorer.loggers.tip"])" />
@@ -218,7 +219,7 @@ else
             </RadzenStack>
 
             <RadzenDataGrid @ref="_grid" Data="@_displayRows" TItem="LogEntry" AllowPaging="true" PageSize="@State.ExplorerPageSize"
-                            AllowSorting="true"
+                            AllowSorting="true" IsLoading="@(_resultsPending || _groupingBusy)"
                             Density="Density.Compact" PagerHorizontalAlign="HorizontalAlign.Center"
                             RowSelect="OpenDetail" AllowColumnResize="true"
                             PageSizeOptions="@(new[]{25,50,100,200})" ShowPagingSummary="true">
@@ -226,7 +227,7 @@ else
                     @* Every filter lives in its column header, so they all sit on one line; Radzen's own
                        filter row put Time and Message on a second one. The time filter is the same window
                        the volume chart selects, so either one moves the other. *@
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colTime"])" Width="200px" Property="Time" SortOrder="SortOrder.Descending">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colTime"])" Width="170px" Property="Time" SortOrder="SortOrder.Descending">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colTime"]</span>
@@ -237,7 +238,7 @@ else
                         </HeaderTemplate>
                         <Template Context="e"><span class="mono">@e.Time.ToString("MM-dd HH:mm:ss.fff")</span></Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colLevel"])" Width="200px" Property="Level" Filterable="false">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colLevel"])" Width="190px" Property="Level" Filterable="false" TextAlign="TextAlign.Center">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colLevel"]</span>
@@ -249,7 +250,7 @@ else
                         </HeaderTemplate>
                         <Template Context="e"><LevelBadge Level="@e.Level" /></Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colEnvironment"])" Property="Environment" Width="240px" Filterable="false">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colEnvironment"])" Property="Environment" Width="240px" Filterable="false" TextAlign="TextAlign.Center">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colEnvironment"]</span>
@@ -260,7 +261,7 @@ else
                             </div>
                         </HeaderTemplate>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colCompany"])" Property="Company" Width="220px" Filterable="false">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colCompany"])" Property="Company" Width="150px" Filterable="false" TextAlign="TextAlign.Center">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colCompany"]</span>
@@ -292,24 +293,28 @@ else
                             </div>
                         </HeaderTemplate>
                         <Template Context="e">
-                            @e.ShortMessage
-                            @if (e.HasStackTrace)
-                            {
-                                <RadzenBadge BadgeStyle="BadgeStyle.Danger" Text="@(L["explorer.stack"])" class="rz-ml-1" />
-                            }
-                            @if (GroupOf(e) is { Count: > 1 } group)
-                            {
-                                <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@($"x{group.Count:N0}")" class="rz-ml-1" />
-                                <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-ml-1">@L["explorer.groupRange", group.FirstSeen.ToString("MM-dd HH:mm:ss"), group.LastSeen.ToString("MM-dd HH:mm:ss")]</RadzenText>
-                                @if (ReferenceEquals(_selectedGroup, group))
+                            @* One line: the text is cut with an ellipsis and its full value is on hover. The group
+                               badge, its range (on hover) and its expand button stay at the end of the line. *@
+                            <div style="display:flex; align-items:center; gap:.4rem; min-width:0;">
+                                @if (GroupOf(e) is { Count: > 1 } group)
                                 {
-                                    <RadzenBadge BadgeStyle="BadgeStyle.Primary" Text="@L["explorer.groupSelected"]" class="rz-ml-1" />
+                                    <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@($"x{group.Count:N0}")" style="flex:none;"
+                                                 title="@L["explorer.groupRange", group.FirstSeen.ToString("MM-dd HH:mm:ss"), group.LastSeen.ToString("MM-dd HH:mm:ss")]" />
+                                    @if (ReferenceEquals(_selectedGroup, group))
+                                    {
+                                        <RadzenBadge BadgeStyle="BadgeStyle.Primary" Text="@L["explorer.groupSelected"]" style="flex:none;" />
+                                    }
+                                    <RadzenButton Icon="@(ReferenceEquals(_expandedGroup, group) ? "expand_less" : "expand_more")"
+                                                  Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" style="flex:none;"
+                                                  title="@(L["explorer.groupExpand"])"
+                                                  Click="@(() => ToggleGroup(group))" @onclick:stopPropagation="true" />
                                 }
-                                <RadzenButton Icon="@(ReferenceEquals(_expandedGroup, group) ? "expand_less" : "expand_more")"
-                                              Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
-                                              title="@(L["explorer.groupExpand"])"
-                                              Click="@(() => ToggleGroup(group))" @onclick:stopPropagation="true" />
-                            }
+                                <span title="@e.Message" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@e.ShortMessage</span>
+                                @if (e.HasStackTrace)
+                                {
+                                    <RadzenBadge BadgeStyle="BadgeStyle.Danger" Text="@(L["explorer.stack"])" style="flex:none;" />
+                                }
+                            </div>
                         </Template>
                     </RadzenDataGridColumn>
                 </Columns>
@@ -376,36 +381,18 @@ else
     private bool Grouping => _groupingKey is not null;
     /// <summary>True while a grouping pass runs on the thread pool; drives the spinner.</summary>
     private bool _groupingBusy;
+    /// <summary>Declared grouping failure; the previous rows stay on screen while it shows.</summary>
+    private string? _groupingError;
+    /// <summary>True from the start of a query until its results reach the grid; drives the grid's loading overlay.</summary>
+    private bool _resultsPending;
     /// <summary>Increments per request so only the newest pass is applied.</summary>
     private int _groupSeq;
     private IReadOnlyList<LogEntryGroup> _groups = Array.Empty<LogEntryGroup>();
     private Dictionary<(string Level, string Logger, string Text), LogEntryGroup> _groupByKey = new();
 
-    private sealed record GroupingOption(string Code, string Text, string Tip);
+    /// <summary>Order of the groups: <see cref="DuplicateGrouper.SortFirstSeen"/> or <see cref="DuplicateGrouper.SortByCount"/>.</summary>
+    private string _groupSort = DuplicateGrouper.SortFirstSeen;
 
-    private IEnumerable<GroupingOption> GroupingOptions =>
-    [
-        new("off", L["explorer.grouping.off"], L["explorer.grouping.off.tip"]),
-        new("similar", L["explorer.grouping.similar"], L["explorer.grouping.similar.tip"]),
-        new("exact", L["explorer.grouping.exact"], L["explorer.grouping.exact.tip"]),
-        new("anyLogger", L["explorer.grouping.anyLogger"], L["explorer.grouping.anyLogger.tip"]),
-    ];
-
-    /// <summary>Puts the help sentence of each grouping choice on its dropdown item as a hover tooltip.</summary>
-    private void OnGroupingItemRender(DropDownItemRenderEventArgs<string> args)
-    {
-        var option = args.Item as GroupingOption;
-        if (option is not null)
-            args.Attributes["title"] = option.Tip;
-    }
-
-    private static DuplicateKey? KeyFor(string code) => code switch
-    {
-        "similar" => DuplicateKey.LevelLoggerSignature,
-        "exact" => DuplicateKey.LevelLoggerExactMessage,
-        "anyLogger" => DuplicateKey.LevelSignature,
-        _ => null,
-    };
     /// <summary>Rows the grid binds to: group representatives while grouping, otherwise <see cref="_filtered"/>.
     /// Kept as a field so the grid gets the same list instance across renders.</summary>
     private List<LogEntry> _displayRows = new();
@@ -424,7 +411,36 @@ else
     private LogEntryGroup? FindGroup(LogEntry? e) =>
         e is not null && _groupingKey is { } key && _groupByKey.TryGetValue(DuplicateGrouper.KeyOf(e, key), out var group) ? group : null;
 
-    private void OnGroupingChanged() => _ = RecomputeGroupsAsync();
+    /// <summary>The name of the grouping mode in use, as the dropdown shows it; empty when grouping is off.</summary>
+    private string GroupingModeName() => _groupingCode switch
+    {
+        "similar" => L["explorer.grouping.similar"],
+        "exact" => L["explorer.grouping.exact"],
+        "anyLogger" => L["explorer.grouping.anyLogger"],
+        _ => "",
+    };
+
+    private void OnGroupingCodeChanged(string code)
+    {
+        _groupingCode = code;
+        SaveGroupingPreferences();
+        _ = RecomputeGroupsAsync();
+    }
+
+    private void OnGroupSortChanged(string sort)
+    {
+        _groupSort = sort;
+        SaveGroupingPreferences();
+        _ = RecomputeGroupsAsync();
+    }
+
+    /// <summary>Remembers the grouping choice, so the next visit starts the same way.</summary>
+    private void SaveGroupingPreferences()
+    {
+        var current = Prefs.Current;
+        if (current.ExplorerGrouping == _groupingCode && current.ExplorerGroupSort == _groupSort) return;
+        Prefs.Save(current with { ExplorerGrouping = _groupingCode, ExplorerGroupSort = _groupSort });
+    }
 
     private void ToggleGroup(LogEntryGroup group)
     {
@@ -439,11 +455,11 @@ else
         List<LogEntry> DisplayRows,
         Dictionary<(string Level, string Logger, string Text), LogEntryGroup> ByKey);
 
-    private static GroupingState BuildGrouping(List<LogEntry> rows, DuplicateKey? key)
+    private static GroupingState BuildGrouping(List<LogEntry> rows, DuplicateKey? key, string sort)
     {
         if (key is not { } k)
             return new(null, Array.Empty<LogEntryGroup>(), rows, new());
-        var groups = DuplicateGrouper.Group(rows, k);
+        var groups = DuplicateGrouper.Sort(DuplicateGrouper.Group(rows, k), sort);
         var byKey = new Dictionary<(string Level, string Logger, string Text), LogEntryGroup>(groups.Count);
         foreach (var g in groups)
             byKey[DuplicateGrouper.KeyOf(g.Representative, k)] = g;
@@ -459,21 +475,39 @@ else
         var seq = ++_groupSeq;
         _expandedGroup = null;
         _occurrencePage = 0;
-        var key = KeyFor(_groupingCode);
+        var key = DuplicateGrouper.KeyForCode(_groupingCode);
         var rows = _filtered;
+        var sort = _groupSort;
         _groupingBusy = key is not null;
+        _groupingError = null;
         StateHasChanged();
 
-        var state = key is null ? BuildGrouping(rows, null) : await Task.Run(() => BuildGrouping(rows, key));
-        if (seq != _groupSeq) return;
+        try
+        {
+            var state = key is null ? BuildGrouping(rows, null, sort) : await Task.Run(() => BuildGrouping(rows, key, sort));
+            if (seq != _groupSeq) return;
 
-        _groupingKey = state.Key;
-        _groups = state.Groups;
-        _displayRows = state.DisplayRows;
-        _groupByKey = state.ByKey;
-        _selectedGroup = FindGroup(_selectedEntry);
-        _groupingBusy = false;
-        StateHasChanged();
+            _groupingKey = state.Key;
+            _groups = state.Groups;
+            _displayRows = state.DisplayRows;
+            _groupByKey = state.ByKey;
+            _selectedGroup = FindGroup(_selectedEntry);
+        }
+        catch (Exception ex)
+        {
+            // Declared, not swallowed: the previous rows stay on screen and the spinner stops
+            // in the finally below instead of spinning forever over a failed pass.
+            if (seq != _groupSeq) return;
+            _groupingError = L["explorer.grouping.failed", ex.Message];
+        }
+        finally
+        {
+            if (seq == _groupSeq)
+            {
+                _groupingBusy = false;
+                StateHasChanged();
+            }
+        }
     }
 
     /// <summary>Timestamp of the last row opened, marked on the volume chart so the reader can place
@@ -490,6 +524,8 @@ else
     protected override void OnInitialized()
     {
         Store.DatasetChanged += OnChanged;
+        _groupingCode = Prefs.Current.ExplorerGrouping;
+        _groupSort = Prefs.Current.ExplorerGroupSort;
         _modeChoices = new List<ModeChoice>
         {
             new(MessageFilterMode.Include, L["explorer.adv.include"]),
@@ -641,12 +677,13 @@ else
     private void Apply()
     {
         var seq = NextQuery(out var token);
+        _resultsPending = true;
         _ = RunQueryAsync(seq, token);
     }
 
     private async Task RunQueryAsync(int seq, CancellationToken token)
     {
-        if (!Store.IsLoaded) return;
+        if (!Store.IsLoaded) { _resultsPending = false; return; }
 
         // Plain text stays one phrase, as the box has always behaved; syntax (AND/OR/NOT,
         // field:value, /regex/) opts into the query language. An invalid query keeps the
@@ -656,6 +693,7 @@ else
         if (!parsed.IsValid)
         {
             _queryError = L["explorer.queryError", parsed.Error, parsed.ErrorPosition + 1];
+            _resultsPending = false;
             StateHasChanged();
             return;
         }
@@ -676,6 +714,7 @@ else
         {
             if (seq != _querySeq) return;
             _queryError = L["explorer.queryTooSlow", ex.RegexTimeouts.ToString("N0")];
+            _resultsPending = false;
             StateHasChanged();
             return;
         }
@@ -690,6 +729,7 @@ else
             Apply();
             return;
         }
+        _resultsPending = false;
         _chartSource = result.Entries;
         _resultsPartial = result.IsPartial;
         _queryWarning = result.RegexTimeouts > 0
@@ -906,8 +946,19 @@ else
     // Main button (null item) defaults to CSV; the menu chooses the format explicitly.
     private async Task OnDownload(RadzenSplitButtonItem? item)
     {
-        var json = item?.Value == "json";
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+
+        // The grouped file is one row per group, named so nobody mistakes it for the full log.
+        if (item?.Value == "grouped")
+        {
+            if (_groupingKey is not { } key) return;
+            await using var groupStream = await LogExport.OpenGroupsExportAsync(_groups, key);
+            using var groupRef = new DotNetStreamReference(groupStream);
+            await JS.InvokeVoidAsync("downloadFileFromStream", $"explorer-logs-grouped-{stamp}.csv", groupRef);
+            return;
+        }
+
+        var json = item?.Value == "json";
         var name = json ? $"explorer-logs-{stamp}.log" : $"explorer-logs-{stamp}.csv";
 
         // Written to a self-deleting temp file rather than built up in memory: a large filtered set
@@ -925,7 +976,13 @@ else
         _selectedGroup = FindGroup(e);
         await DialogService.OpenAsync<LogDetail>(
             $"{e.Level} · {e.Time:HH:mm:ss.fff}",
-            new Dictionary<string, object?> { { "Entry", e }, { "Correlate", true } },
+            new Dictionary<string, object?>
+            {
+                { "Entry", e },
+                { "Correlate", true },
+                { "Group", FindGroup(e) },
+                { "GroupingLabel", GroupingModeName() },
+            },
             new DialogOptions { Width = "900px", Height = "auto", Resizable = true, Draggable = true });
     }
 

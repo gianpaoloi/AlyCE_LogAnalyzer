@@ -15,7 +15,11 @@ tag is collected under *Unreleased* until it is moved under a version heading.
   modes: similar messages (level, logger and message signature), exact message, or similar messages
   across any logger. Each group becomes one row with an `xN` count, first/last seen
   and expandable occurrences; totals show rows and groups. Presentation only: snapshot, counts
-  elsewhere and export keep using every row.
+  elsewhere and export keep using every row. The order can be by first seen or most frequent, the
+  choice is remembered, and *Grouped CSV* in the Explorer download menu writes one row per group
+  with its count and first/last seen.
+- **Group repeats in Live Watch and Network Live Watch.** The same dropdown collapses repeated lines
+  in the grid with an `xN` badge. The buffer and its counters still hold every line.
 - **Advanced message filters in Live Watch and Network Live Watch.** The Message column header now has the same
   *Advanced* button as the Explorer: several include/exclude rules, match case and regular expressions.
 
@@ -74,6 +78,14 @@ tag is collected under *Unreleased* until it is moved under a version heading.
   (Explorer, File Live Watch, Network) highlights that logger and its parent namespaces in the tree.
 - **The Loggers panel is now a floating window** in Explorer, File Live Watch and Network: it overlays
   the grid instead of narrowing it, can be dragged by its handle, resized from its corner and closed.
+
+### Fixed
+
+- **Grouping no longer freezes the Live pages.** Duplicate grouping in Live Watch and Network
+  Live Watch now runs off the UI thread, as in the Explorer, so a large buffer no longer causes
+  micro-freezes on every new snapshot; a newer snapshot supersedes a pass still running. A failed
+  grouping pass in the Explorer or the Live pages now stops the spinner and declares the error
+  instead of leaving the spinner running.
 
 ### Changed
 
