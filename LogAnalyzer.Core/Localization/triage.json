@@ -1,20 +1,137 @@
 {
-  "triage.pageTitle": { "en": "Triage", "it": "Smistamento", "sq": "Triazhimi" },
-  "triage.title": { "en": "Error & warning triage", "it": "Smistamento di errori e avvisi", "sq": "Triazhimi i gabimeve dhe i paralajmërimeve" },
-  "triage.loadPrompt": { "en": "Load a log folder to cluster errors and warnings.", "it": "Carica una cartella di log per raggruppare errori e avvisi.", "sq": "Ngarko një dosje log-esh për të grupuar gabimet dhe paralajmërimet." },
-  "triage.errors": { "en": "Errors", "it": "Errori", "sq": "Gabimet" },
-  "triage.warnings": { "en": "Warnings", "it": "Avvisi", "sq": "Paralajmërimet" },
-  "triage.allEnvironments": { "en": "(all environments)", "it": "(tutti gli ambienti)", "sq": "(të gjitha mjediset)" },
-  "triage.summary": { "en": "{0} distinct issue(s), {1} occurrence(s) — click a row to expand", "it": "{0} problemi distinti, {1} occorrenze — clicca una riga per espanderla", "sq": "{0} probleme të ndryshme, {1} raste — kliko një rresht për ta zgjeruar" },
-  "triage.first": { "en": "First:", "it": "Primo:", "sq": "Parë:" },
-  "triage.last": { "en": "Last:", "it": "Ultimo:", "sq": "Fundit:" },
-  "triage.environments": { "en": "Environments:", "it": "Ambienti:", "sq": "Mjediset:" },
-  "triage.loggers": { "en": "Loggers:", "it": "Logger:", "sq": "Loggers:" },
-  "triage.copyMessage": { "en": "COPY MESSAGE", "it": "COPIA MESSAGGIO", "sq": "KOPJO MESAZHIN" },
-  "triage.copyDetails": { "en": "COPY DETAILS", "it": "COPIA DETTAGLI", "sq": "KOPJO DETAJET" },
-  "triage.colCount": { "en": "Count", "it": "Conteggio", "sq": "Numri" },
-  "triage.colLevel": { "en": "Level", "it": "Livello", "sq": "Niveli" },
-  "triage.colSample": { "en": "Sample message", "it": "Messaggio di esempio", "sq": "Mesazhi shembull" },
-  "triage.colLastSeen": { "en": "Last seen", "it": "Ultima volta", "sq": "Hera e fundit" },
-  "triage.colEnvs": { "en": "Envs", "it": "Amb.", "sq": "Mjed." }
+  "triage.pageTitle": {
+    "en": "Triage",
+    "it": "Smistamento",
+    "sq": "Triazhimi"
+  },
+  "triage.title": {
+    "en": "Error & warning triage",
+    "it": "Smistamento di errori e avvisi",
+    "sq": "Triazhimi i gabimeve dhe i paralajmërimeve"
+  },
+  "triage.loadPrompt": {
+    "en": "Load a log folder to cluster errors and warnings.",
+    "it": "Carica una cartella di log per raggruppare errori e avvisi.",
+    "sq": "Ngarko një dosje log-esh për të grupuar gabimet dhe paralajmërimet."
+  },
+  "triage.errors": {
+    "en": "Errors",
+    "it": "Errori",
+    "sq": "Gabimet"
+  },
+  "triage.warnings": {
+    "en": "Warnings",
+    "it": "Avvisi",
+    "sq": "Paralajmërimet"
+  },
+  "triage.allEnvironments": {
+    "en": "(all environments)",
+    "it": "(tutti gli ambienti)",
+    "sq": "(të gjitha mjediset)"
+  },
+  "triage.summary": {
+    "en": "{0} distinct issue(s), {1} occurrence(s) — click a row to expand",
+    "it": "{0} problemi distinti, {1} occorrenze — clicca una riga per espanderla",
+    "sq": "{0} probleme të ndryshme, {1} raste — kliko një rresht për ta zgjeruar"
+  },
+  "triage.first": {
+    "en": "First:",
+    "it": "Primo:",
+    "sq": "Parë:"
+  },
+  "triage.last": {
+    "en": "Last:",
+    "it": "Ultimo:",
+    "sq": "Fundit:"
+  },
+  "triage.environments": {
+    "en": "Environments:",
+    "it": "Ambienti:",
+    "sq": "Mjediset:"
+  },
+  "triage.loggers": {
+    "en": "Loggers:",
+    "it": "Logger:",
+    "sq": "Loggers:"
+  },
+  "triage.copyMessage": {
+    "en": "COPY MESSAGE",
+    "it": "COPIA MESSAGGIO",
+    "sq": "KOPJO MESAZHIN"
+  },
+  "triage.copyDetails": {
+    "en": "COPY DETAILS",
+    "it": "COPIA DETTAGLI",
+    "sq": "KOPJO DETAJET"
+  },
+  "triage.colCount": {
+    "en": "Count",
+    "it": "Conteggio",
+    "sq": "Numri"
+  },
+  "triage.colLevel": {
+    "en": "Level",
+    "it": "Livello",
+    "sq": "Niveli"
+  },
+  "triage.colSample": {
+    "en": "Sample message",
+    "it": "Messaggio di esempio",
+    "sq": "Mesazhi shembull"
+  },
+  "triage.colLastSeen": {
+    "en": "Last seen",
+    "it": "Ultima volta",
+    "sq": "Hera e fundit"
+  },
+  "triage.colEnvs": {
+    "en": "Envs",
+    "it": "Amb.",
+    "sq": "Mjed."
+  },
+  "incident.title": {
+    "en": "Incident analysis",
+    "it": "Analisi incidente",
+    "sq": "Analiza e incidentit"
+  },
+  "incident.setBaseline": {
+    "en": "SET BASELINE",
+    "it": "IMPOSTA BASELINE",
+    "sq": "VENDOS BAZËN"
+  },
+  "incident.clearBaseline": {
+    "en": "CLEAR BASELINE",
+    "it": "RIMUOVI BASELINE",
+    "sq": "HIQ BAZËN"
+  },
+  "incident.baselineInfo": {
+    "en": "Baseline: {0} ({1} entries)",
+    "it": "Baseline: {0} ({1} righe)",
+    "sq": "Baza: {0} ({1} rreshta)"
+  },
+  "incident.downloadReport": {
+    "en": "HTML REPORT",
+    "it": "REPORT HTML",
+    "sq": "RAPORT HTML"
+  },
+  "incident.hint": {
+    "en": "Capture the current load as baseline, load another dataset, then compare new and vanished signatures. The HTML report is anonymized and works offline.",
+    "it": "Registra il caricamento attuale come baseline, carica un altro dataset e confronta firme nuove e scomparse. Il report HTML è anonimizzato e funziona offline.",
+    "sq": "Regjistro ngarkimin aktual si bazë, ngarko një dataset tjetër dhe krahaso nënshkrimet e reja dhe të zhdukura. Raporti HTML është anonim dhe punon offline."
+  },
+  "incident.comparisonSummary": {
+    "en": "{0} new, {1} vanished, {2} changed volume",
+    "it": "{0} nuove, {1} scomparse, {2} con volume cambiato",
+    "sq": "{0} të reja, {1} të zhdukura, {2} me volum të ndryshuar"
+  },
+  "incident.new": {
+    "en": "New signatures",
+    "it": "Firme nuove",
+    "sq": "Nënshkrime të reja"
+  },
+  "incident.vanished": {
+    "en": "Vanished signatures",
+    "it": "Firme scomparse",
+    "sq": "Nënshkrime të zhdukura"
+  }
 }
