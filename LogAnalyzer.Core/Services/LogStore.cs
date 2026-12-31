@@ -1150,21 +1150,25 @@ public sealed class LogStore
 
             // Single-file range parsing publishes completed prefix ranges the same way:
             // in file order, throttled, never a later range before an earlier one.
-            void OnPrefixCompleted(IReadOnlyList<LogEntry> prefix)
+            void OnPrefixCompleted(IReadOnlyList<IReadOnlyList<LogEntry>> prefixRanges)
             {
                 lock (publishGate)
                 {
-                    var grown = prefix.Count - publishedEntries;
+                    // The ranges arrive unmerged on purpose: most completions are
+                    // throttled away here, and merging first would copy the whole
+                    // prefix for a publish that never happens.
+                    var prefixCount = prefixRanges.Sum(r => r.Count);
+                    var grown = prefixCount - publishedEntries;
                     var due = stopwatch.Elapsed - lastPublishAt >= PartialPublishInterval;
                     var meaningful = grown >= Math.Min(50_000, Math.Max(1, estimate.EstimatedEntries / 20));
                     if (!due || !meaningful) return;
 
                     var runs = new List<IReadOnlyList<LogEntry>>();
                     if (append && previous.Entries.Count > 0) runs.Add(previous.Entries);
-                    runs.Add(prefix);
+                    runs.AddRange(prefixRanges);
                     _data = BuildDataset(MergeInTimeOrder(runs), fileCount, path,
                                          isPartial: true, expectedEntries: expected);
-                    publishedEntries = prefix.Count;
+                    publishedEntries = prefixCount;
                     lastPublishAt = stopwatch.Elapsed;
                     publishedPartial = true;
                 }
@@ -1297,7 +1301,7 @@ public sealed class LogStore
         List<LoadSource> sources, bool includeDebug, bool parallel, long alreadyCounted, CancellationToken ct,
         Action<int, IReadOnlyList<LogEntry>>? onSourceCompleted = null, DateTime? since = null,
         double[]? keptFractions = null, KeptEntryBudget? budget = null,
-        Action<IReadOnlyList<LogEntry>>? onPrefixCompleted = null)
+        Action<IReadOnlyList<IReadOnlyList<LogEntry>>>? onPrefixCompleted = null)
     {
         var perSource = new IReadOnlyList<LogEntry>[sources.Count];
         var parsed = alreadyCounted;
@@ -1455,7 +1459,7 @@ public sealed class LogStore
     private IReadOnlyList<LogEntry>? TryParseSingleSourceInRanges(
         LoadSource source, bool includeDebug, CancellationToken ct, DateTime? since,
         double keptFraction, KeptEntryBudget? budget, Action<int> onEntriesKept,
-        Action<IReadOnlyList<LogEntry>>? onPrefixCompleted)
+        Action<IReadOnlyList<IReadOnlyList<LogEntry>>>? onPrefixCompleted)
     {
         if (Environment.ProcessorCount <= 1) return null;
 
@@ -1467,13 +1471,18 @@ public sealed class LogStore
             length = probe.Length;
             if (length < ParallelParseMinBytes) return null;
 
-            var workers = (int)Math.Clamp(length / Math.Max(1, ParallelParseRangeBytes),
-                                          2, Environment.ProcessorCount);
-            starts = new long[workers];
-            for (var i = 1; i < workers; i++)
+            // More ranges than cores (up to four per core), scheduled by Parallel.For:
+            // with exactly one range per core the slowest range is the load time, and
+            // line cost varies enough (anonymizer hits, long exceptions) for that tail
+            // to waste a visible share of the gain. Extra ranges only add small lists;
+            // the merge copies the same references either way.
+            var ranges = (int)Math.Clamp(length / Math.Max(1, ParallelParseRangeBytes),
+                                         Environment.ProcessorCount, Environment.ProcessorCount * 4);
+            starts = new long[ranges];
+            for (var i = 1; i < ranges; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                starts[i] = AlignToLineStart(probe, length * i / workers, length);
+                starts[i] = AlignToLineStart(probe, length * i / ranges, length);
             }
         }
 
@@ -1500,18 +1509,18 @@ public sealed class LogStore
                 onEntriesKept);
 
             if (onPrefixCompleted is null) return;
-            IReadOnlyList<LogEntry>? prefix = null;
+            IReadOnlyList<LogEntry>[]? prefix = null;
             lock (prefixGate)
             {
                 // Publish only a completed prefix, never a later range before an
-                // earlier one, and only when the prefix actually grew.
+                // earlier one, and only when the prefix actually grew. The ranges go
+                // unmerged: the caller throttles publishes and merges only then.
                 var done = 0;
                 while (done < perRange.Length && perRange[done] is not null) done++;
                 if (done > prefixDone && done < perRange.Length)
                 {
                     prefixDone = done;
-                    prefix = MergeInTimeOrder(
-                        perRange.Take(done).Cast<IReadOnlyList<LogEntry>>().ToArray());
+                    prefix = perRange.Take(done).Cast<IReadOnlyList<LogEntry>>().ToArray();
                 }
             }
             if (prefix is not null) onPrefixCompleted(prefix);

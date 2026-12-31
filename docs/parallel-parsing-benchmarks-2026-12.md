@@ -74,9 +74,15 @@ Two measurements, because each controls a different bias:
   contended workers save. It was not changed as part of this measurement; afterwards, on 2026-12-31,
   `ParallelParseMinBytes` was raised from 8 MB to 64 MB, so files under 64 MB keep the sequential path
   and only the sizes that gained here (100 MB and up) parse in parallel.
-- **The anonymizer allocates about a quarter more in parallel** (+21–29% at every size, both methods),
-  because each worker carries its own anonymizer state and caches. Without the anonymizer the extra
-  allocation is only +2–6%. A side effect visible in the harness: with the anonymizer on, total message
+- **The anonymizer allocates about a quarter more in parallel** (+21–29% at every size, both methods).
+  The anonymizer instance and its placeholder maps are shared by every worker, so the cause is not
+  per-worker state: it is the shared `Regex` instances. A `Regex` caches a single runner, so contended
+  workers allocate a fresh runner for almost every match. A microbenchmark of the e-mail/IP patterns
+  over 200k synthetic messages measured about 112 MB allocated at degree 4 with shared instances versus
+  ~0 with one instance per thread, which was also faster (275 vs 375 ms on this host); a capturing
+  lambda passed to `ConcurrentDictionary.GetOrAdd` added about 61 B per placeholder lookup, hit or miss.
+  Without the anonymizer the extra allocation is only +2–6% (per-worker intern pools, range lists and
+  the merge copy). A side effect visible in the harness: with the anonymizer on, total message
   length differs slightly run to run on the branch (placeholder numbering depends on worker completion
   order), while entry counts stay identical; with it off, output is byte-for-byte equivalent.
 - **Correctness held throughout**: identical entry counts on every run, identical message totals with the
@@ -93,3 +99,29 @@ The interleaved harness is a throwaway program around `LogStore.LoadFromPathsAsy
 timed load, alternating processes); it is not committed, since the BenchmarkDotNet suite above is the
 repository's repeatable measurement. Re-run both on an unthrottled multi-core machine before publishing any
 speedup number in user-facing documentation.
+
+## Regression follow-up (2026-12-31)
+
+The regressions above were analyzed and the targeted fixes applied on the same branch:
+
+- **Thread-local regex instances** in `LogAnonymizer` (e-mail, IP, literal/user needles, custom rules,
+  keep-emails), while the placeholder maps stay shared, so the same value still gets the same stand-in
+  on every thread. Patterns are still compiled once at configuration time so invalid rules are reported
+  immediately; each thread compiles its own instance on first use.
+- **Placeholder lookups** fast-path a hit and use a static `GetOrAdd` factory with state, removing the
+  per-call delegate allocation.
+- **Per-parser anonymized-field cache** for thread/cid/logger, so workers stop contending on the shared
+  field cache three times per line; it resets when the anonymizer instance changes.
+- **Lazy prefix merge**: completed ranges reach the publisher unmerged and are merged only when a
+  partial publish actually happens, instead of copying the whole prefix on every range completion and
+  discarding most of those copies to throttling.
+- **More ranges than cores** (up to four per core, still at most `ProcessorCount` workers), so the
+  slowest range no longer sets the load time on its own.
+
+What remains, and why it is acceptable with the 64 MB threshold: below 64 MB the sequential path is
+unchanged apart from the anonymizer allocation fixes, which also help sequential loads; at 64 MB and up
+the measured parallel gain on this quota-limited host was already positive before these fixes, and the
+fixes remove the main parallel-only allocation source rather than adding work. The residual +2–6%
+allocation without the anonymizer is the price of range lists, per-worker intern pools and one merge
+copy of the references. A before/after re-run of the tables above on an unthrottled multi-core machine
+is still the measurement that decides any published speedup number.
