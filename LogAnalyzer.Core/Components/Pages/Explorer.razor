@@ -234,7 +234,7 @@ else
                         </HeaderTemplate>
                         <Template Context="e"><span class="mono">@e.Time.ToString("MM-dd HH:mm:ss.fff")</span></Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colLevel"])" Width="130px" Property="Level" Filterable="false" TextAlign="TextAlign.Center">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colLevel"])" Width="190px" Property="Level" Filterable="false" TextAlign="TextAlign.Center">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colLevel"]</span>
@@ -246,7 +246,7 @@ else
                         </HeaderTemplate>
                         <Template Context="e"><LevelBadge Level="@e.Level" /></Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colEnvironment"])" Property="Environment" Width="190px" Filterable="false" TextAlign="TextAlign.Center">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colEnvironment"])" Property="Environment" Width="240px" Filterable="false" TextAlign="TextAlign.Center">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colEnvironment"]</span>
@@ -257,7 +257,7 @@ else
                             </div>
                         </HeaderTemplate>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colCompany"])" Property="Company" Width="120px" Filterable="false" TextAlign="TextAlign.Center">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colCompany"])" Property="Company" Width="150px" Filterable="false" TextAlign="TextAlign.Center">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colCompany"]</span>
