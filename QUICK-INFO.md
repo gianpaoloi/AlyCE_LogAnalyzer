@@ -138,6 +138,8 @@ Summary statistics, log volume over time, and breakdown charts for the loaded lo
 
 Every log line with advanced filtering. Search the message text, filter by level, environment, company or time from the column headers, and add optional columns from **Add columns…**. Click any row for the full entry, with the complete message and the stack trace.
 
+Pick a mode in **Group duplicates** above the grid to collapse repeated lines. **Similar messages** groups rows with the same level, logger and message signature, so messages differing only in numbers, ids or quoted values count as one group. **Exact message** compares the text as written. **Similar, any logger** ignores the logger. Each group becomes one row with an `xN` count and first/last seen, and the totals show rows and groups. Expand a group to list its occurrences and open any of them; grouping is display only, export and counts elsewhere keep using every row.
+
 ### Triage
 
 The same errors and warnings, grouped by message signature. Volatile parts of a message (ids, GUIDs, paths, durations) are normalised before grouping. Click a row to see the occurrences behind it.

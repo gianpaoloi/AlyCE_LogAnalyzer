@@ -1,8 +1,7 @@
 # Deduplication Phase 1 — Explorer duplicate grouping plan
 
-Status: plan only, no implementation yet. Commissioned 2026-12-31.
-Base: `main@e2cce0e`. This document is the deliverable; code follows on a
-separate implementation branch after approval.
+Status: Phase 1 implemented on `feature/deduplicazione-fase-1` (Core grouper,
+Explorer toggle, strings, QUICK-INFO, changelog). Manual Windows UI check pending.
 
 ## Problem
 
@@ -61,8 +60,8 @@ New grouping logic in `LogAnalyzer.Core`, pure and testable, no UI types:
 public sealed record LogEntryGroup(
     LogEntry Representative,          // first occurrence in result order
     int Count,
-    DateTimeOffset FirstSeen,
-    DateTimeOffset LastSeen,
+    DateTime FirstSeen,
+    DateTime LastSeen,
     IReadOnlyList<LogEntry> Occurrences);
 
 public static class DuplicateGrouper
@@ -188,3 +187,11 @@ Core grouper + tests first (visible branch), then UI, then strings/docs.
 Phase 2 candidates, only if Phase 1 use justifies them: exact-normalized
 key choice, Live `xN` render grouping, per-group export with count,
 count sorting, persisted toggle preference.
+
+## Status update (2026-12-31, maintainer addons)
+
+Implemented beyond this plan: the toggle became a dropdown with Similar /
+Exact message / Similar any logger modes (`DuplicateKey` in Core), grouping
+runs asynchronously with a spinner and superseded-pass protection,
+occurrences are paged instead of capped, first/last seen render inline, and
+the selected row's group is marked. See `deduplication-phases.md`.

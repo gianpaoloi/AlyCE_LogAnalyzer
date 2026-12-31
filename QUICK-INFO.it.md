@@ -138,6 +138,8 @@ Statistiche riassuntive, volume dei log nel tempo e grafici di ripartizione per 
 
 Ogni riga di log con filtri avanzati. Cerca nel testo del messaggio, filtra per livello, ambiente, azienda o tempo dalle intestazioni delle colonne, e aggiungi colonne facoltative da **Aggiungi colonne…**. Clicca su una riga qualunque per la voce completa, con il messaggio intero e lo stack trace.
 
+Scegli una modalità in **Raggruppa duplicati** sopra la griglia per collassare le righe ripetute. **Messaggi simili** raggruppa le righe con stesso livello, logger e signature del messaggio, quindi messaggi che differiscono solo per numeri, id o valori tra virgolette contano come un gruppo. **Messaggio esatto** confronta il testo così com'è. **Simili, ogni logger** ignora il logger. Ogni gruppo diventa una riga sola con conteggio `xN` e prima/ultima occorrenza, e i totali mostrano righe e gruppi. Espandi un gruppo per elencare le occorrenze e aprirne una qualunque; il raggruppamento è solo visualizzazione, export e conteggi altrove usano ogni riga.
+
 ### Triage
 
 Gli stessi errori e avvisi, raggruppati per firma del messaggio. Le parti variabili di un messaggio (id, GUID, percorsi, durate) vengono normalizzate prima del raggruppamento. Clicca su una riga per vedere le occorrenze che la compongono.

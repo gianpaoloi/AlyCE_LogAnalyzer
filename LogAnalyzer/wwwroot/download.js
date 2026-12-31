@@ -19,6 +19,37 @@ window.downloadFileFromStream = async (fileName, contentStreamReference) => {
     URL.revokeObjectURL(url);
 };
 
+// Page zoom for the whole window, set from the sidebar selector. CSS zoom on the root element scales
+// everything, and the chosen level is kept in local storage so it survives a restart.
+window.setPageZoom = (level) => {
+    const value = Number(level) || 1;
+    document.documentElement.style.zoom = value === 1 ? '' : String(value);
+    try { localStorage.setItem('alyce.pageZoom', String(value)); } catch { /* storage unavailable: zoom still applies */ }
+};
+
+window.getStoredPageZoom = () => {
+    try {
+        const value = Number(localStorage.getItem('alyce.pageZoom'));
+        return value > 0 ? value : null;
+    } catch { return null; }
+};
+
+// Reports the browser's own zoom (Ctrl+wheel, Ctrl+plus) to .NET as a ratio of the level at startup.
+// Browser zoom changes the device pixel ratio and fires resize; the app's CSS zoom changes neither.
+window.watchBrowserZoom = (dotNetRef) => {
+    const baseline = window.devicePixelRatio || 1;
+    let last = null;
+    const report = () => {
+        const ratio = Math.round(((window.devicePixelRatio || baseline) / baseline) * 100) / 100;
+        if (ratio !== last) {
+            last = ratio;
+            dotNetRef.invokeMethodAsync('OnBrowserZoomChanged', ratio);
+        }
+    };
+    window.addEventListener('resize', report);
+    report();
+};
+
 window.copyTextToClipboard = async (text) => {
     if (navigator.clipboard && window.isSecureContext) {
         await navigator.clipboard.writeText(text ?? '');
