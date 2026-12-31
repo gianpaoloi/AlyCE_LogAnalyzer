@@ -8,20 +8,34 @@ change on this host — not a promise for other hardware.
 
 ## Environment and corpus
 
-- Host: shared Linux VM, AMD EPYC 9D25, 4 logical CPUs visible but a **1.5-CPU quota**, about 7.8 GiB RAM.
-  The parallel parser starts up to 4 workers (`Environment.ProcessorCount`), so on this host the workers
-  contend for roughly one and a half cores. Expect larger gains on an unthrottled multi-core machine and
-  treat these numbers as a lower bound, not the feature's ceiling.
-- Runtime: .NET SDK 10.0.405, runtime 10.0.16, Release builds.
-- Corpus: the repository's own `LogGenerator.EnsureFileMb` synthetic JSON-lines files (seed 42, about
-  250 bytes/line, same message mix as [benchmarks.md](benchmarks.md)), generated once and reused by both
-  sides: 1, 10, 50, 100, 250 and 500 MB. One caveat versus the historical table in
-  [benchmarks.md](benchmarks.md): the generator embeds `Guid.NewGuid()` session ids, so a regenerated corpus
-  is never byte-identical to the historical one, and the historical timings came from a different, faster
-  machine (about 110–130 MB/s sequential there versus about 49–61 MB/s here). The allocated-memory figures
-  match the historical ones almost exactly (132.6 vs 132 MB at 50 MB, 661 vs 661 MB at 250 MB), which shows
-  the corpus shape is the same; compare only the before/after deltas measured here, not absolute seconds
-  against the historical table.
+Measured on 2026-12-31. Everything in this table was recorded for this run; fields that were not recorded are
+marked as such instead of being reconstructed.
+
+| Item | Value |
+|---|---|
+| Date | 2026-12-31 |
+| Host | Shared KVM virtual machine (not dedicated hardware; other tenants can add noise) |
+| CPU | AMD EPYC 9D25 126-Core Processor (host model), 4 logical CPUs visible, 1 thread per core, **1.5-CPU quota** |
+| RAM | About 7.8 GiB (plus about 1.0 GiB swap) |
+| OS / kernel | Ubuntu 24.04.5 LTS, Linux 7.0.0-58-generic, x86_64 |
+| SDK / runtime | .NET SDK 10.0.405, runtime 10.0.16, X64 RyuJIT x86-64-v4 |
+| Build | Release, both sides built from the same tree apart from the Phase 1 change |
+| Harness | BenchmarkDotNet 0.15.8 (Monitoring, 1 warmup + 3 iterations, median) and an interleaved end-to-end harness (median of 5); process high priority was not available (permission denied) |
+| GC | Non-concurrent workstation GC, as configured in `LogAnalyzer.Benchmarks` (`ConcurrentGarbageCollection=false`); no server GC |
+| Corpus | `LogGenerator.EnsureFileMb` synthetic JSON-lines, seed 42, about 250 bytes/line, 1, 10, 50, 100, 250 and 500 MB, generated once and reused by both sides; anonymizer runs use the example rules plus about 100 user names |
+| Storage, power/thermal state | Not recorded |
+
+The parallel parser starts up to 4 workers (`Environment.ProcessorCount`), so on this host the workers contend
+for roughly one and a half cores. Expect larger gains on an unthrottled multi-core machine and treat these
+numbers as a lower bound, not the feature's ceiling.
+
+One caveat versus the historical table in [benchmarks.md](benchmarks.md): the generator embeds
+`Guid.NewGuid()` session ids, so a regenerated corpus is never byte-identical to the historical one, and the
+historical timings came from a different, faster machine (about 110–130 MB/s sequential there versus about
+49–61 MB/s here; the historical environment is only partly recorded, see
+[benchmarks.md](benchmarks.md#execution-environment)). The allocated-memory figures match the historical ones
+almost exactly (132.6 vs 132 MB at 50 MB, 661 vs 661 MB at 250 MB), which shows the corpus shape is the same;
+compare only the before/after deltas measured here, not absolute seconds against the historical table.
 
 ## Method
 

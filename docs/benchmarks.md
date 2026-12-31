@@ -10,6 +10,26 @@ For the before/after measurement of parallel single-file parsing against its bas
 > Timings depend on the machine and are noisy on big files: read the ratios and the allocations rather than the absolute
 > seconds. Allocated memory is *temporary* allocation during the operation (GC pressure), not the memory kept afterwards.
 
+## Execution environment
+
+| Item | Historical tables in this document | Re-run on 2026-12-31 (parallel parsing) |
+|---|---|---|
+| Date | Not recorded | 2026-12-31 |
+| Host | Not recorded in this document (the anonymizer breakdown records a laptop, Intel Core Ultra 7 265U; it is not assumed to be the same run) | Shared KVM virtual machine |
+| CPU | Not recorded | AMD EPYC 9D25 (host model), 4 logical CPUs visible, **1.5-CPU quota**, 1 thread per core |
+| RAM | Not recorded | About 7.8 GiB |
+| OS / kernel | Not recorded | Ubuntu 24.04.5 LTS, Linux 7.0.0-58-generic, x86_64 |
+| SDK / runtime | .NET 10 (exact SDK/runtime not recorded) | .NET SDK 10.0.405, runtime 10.0.16, X64 RyuJIT x86-64-v4 |
+| Build | Release | Release |
+| Benchmark harness | BenchmarkDotNet (version and job not recorded) | BenchmarkDotNet 0.15.8, Monitoring, 1 warmup + 3 iterations, median; plus an interleaved end-to-end harness, median of 5 |
+| GC | Not recorded for the historical run | Non-concurrent workstation GC, as configured in `LogAnalyzer.Benchmarks` |
+| Corpus | Synthetic JSON-lines, about 250 bytes/line | `LogGenerator.EnsureFileMb`, seed 42, about 250 bytes/line, 1–500 MB, generated once and reused by both sides |
+
+Unknown means exactly that: it was not written down when the historical numbers were produced, so it is not
+reconstructed here. Absolute seconds are therefore comparable only within one column, never across columns.
+The full 2026-12-31 environment, corpus caveats and method are in
+[parallel-parsing-benchmarks-2026-12.md](parallel-parsing-benchmarks-2026-12.md#environment-and-corpus).
+
 ## Load by file size
 
 `LogStore.LoadFromPathsAsync` on a single file, anonymizer off and on (example rules plus about 100 user names).
