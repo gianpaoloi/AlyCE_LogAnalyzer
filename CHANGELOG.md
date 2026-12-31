@@ -79,6 +79,14 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 - **The Loggers panel is now a floating window** in Explorer, File Live Watch and Network: it overlays
   the grid instead of narrowing it, can be dragged by its handle, resized from its corner and closed.
 
+### Fixed
+
+- **Grouping no longer freezes the Live pages.** Duplicate grouping in Live Watch and Network
+  Live Watch now runs off the UI thread, as in the Explorer, so a large buffer no longer causes
+  micro-freezes on every new snapshot; a newer snapshot supersedes a pass still running. A failed
+  grouping pass in the Explorer or the Live pages now stops the spinner and declares the error
+  instead of leaving the spinner running.
+
 ### Changed
 
 - New branding: the AlyCE icon is now used for the app/exe icon, installer, splash screen, favicon and sidebar header.

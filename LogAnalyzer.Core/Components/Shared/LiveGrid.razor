@@ -65,11 +65,20 @@
             {
                 <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">@L["explorer.entriesGrouped", _groupedRows.ToString("N0"), _groupCount.ToString("N0")]</RadzenText>
             }
+            @if (_groupingBusy)
+            {
+                <RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" ShowValue="false" ProgressBarStyle="ProgressBarStyle.Info" />
+                <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["explorer.grouping.busy"]</RadzenText>
+            }
+            @if (_groupingError is not null)
+            {
+                <RadzenText TextStyle="TextStyle.Caption" class="rz-text-danger">@_groupingError</RadzenText>
+            }
         </RadzenStack>
         @* Data is a cached list, not a fresh one per render: it used to be rebuilt (under the
            buffer lock) on every single render, which also handed Radzen a new reference each time
            and made it re-filter, re-sort and re-page the whole buffer. With grouping on, the rows are
-           the group representatives, regrouped only when the snapshot is replaced. *@
+           the group representatives, regrouped off the UI thread when the snapshot is replaced. *@
         <RadzenDataGrid Data="@_displayRows" TItem="LogEntry" AllowPaging="true" PageSize="50"
                         Density="Density.Compact" AllowSorting="true" AllowColumnResize="true"
                         RowSelect="@OnRowSelect"
@@ -228,7 +237,11 @@
     private string? _selectedLogger;
 
     // Duplicate grouping, rendered only: the buffer, its counters and the header filters see every row.
-    // Regrouped when the page hands over a new snapshot, which is the only time the rows change.
+    // Regrouped when the page hands over a new snapshot, which is the only time the rows change. The
+    // pass runs on the thread pool, as in the Explorer: on a large buffer grouping synchronously on
+    // every snapshot froze the page in micro-bursts while the tail was being watched. A newer
+    // snapshot (or a mode change) supersedes a pass still running; only the newest is applied, and
+    // until it lands the grid keeps showing the previous grouped rows.
     private string _groupingCode = "off";
     private string _groupSort = DuplicateGrouper.SortFirstSeen;
     private DuplicateKey? _groupingKey;
@@ -237,32 +250,81 @@
     private Dictionary<(string Level, string Logger, string Text), LogEntryGroup> _groupByKey = new();
     private int _groupedRows;
     private int _groupCount;
+    /// <summary>True while a grouping pass runs on the thread pool; drives the spinner.</summary>
+    private bool _groupingBusy;
+    /// <summary>Declared grouping failure; the previous rows stay on screen while it shows.</summary>
+    private string? _groupingError;
+    /// <summary>Increments per request so only the newest pass is applied.</summary>
+    private int _groupSeq;
 
     protected override void OnParametersSet()
     {
-        if (!ReferenceEquals(Data, _groupedFrom)) Regroup();
+        if (!ReferenceEquals(Data, _groupedFrom)) _ = RegroupAsync();
     }
 
-    private void Regroup()
+    /// <summary>One finished grouping pass: built off the UI thread, then applied on it.</summary>
+    private sealed record GroupingState(
+        DuplicateKey? Key,
+        List<LogEntry> DisplayRows,
+        Dictionary<(string Level, string Logger, string Text), LogEntryGroup> ByKey,
+        int Rows,
+        int Groups);
+
+    private static GroupingState BuildGrouping(IEnumerable<LogEntry> data, DuplicateKey key, string sort)
     {
-        _groupedFrom = Data;
-        _groupingKey = DuplicateGrouper.KeyForCode(_groupingCode);
-        _groupByKey = new();
-        if (_groupingKey is not { } key)
+        var rows = data as List<LogEntry> ?? data.ToList();
+        var groups = DuplicateGrouper.Sort(DuplicateGrouper.Group(rows, key), sort);
+        var byKey = new Dictionary<(string Level, string Logger, string Text), LogEntryGroup>(groups.Count);
+        foreach (var g in groups)
+            byKey[DuplicateGrouper.KeyOf(g.Representative, key)] = g;
+        return new(key, groups.Select(g => g.Representative).ToList(), byKey, rows.Count, groups.Count);
+    }
+
+    private async Task RegroupAsync()
+    {
+        var seq = ++_groupSeq;
+        var data = Data;
+        _groupedFrom = data;
+        var key = DuplicateGrouper.KeyForCode(_groupingCode);
+        if (key is not { } k)
         {
-            _displayRows = Data;
+            _groupingKey = null;
+            _groupByKey = new();
+            _displayRows = data;
             _groupedRows = 0;
             _groupCount = 0;
+            _groupingBusy = false;
+            _groupingError = null;
             return;
         }
 
-        var rows = Data.ToList();
-        var groups = DuplicateGrouper.Sort(DuplicateGrouper.Group(rows, key), _groupSort);
-        _displayRows = groups.Select(g => g.Representative).ToList();
-        foreach (var g in groups)
-            _groupByKey[DuplicateGrouper.KeyOf(g.Representative, key)] = g;
-        _groupedRows = rows.Count;
-        _groupCount = groups.Count;
+        var sort = _groupSort;
+        _groupingBusy = true;
+        _groupingError = null;
+        StateHasChanged();
+        try
+        {
+            var state = await Task.Run(() => BuildGrouping(data, k, sort));
+            if (seq != _groupSeq) return;
+            _groupingKey = state.Key;
+            _displayRows = state.DisplayRows;
+            _groupByKey = state.ByKey;
+            _groupedRows = state.Rows;
+            _groupCount = state.Groups;
+        }
+        catch (Exception ex)
+        {
+            if (seq != _groupSeq) return;
+            _groupingError = L["explorer.grouping.failed", ex.Message];
+        }
+        finally
+        {
+            if (seq == _groupSeq)
+            {
+                _groupingBusy = false;
+                StateHasChanged();
+            }
+        }
     }
 
     private LogEntryGroup? GroupOf(LogEntry e) =>
@@ -284,14 +346,14 @@
     {
         _groupingCode = code;
         SavePreferences();
-        Regroup();
+        _ = RegroupAsync();
     }
 
     private void OnGroupSortChanged(string sort)
     {
         _groupSort = sort;
         SavePreferences();
-        Regroup();
+        _ = RegroupAsync();
     }
 
     /// <summary>Remembered for both Live pages, which share this grid.</summary>

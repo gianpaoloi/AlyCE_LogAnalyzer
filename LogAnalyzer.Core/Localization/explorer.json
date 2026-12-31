@@ -319,6 +319,11 @@
     "it": "Raggruppamento in corso…",
     "sq": "Po grupohet…"
   },
+  "explorer.grouping.failed": {
+    "en": "Grouping failed: {0}",
+    "it": "Raggruppamento non riuscito: {0}",
+    "sq": "Grupimi dështoi: {0}"
+  },
   "explorer.grouping.off": {
     "en": "Off",
     "it": "Disattivato",

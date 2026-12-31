@@ -186,6 +186,10 @@ else
                             <RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" ShowValue="false" ProgressBarStyle="ProgressBarStyle.Info" />
                             <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["explorer.grouping.busy"]</RadzenText>
                         }
+                        @if (_groupingError is not null)
+                        {
+                            <RadzenText TextStyle="TextStyle.Caption" class="rz-text-danger">@_groupingError</RadzenText>
+                        }
                         <RadzenButton Icon="account_tree" Text="@(State.ExplorerShowLoggers ? L["explorer.hideLoggers"] : L["explorer.loggers"])"
                                       Click="@(() => State.ExplorerShowLoggers = !State.ExplorerShowLoggers)" ButtonStyle="ButtonStyle.Secondary"
                                       title="@(L["explorer.loggers.tip"])" />
@@ -377,6 +381,8 @@ else
     private bool Grouping => _groupingKey is not null;
     /// <summary>True while a grouping pass runs on the thread pool; drives the spinner.</summary>
     private bool _groupingBusy;
+    /// <summary>Declared grouping failure; the previous rows stay on screen while it shows.</summary>
+    private string? _groupingError;
     /// <summary>True from the start of a query until its results reach the grid; drives the grid's loading overlay.</summary>
     private bool _resultsPending;
     /// <summary>Increments per request so only the newest pass is applied.</summary>
@@ -473,18 +479,35 @@ else
         var rows = _filtered;
         var sort = _groupSort;
         _groupingBusy = key is not null;
+        _groupingError = null;
         StateHasChanged();
 
-        var state = key is null ? BuildGrouping(rows, null, sort) : await Task.Run(() => BuildGrouping(rows, key, sort));
-        if (seq != _groupSeq) return;
+        try
+        {
+            var state = key is null ? BuildGrouping(rows, null, sort) : await Task.Run(() => BuildGrouping(rows, key, sort));
+            if (seq != _groupSeq) return;
 
-        _groupingKey = state.Key;
-        _groups = state.Groups;
-        _displayRows = state.DisplayRows;
-        _groupByKey = state.ByKey;
-        _selectedGroup = FindGroup(_selectedEntry);
-        _groupingBusy = false;
-        StateHasChanged();
+            _groupingKey = state.Key;
+            _groups = state.Groups;
+            _displayRows = state.DisplayRows;
+            _groupByKey = state.ByKey;
+            _selectedGroup = FindGroup(_selectedEntry);
+        }
+        catch (Exception ex)
+        {
+            // Declared, not swallowed: the previous rows stay on screen and the spinner stops
+            // in the finally below instead of spinning forever over a failed pass.
+            if (seq != _groupSeq) return;
+            _groupingError = L["explorer.grouping.failed", ex.Message];
+        }
+        finally
+        {
+            if (seq == _groupSeq)
+            {
+                _groupingBusy = false;
+                StateHasChanged();
+            }
+        }
     }
 
     /// <summary>Timestamp of the last row opened, marked on the volume chart so the reader can place

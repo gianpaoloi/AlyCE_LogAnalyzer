@@ -124,7 +124,8 @@ Status: implemented; manual Windows UI check pending.
 - **Live grouping**: the shared Live grid (File and Network Live Watch) groups the rows it
   shows, with an `xN` badge and first/last seen. The buffer, its counters and the header
   filters still see every line. Regrouping happens only when the page hands over a new
-  snapshot. Not done: expanding a group to list its occurrences on the Live pages; the
+  snapshot, and runs off the UI thread with superseded passes discarded, as in the
+  Explorer; a failed pass stops the spinner and declares the error. Not done: expanding a group to list its occurrences on the Live pages; the
   row opens the group's first occurrence.
 - **Per-group export**: *Grouped CSV* in the Explorer download menu, enabled only while
   grouping is on. One row per group with `grouping`, `rows_in_group`, `first_seen`,
