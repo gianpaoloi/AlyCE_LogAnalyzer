@@ -37,6 +37,9 @@ public sealed class SessionState
     /// <summary>How many of the newest entries the Live pages keep; read when a page opens.</summary>
     public int LiveBufferSize { get; set; }
 
+    /// <summary>Baseline signature snapshot captured for incident comparison; aggregates only.</summary>
+    public BaselineSnapshot? IncidentBaseline { get; set; }
+
     // ---- Shared ----
     /// <summary>Collapsed state of the load-files panel, on the pages that allow collapsing it.</summary>
     public bool LoadPanelCollapsed { get; set; }

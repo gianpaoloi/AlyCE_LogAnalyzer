@@ -142,6 +142,10 @@ Zgjidh një mënyrë te **Grupo dublikatat** mbi rrjetën për të palosur rresh
 
 ### Triazhimi
 
+**Analiza e incidentit** përgjigjet *çfarë ka të re që kur funksiononte?* Ngarko një dataset të njohur të mirë dhe shtyp **VENDOS BAZËN**: mbahen vetëm statistika të grumbulluara për nënshkrim (niveli, logger, nënshkrimi i maskuar, numërimi, shfaqja e parë/fundit, një mostër), jo rreshtat, kështu memoria nuk dyfishohet. Pastaj ngarko datasetin e incidentit: Triazhimi rendit **nënshkrime të reja** (gabimet të parat), **nënshkrime të zhdukura** dhe **volum të ndryshuar**. Çelësi është niveli + logger + nënshkrimi, dhe nënshkrimi maskon numrat, id-të dhe vlerat e cituara, kështu i njëjti gabim me id të ndryshme nuk raportohet si i ri; ndryshimi i logger-it ose nivelit shfaqet si i zhdukur plus i ri.
+
+**RAPORT HTML** shkarkon një skedar të vetëm HTML të pavarur që punon offline, me përmbledhjen, krahasimin me bazën kur është vendosur dhe grupet kryesore (deri në 100 për seksion). Vargjet e log-ut maskohen nga redaktuesi AI dhe i nënshtrohen escaping HTML, dhe koka deklaron sa vlera u maskuan. Redaktimi është best-effort, jo garanci, dhe anonimizimi i paplotë deklarohet me paralajmërim: kontrollo gjithmonë raportin para ndarjes.
+
 Të njëjtat gabime dhe paralajmërime, të grupuara sipas nënshkrimit të mesazhit. Pjesët e ndryshueshme të një mesazhi (id, GUID, shtigje, kohëzgjatje) normalizohen përpara grupimit. Kliko një rresht për të parë ngjarjet që e përbëjnë.
 
 ### File Live Watch
