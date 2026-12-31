@@ -131,3 +131,45 @@ fixes remove the main parallel-only allocation source rather than adding work. T
 allocation without the anonymizer is the price of range lists, per-worker intern pools and one merge
 copy of the references. A before/after re-run of the tables above on an unthrottled multi-core machine
 is still the measurement that decides any published speedup number.
+
+### Re-run after the fixes (2026-12-31, same host and corpus)
+
+Build and equivalence were verified in this environment after explicit maintainer confirmation:
+Release build of Core and Tests succeeded (one pre-existing-style `CS9124` warning in `LogStore`),
+and an in-process harness equivalent to `ParallelParsingTests` passed — mixed corpus 601 = 601,
+equal/out-of-order timestamps 400 = 400, one enormous line 3 = 3, anonymized loads masked in both
+paths, cancellation declared, default threshold 67,108,864 bytes. The xUnit suite itself could not
+run here: `vstest` does not connect to its testhost in this environment, so CI or a Windows machine
+remains its first real run.
+
+Original `FileSizeLoadBenchmarks.Load` re-run on the fixed branch (head `507b63a`, threshold 64 MB),
+same corpus directory, median of 3, against the `main` and pre-fix branch medians above:
+
+| File | Anonymizer | main (ms) | pre-fix (ms) | after fixes (ms) | Allocated main → pre-fix → after |
+|---:|---|---:|---:|---:|---:|
+| 10 MB | off | 173 | 413 | 206 | 24.9 → 25.5 → 24.9 MB |
+| 10 MB | on | 377 | 586 | 422 | 32.5 → 40.8 → 32.6 MB |
+| 50 MB | off | 888 | 810 | 906 | 132.6 → 135.2 → 132.6 MB |
+| 50 MB | on | 1,245 | 1,217 | 1,304 | 170.6 → 220.6 → 170.7 MB |
+| 100 MB | off | 1,631 | 1,444 | 1,571 | 264.7 → 272.6 → 270.1 MB |
+| 100 MB | on | 2,614 | 2,286 | 2,478 | 340.7 → 429.1 → 356.1 MB |
+| 250 MB | off | 4,606 | 4,090 | 4,184 | 661.4 → 680.8 → 678.5 MB |
+| 250 MB | on | 6,898 | 5,845 | 6,484 | 850.9 → 1,068.3 → 893.2 MB |
+| 500 MB | off | 10,278 | 8,956 | 9,047 | 1,322.3 → 1,400.7 → 1,378.6 MB |
+| 500 MB | on | 15,117 | 12,151 | 12,864 | 1,701.5 → 2,115.8 → 1,835.6 MB |
+
+Interleaved harness, median of 5 alternating triples (main / pre-fix / after), same corpus:
+50 MB off 1,047 / 1,225 / 1,012 ms; 100 MB off 2,080 / 1,738 / 1,997 ms;
+250 MB off 4,974 / 4,800 / 4,824 ms; 100 MB on 3,091 / 3,045 / 3,362 ms
+(allocated 356.5 / 431.9 / 372.0 MB); 250 MB on 8,033 / 7,676 / 7,794 ms
+(allocated 875.2 / 1,085.4 / 912.0 MB). Entry counts identical everywhere; message totals
+identical with the anonymizer off.
+
+Reading: the anonymizer allocation regression is fixed — from +21–29% over `main` pre-fix to
+about +4–8% after, in line with the non-anonymizer parallel overhead — and files under the
+64 MB threshold allocate exactly like `main` again. Load time after the fixes stays below
+`main` at 100–500 MB in the original benchmarks (−4% to −15% median) while giving back a
+little of the pre-fix branch's time, which was bought with the extra allocations; the
+interleaved harness is noisier and shows roughly parity at 250 MB. On this 1.5-CPU-quota host
+none of this supports a published multi-core speedup factor; that still needs an unthrottled
+machine.
