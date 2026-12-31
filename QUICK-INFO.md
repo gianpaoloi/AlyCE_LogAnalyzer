@@ -142,7 +142,9 @@ Pick a mode in **Group duplicates** above the grid to collapse repeated lines. *
 
 ### Triage
 
-**Incident analysis:** capture the current load with **SET BASELINE**, load another dataset, and Triage shows new and vanished signatures plus changed volume. **HTML REPORT** downloads a self-contained anonymized report that works offline; it declares masked values and incomplete anonymization, and redaction is best-effort, so review it before sharing.
+**Incident analysis** answers *what is new since it last worked?* Load a known-good dataset and press **SET BASELINE**: only aggregated statistics per signature are kept (level, logger, masked signature, count, first/last seen, one sample), not the entries, so memory use does not double. Then load the incident dataset: Triage lists **new signatures** (errors first), **vanished signatures** and **changed volume**. The key is level + logger + signature, and the signature masks numbers, ids and quoted values, so the same error with different ids is not reported as new; a change of logger or level appears as vanished plus new.
+
+**HTML REPORT** downloads one self-contained HTML file that works offline, with the summary, the baseline comparison when set, and the top groups (up to 100 per section). Log strings are masked by the AI redactor and HTML-escaped, and the header declares how many values were masked. Redaction is best-effort, not a guarantee, and incomplete anonymization is declared with a warning: always review the report before sharing it.
 
 The same errors and warnings, grouped by message signature. Volatile parts of a message (ids, GUIDs, paths, durations) are normalised before grouping. Click a row to see the occurrences behind it.
 
