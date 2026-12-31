@@ -86,7 +86,7 @@
                     </HeaderTemplate>
                     <Template Context="e"><span class="mono">@e.Time.ToString("HH:mm:ss.fff")</span></Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.level"])" Property="Level" Width="200px" Filterable="false">
+                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.level"])" Property="Level" Width="200px" Filterable="false" TextAlign="TextAlign.Center">
                     <HeaderTemplate>
                         <div class="col-filter">
                             <span class="col-filter-title">@L["grid.level"]</span>
@@ -97,7 +97,7 @@
                     </HeaderTemplate>
                     <Template Context="e"><LevelBadge Level="@e.Level" /></Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="LogEntry" Title="@(EnvironmentTitle ?? L["grid.environment"])" Property="Environment" Width="240px" Filterable="false">
+                <RadzenDataGridColumn TItem="LogEntry" Title="@(EnvironmentTitle ?? L["grid.environment"])" Property="Environment" Width="240px" Filterable="false" TextAlign="TextAlign.Center">
                     <HeaderTemplate>
                         <div class="col-filter">
                             <span class="col-filter-title">@(EnvironmentTitle ?? L["grid.environment"])</span>
@@ -108,7 +108,7 @@
                         </div>
                     </HeaderTemplate>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.company"])" Property="Company" Width="220px" Filterable="false">
+                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.company"])" Property="Company" Width="220px" Filterable="false" TextAlign="TextAlign.Center">
                     <HeaderTemplate>
                         <div class="col-filter">
                             <span class="col-filter-title">@L["grid.company"]</span>
@@ -141,16 +141,20 @@
                         </div>
                     </HeaderTemplate>
                     <Template Context="e">
-                        @e.ShortMessage
-                        @if (e.HasStackTrace)
-                        {
-                            <RadzenBadge BadgeStyle="BadgeStyle.Danger" Text="@(L["grid.stack"])" class="rz-ml-1" />
-                        }
-                        @if (GroupOf(e) is { Count: > 1 } group)
-                        {
-                            <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@($"x{group.Count:N0}")" class="rz-ml-1" />
-                            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-ml-1">@L["explorer.groupRange", group.FirstSeen.ToString("HH:mm:ss"), group.LastSeen.ToString("HH:mm:ss")]</RadzenText>
-                        }
+                        @* One line: the text is cut with an ellipsis and its full value is on hover; the group
+                           badge (range on hover) sits at the end of the line. *@
+                        <div style="display:flex; align-items:center; gap:.4rem; min-width:0;">
+                            @if (GroupOf(e) is { Count: > 1 } group)
+                            {
+                                <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@($"x{group.Count:N0}")" style="flex:none;"
+                                             title="@L["explorer.groupRange", group.FirstSeen.ToString("MM-dd HH:mm:ss"), group.LastSeen.ToString("MM-dd HH:mm:ss")]" />
+                            }
+                            <span title="@e.Message" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@e.ShortMessage</span>
+                            @if (e.HasStackTrace)
+                            {
+                                <RadzenBadge BadgeStyle="BadgeStyle.Danger" Text="@(L["grid.stack"])" style="flex:none;" />
+                            }
+                        </div>
                     </Template>
                 </RadzenDataGridColumn>
             </Columns>
@@ -263,6 +267,18 @@
 
     private LogEntryGroup? GroupOf(LogEntry e) =>
         _groupingKey is { } key && _groupByKey.TryGetValue(DuplicateGrouper.KeyOf(e, key), out var group) ? group : null;
+
+    /// <summary>The group a row was merged into while grouping is on, for the detail dialog of the page.</summary>
+    public LogEntryGroup? GroupFor(LogEntry e) => GroupOf(e);
+
+    /// <summary>The grouping mode in use, as the dropdown shows it; empty when grouping is off.</summary>
+    public string GroupingModeName() => _groupingCode switch
+    {
+        "similar" => L["explorer.grouping.similar"],
+        "exact" => L["explorer.grouping.exact"],
+        "anyLogger" => L["explorer.grouping.anyLogger"],
+        _ => "",
+    };
 
     private void OnGroupingCodeChanged(string code)
     {

@@ -28,6 +28,20 @@
         <RadzenColumn Size="6"><b>@L["detail.file"]</b><br /><span class="mono">@Entry.SourceFile</span></RadzenColumn>
     </RadzenRow>
 
+    @if (Group is { Count: > 1 } group)
+    {
+        <RadzenCard Variant="Variant.Outlined" class="rz-mb-2">
+            <RadzenText TextStyle="TextStyle.Overline">@L["detail.group.title"]</RadzenText>
+            <RadzenRow Gap="0.5rem">
+                <RadzenColumn Size="3"><b>@L["detail.group.count"]</b><br /><span class="mono">@group.Count.ToString("N0")</span></RadzenColumn>
+                <RadzenColumn Size="3"><b>@L["detail.group.occurrence"]</b><br /><span class="mono">@L["detail.group.position", (OccurrenceIndex(group) + 1).ToString("N0"), group.Count.ToString("N0")]</span></RadzenColumn>
+                <RadzenColumn Size="3"><b>@L["detail.group.first"]</b><br /><span class="mono">@group.FirstSeen.ToString("yyyy-MM-dd HH:mm:ss.ffff")</span></RadzenColumn>
+                <RadzenColumn Size="3"><b>@L["detail.group.last"]</b><br /><span class="mono">@group.LastSeen.ToString("yyyy-MM-dd HH:mm:ss.ffff")</span></RadzenColumn>
+            </RadzenRow>
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["detail.group.note", GroupingLabel ?? ""]</RadzenText>
+        </RadzenCard>
+    }
+
     <RadzenText TextStyle="TextStyle.Overline">@L["detail.message"]</RadzenText>
     <pre class="detail-message">@Entry.PrettyMessage</pre>
 
@@ -94,6 +108,19 @@
     /// searched. Live and network entries are not in that dataset, so related lines are not offered there.
     /// </summary>
     [Parameter] public bool Correlate { get; set; }
+
+    /// <summary>The group this row was merged into, when duplicate grouping is on. Null for a row that stands alone.</summary>
+    [Parameter] public LogEntryGroup? Group { get; set; }
+
+    /// <summary>Name of the grouping mode the group came from, shown in the group block.</summary>
+    [Parameter] public string? GroupingLabel { get; set; }
+
+    private int OccurrenceIndex(LogEntryGroup group)
+    {
+        for (var i = 0; i < group.Occurrences.Count; i++)
+            if (ReferenceEquals(group.Occurrences[i], Entry)) return i;
+        return -1;
+    }
 
     private bool _aiReady;
 
@@ -223,6 +250,8 @@
         sb.AppendLine($"CID: {Entry.Cid ?? "-"}");
         sb.AppendLine($"Thread: {Entry.ThreadId}");
         sb.AppendLine($"File: {Entry.SourceFile}");
+        if (Group is { Count: > 1 } g)
+            sb.AppendLine($"Group: {g.Count} rows ({GroupingLabel}), first {g.FirstSeen:yyyy-MM-dd HH:mm:ss.ffff}, last {g.LastSeen:yyyy-MM-dd HH:mm:ss.ffff}");
         sb.AppendLine();
         sb.AppendLine("Message:");
         sb.Append(Entry.PrettyMessage);

@@ -215,7 +215,7 @@ else
             </RadzenStack>
 
             <RadzenDataGrid @ref="_grid" Data="@_displayRows" TItem="LogEntry" AllowPaging="true" PageSize="@State.ExplorerPageSize"
-                            AllowSorting="true"
+                            AllowSorting="true" IsLoading="@(_resultsPending || _groupingBusy)"
                             Density="Density.Compact" PagerHorizontalAlign="HorizontalAlign.Center"
                             RowSelect="OpenDetail" AllowColumnResize="true"
                             PageSizeOptions="@(new[]{25,50,100,200})" ShowPagingSummary="true">
@@ -234,7 +234,7 @@ else
                         </HeaderTemplate>
                         <Template Context="e"><span class="mono">@e.Time.ToString("MM-dd HH:mm:ss.fff")</span></Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colLevel"])" Width="200px" Property="Level" Filterable="false">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colLevel"])" Width="200px" Property="Level" Filterable="false" TextAlign="TextAlign.Center">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colLevel"]</span>
@@ -246,7 +246,7 @@ else
                         </HeaderTemplate>
                         <Template Context="e"><LevelBadge Level="@e.Level" /></Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colEnvironment"])" Property="Environment" Width="240px" Filterable="false">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colEnvironment"])" Property="Environment" Width="240px" Filterable="false" TextAlign="TextAlign.Center">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colEnvironment"]</span>
@@ -257,7 +257,7 @@ else
                             </div>
                         </HeaderTemplate>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colCompany"])" Property="Company" Width="220px" Filterable="false">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colCompany"])" Property="Company" Width="220px" Filterable="false" TextAlign="TextAlign.Center">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colCompany"]</span>
@@ -289,24 +289,28 @@ else
                             </div>
                         </HeaderTemplate>
                         <Template Context="e">
-                            @e.ShortMessage
-                            @if (e.HasStackTrace)
-                            {
-                                <RadzenBadge BadgeStyle="BadgeStyle.Danger" Text="@(L["explorer.stack"])" class="rz-ml-1" />
-                            }
-                            @if (GroupOf(e) is { Count: > 1 } group)
-                            {
-                                <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@($"x{group.Count:N0}")" class="rz-ml-1" />
-                                <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-ml-1">@L["explorer.groupRange", group.FirstSeen.ToString("MM-dd HH:mm:ss"), group.LastSeen.ToString("MM-dd HH:mm:ss")]</RadzenText>
-                                @if (ReferenceEquals(_selectedGroup, group))
+                            @* One line: the text is cut with an ellipsis and its full value is on hover. The group
+                               badge, its range (on hover) and its expand button stay at the end of the line. *@
+                            <div style="display:flex; align-items:center; gap:.4rem; min-width:0;">
+                                @if (GroupOf(e) is { Count: > 1 } group)
                                 {
-                                    <RadzenBadge BadgeStyle="BadgeStyle.Primary" Text="@L["explorer.groupSelected"]" class="rz-ml-1" />
+                                    <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@($"x{group.Count:N0}")" style="flex:none;"
+                                                 title="@L["explorer.groupRange", group.FirstSeen.ToString("MM-dd HH:mm:ss"), group.LastSeen.ToString("MM-dd HH:mm:ss")]" />
+                                    @if (ReferenceEquals(_selectedGroup, group))
+                                    {
+                                        <RadzenBadge BadgeStyle="BadgeStyle.Primary" Text="@L["explorer.groupSelected"]" style="flex:none;" />
+                                    }
+                                    <RadzenButton Icon="@(ReferenceEquals(_expandedGroup, group) ? "expand_less" : "expand_more")"
+                                                  Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" style="flex:none;"
+                                                  title="@(L["explorer.groupExpand"])"
+                                                  Click="@(() => ToggleGroup(group))" @onclick:stopPropagation="true" />
                                 }
-                                <RadzenButton Icon="@(ReferenceEquals(_expandedGroup, group) ? "expand_less" : "expand_more")"
-                                              Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
-                                              title="@(L["explorer.groupExpand"])"
-                                              Click="@(() => ToggleGroup(group))" @onclick:stopPropagation="true" />
-                            }
+                                <span title="@e.Message" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@e.ShortMessage</span>
+                                @if (e.HasStackTrace)
+                                {
+                                    <RadzenBadge BadgeStyle="BadgeStyle.Danger" Text="@(L["explorer.stack"])" style="flex:none;" />
+                                }
+                            </div>
                         </Template>
                     </RadzenDataGridColumn>
                 </Columns>
@@ -373,6 +377,8 @@ else
     private bool Grouping => _groupingKey is not null;
     /// <summary>True while a grouping pass runs on the thread pool; drives the spinner.</summary>
     private bool _groupingBusy;
+    /// <summary>True from the start of a query until its results reach the grid; drives the grid's loading overlay.</summary>
+    private bool _resultsPending;
     /// <summary>Increments per request so only the newest pass is applied.</summary>
     private int _groupSeq;
     private IReadOnlyList<LogEntryGroup> _groups = Array.Empty<LogEntryGroup>();
@@ -398,6 +404,15 @@ else
 
     private LogEntryGroup? FindGroup(LogEntry? e) =>
         e is not null && _groupingKey is { } key && _groupByKey.TryGetValue(DuplicateGrouper.KeyOf(e, key), out var group) ? group : null;
+
+    /// <summary>The name of the grouping mode in use, as the dropdown shows it; empty when grouping is off.</summary>
+    private string GroupingModeName() => _groupingCode switch
+    {
+        "similar" => L["explorer.grouping.similar"],
+        "exact" => L["explorer.grouping.exact"],
+        "anyLogger" => L["explorer.grouping.anyLogger"],
+        _ => "",
+    };
 
     private void OnGroupingCodeChanged(string code)
     {
@@ -639,12 +654,13 @@ else
     private void Apply()
     {
         var seq = NextQuery(out var token);
+        _resultsPending = true;
         _ = RunQueryAsync(seq, token);
     }
 
     private async Task RunQueryAsync(int seq, CancellationToken token)
     {
-        if (!Store.IsLoaded) return;
+        if (!Store.IsLoaded) { _resultsPending = false; return; }
 
         // Plain text stays one phrase, as the box has always behaved; syntax (AND/OR/NOT,
         // field:value, /regex/) opts into the query language. An invalid query keeps the
@@ -654,6 +670,7 @@ else
         if (!parsed.IsValid)
         {
             _queryError = L["explorer.queryError", parsed.Error, parsed.ErrorPosition + 1];
+            _resultsPending = false;
             StateHasChanged();
             return;
         }
@@ -674,6 +691,7 @@ else
         {
             if (seq != _querySeq) return;
             _queryError = L["explorer.queryTooSlow", ex.RegexTimeouts.ToString("N0")];
+            _resultsPending = false;
             StateHasChanged();
             return;
         }
@@ -688,6 +706,7 @@ else
             Apply();
             return;
         }
+        _resultsPending = false;
         _chartSource = result.Entries;
         _resultsPartial = result.IsPartial;
         _queryWarning = result.RegexTimeouts > 0
@@ -934,7 +953,13 @@ else
         _selectedGroup = FindGroup(e);
         await DialogService.OpenAsync<LogDetail>(
             $"{e.Level} · {e.Time:HH:mm:ss.fff}",
-            new Dictionary<string, object?> { { "Entry", e }, { "Correlate", true } },
+            new Dictionary<string, object?>
+            {
+                { "Entry", e },
+                { "Correlate", true },
+                { "Group", FindGroup(e) },
+                { "GroupingLabel", GroupingModeName() },
+            },
             new DialogOptions { Width = "900px", Height = "auto", Resizable = true, Draggable = true });
     }
 
