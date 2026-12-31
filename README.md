@@ -388,6 +388,14 @@ load time by 4–15% at 100–500 MB versus the sequential base, with anonymizer
 environment, method and tables:
 [`docs/parallel-parsing-benchmarks-2026-12.md`](docs/parallel-parsing-benchmarks-2026-12.md).
 
+Duplicate grouping (deduplication presentation) was measured separately on the same host
+(2026-12-31): grouping off is free, warm similar grouping costs about 47 ms at 100,000
+filtered rows with 99% duplicates and about 376 ms at 1,000,000 rows, rising to about
+1.1 s / 320 MB allocated at 1,000,000 rows with no duplicates; cold first activation, which
+also materialises message signatures, roughly doubles-to-triples that first pass. Full
+tables by rows, duplicate share, key, sort and warm/cold:
+[`docs/deduplication-benchmarks-2026-12.md`](docs/deduplication-benchmarks-2026-12.md).
+
 ### Re-run the benchmarks locally
 
 You need Git and the .NET SDK band pinned in [`global.json`](global.json) (currently 10.0.405) —
@@ -399,6 +407,9 @@ git clone https://github.com/gianpaoloi/AlyCE_LogAnalyzer.git
 Set-Location AlyCE_LogAnalyzer          # bash/zsh: cd AlyCE_LogAnalyzer
 git rev-parse HEAD
 dotnet --list-sdks
+
+# Duplicate grouping with/without grouping, by rows and duplicate share
+dotnet run -c Release --project LogAnalyzer.Benchmarks -- --filter "*Deduplication*"
 
 # Original load-by-file-size benchmark: 1-500 MB, anonymizer off/on
 dotnet run -c Release --project LogAnalyzer.Benchmarks -- --filter "*FileSizeLoadBenchmarks*"
