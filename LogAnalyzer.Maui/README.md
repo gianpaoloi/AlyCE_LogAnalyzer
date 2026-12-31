@@ -44,7 +44,7 @@ dotnet restore LogAnalyzer.Maui\LogAnalyzer.Maui.csproj --force-evaluate
 dotnet build LogAnalyzer.Maui\LogAnalyzer.Maui.csproj -f net10.0-windows10.0.19041.0
 ```
 
-Background and diagnosis: [`docs/maui-local-build-plan.md`](../docs/maui-local-build-plan.md).
+Background and diagnosis: [`docs/archive/maui-local-build-plan.md`](../docs/archive/maui-local-build-plan.md).
 
 ## WebView2 Runtime (the "no compatible WebView2" failure)
 

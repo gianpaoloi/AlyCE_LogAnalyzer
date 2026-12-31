@@ -499,7 +499,7 @@ With a machine SDK that already has the pinned band and `maui-windows`
 > missing and the SDK suggests tizen only because it is a workload that provides the missing
 > packs. Fix it by updating Visual Studio / the machine workloads to the pinned band, or build
 > from the command line with the user-local SDK above. Background:
-> [`docs/maui-local-build-plan.md`](docs/maui-local-build-plan.md) and
+> [`docs/archive/maui-local-build-plan.md`](docs/archive/maui-local-build-plan.md) and
 > [`LogAnalyzer.Maui/README.md`](LogAnalyzer.Maui/README.md).
 
 The first MAUI restore also generates `LogAnalyzer.Maui/packages.lock.json`. Commit it and remove
