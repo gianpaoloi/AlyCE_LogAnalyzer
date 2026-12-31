@@ -42,10 +42,11 @@ check pending. Plan and acceptance criteria:
   snapshot, guardrail, export, Triage or Live change.
 - Strings and QUICK-INFO in en/it/sq; changelog entry under Unreleased.
 
-## Phase 2 — Key choice, Live grouping, per-group export (candidate)
+## Phase 2 — Key choice, Live grouping, per-group export (implemented)
 
-Not commissioned. Each item is gated on real use of Phase 1 (see
-transition criteria below); they can land independently, in any order.
+Implemented on `feature/deduplicazione-phase-2`; see the implementation
+record at the end of this file. The candidate list below is kept as the
+original scope.
 
 - **Exact-normalized key choice**: let the user pick the grouping key —
   signature (Phase 1) or exact-normalized (same level/logger/message,
