@@ -142,6 +142,8 @@ Scegli una modalità in **Raggruppa duplicati** sopra la griglia per collassare 
 
 ### Triage
 
+**Analisi incidente:** registra il caricamento attuale con **IMPOSTA BASELINE**, carica un altro dataset e Triage mostra firme nuove, scomparse e volume cambiato. **REPORT HTML** scarica un report anonimizzato autonomo che funziona offline; dichiara valori mascherati e anonimizzazione incompleta, e la redazione è best-effort, quindi revisionarlo prima di condividerlo.
+
 Gli stessi errori e avvisi, raggruppati per firma del messaggio. Le parti variabili di un messaggio (id, GUID, percorsi, durate) vengono normalizzate prima del raggruppamento. Clicca su una riga per vedere le occorrenze che la compongono.
 
 ### File Live Watch

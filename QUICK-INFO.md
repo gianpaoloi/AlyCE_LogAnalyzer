@@ -142,6 +142,8 @@ Pick a mode in **Group duplicates** above the grid to collapse repeated lines. *
 
 ### Triage
 
+**Incident analysis:** capture the current load with **SET BASELINE**, load another dataset, and Triage shows new and vanished signatures plus changed volume. **HTML REPORT** downloads a self-contained anonymized report that works offline; it declares masked values and incomplete anonymization, and redaction is best-effort, so review it before sharing.
+
 The same errors and warnings, grouped by message signature. Volatile parts of a message (ids, GUIDs, paths, durations) are normalised before grouping. Click a row to see the occurrences behind it.
 
 ### File Live Watch

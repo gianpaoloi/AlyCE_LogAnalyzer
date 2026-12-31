@@ -142,6 +142,8 @@ Zgjidh një mënyrë te **Grupo dublikatat** mbi rrjetën për të palosur rresh
 
 ### Triazhimi
 
+**Analiza e incidentit:** regjistro ngarkimin aktual me **VENDOS BAZËN**, ngarko një dataset tjetër dhe Triazhimi tregon nënshkrimet e reja, të zhdukura dhe volum të ndryshuar. **RAPORT HTML** shkarkon një raport anonim të pavarur që punon offline; deklaron vlerat e maskuara dhe anonimizimin e paplotë, dhe redaktimi është best-effort, prandaj kontrolloje para ndarjes.
+
 Të njëjtat gabime dhe paralajmërime, të grupuara sipas nënshkrimit të mesazhit. Pjesët e ndryshueshme të një mesazhi (id, GUID, shtigje, kohëzgjatje) normalizohen përpara grupimit. Kliko një rresht për të parë ngjarjet që e përbëjnë.
 
 ### File Live Watch
