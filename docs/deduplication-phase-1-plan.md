@@ -187,3 +187,11 @@ Core grouper + tests first (visible branch), then UI, then strings/docs.
 Phase 2 candidates, only if Phase 1 use justifies them: exact-normalized
 key choice, Live `xN` render grouping, per-group export with count,
 count sorting, persisted toggle preference.
+
+## Status update (2026-12-31, maintainer addons)
+
+Implemented beyond this plan: the toggle became a dropdown with Similar /
+Exact message / Similar any logger modes (`DuplicateKey` in Core), grouping
+runs asynchronously with a spinner and superseded-pass protection,
+occurrences are paged instead of capped, first/last seen render inline, and
+the selected row's group is marked. See `deduplication-phases.md`.
