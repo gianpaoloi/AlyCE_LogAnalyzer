@@ -164,7 +164,7 @@ h2 { font-size: 1.05rem; margin: 0 0 .6rem; color: var(--txt); }
 .legend-item i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
 
 /* per-column header filter (combo lives in the header, so selection persists) */
-.col-filter { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 2px 0; }
+.col-filter { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 2px 0; margin: 0 -5px; box-sizing: border-box; }
 .col-filter-title { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 /* Time column header: a button styled like the neighbouring dropdowns, opening the from/to popup */
 .time-filter-button { display: flex; align-items: center; justify-content: space-between; gap: .4rem; width: 100%;
@@ -232,6 +232,8 @@ h2 { font-size: 1.05rem; margin: 0 0 .6rem; color: var(--txt); }
 .load-busy-text { font-size: .82rem; color: var(--fluobrand); font-variant-numeric: tabular-nums; }
 .load-busy-block { display: flex; align-items: center; justify-content: center; gap: .6rem; padding: 2.5rem 1rem; }
 .load-busy-block .load-busy-text { font-size: .9rem; }
+/* the data grid's own loading spinner: same colour as the other spinners (ProgressBarStyle.Info) */
+.rz-datatable-loading-content .rzi-circle-o-notch { color: var(--rz-info); }
 .drop-zone-busy { pointer-events: none; opacity: .7; border-style: solid; }
 
 /* log volume panel (Grafana-style stacked bars) */

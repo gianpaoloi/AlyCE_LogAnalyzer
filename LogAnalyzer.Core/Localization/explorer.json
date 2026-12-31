@@ -75,9 +75,9 @@
     "sq": "Niveli"
   },
   "explorer.allLevels": {
-    "en": "All levels",
-    "it": "Tutti i livelli",
-    "sq": "Të gjitha nivelet"
+    "en": "All",
+    "it": "Tutti",
+    "sq": "Të gjitha"
   },
   "explorer.colEnvironment": {
     "en": "Environment",
@@ -85,9 +85,9 @@
     "sq": "Mjedisi"
   },
   "explorer.allEnvironments": {
-    "en": "All environments",
-    "it": "Tutti gli ambienti",
-    "sq": "Të gjitha mjediset"
+    "en": "All",
+    "it": "Tutti",
+    "sq": "Të gjitha"
   },
   "explorer.colCompany": {
     "en": "Company",
@@ -95,9 +95,9 @@
     "sq": "Kompania"
   },
   "explorer.allCompanies": {
-    "en": "All companies",
-    "it": "Tutte le aziende",
-    "sq": "Të gjitha kompanitë"
+    "en": "All",
+    "it": "Tutte",
+    "sq": "Të gjitha"
   },
   "explorer.colMessage": {
     "en": "Message",

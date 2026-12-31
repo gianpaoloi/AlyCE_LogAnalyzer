@@ -97,7 +97,7 @@
         @* Byte-based: a per-file percentage lies when the files differ wildly in size. *@
         var pct = Store.BytesTotal > 0 ? Math.Min(100.0, Store.BytesRead * 100.0 / Store.BytesTotal)
                   : Store.FilesTotal > 0 ? Store.FilesProcessed * 100.0 / Store.FilesTotal : 0;
-        <RadzenProgressBar Value="@pct" ShowValue="false" class="rz-mt-2" />
+        <RadzenProgressBar Value="@pct" ShowValue="false" ProgressBarStyle="ProgressBarStyle.Info" class="rz-mt-2" />
         @if (Store.IsPartial)
         {
             <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-mt-1">

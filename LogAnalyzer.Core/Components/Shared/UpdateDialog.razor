@@ -47,14 +47,14 @@
         <RadzenStack Gap="0.4rem">
             @if (_progress?.Fraction is { } fraction)
             {
-                <RadzenProgressBar Value="@(fraction * 100)" ShowValue="false" Mode="ProgressBarMode.Determinate" />
+                <RadzenProgressBar Value="@(fraction * 100)" ShowValue="false" Mode="ProgressBarMode.Determinate" ProgressBarStyle="ProgressBarStyle.Info" />
                 <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0 rz-color-muted">
                     @L["update.downloading", Megabytes(_progress!.Value.BytesReceived), Megabytes(_progress!.Value.TotalBytes)]
                 </RadzenText>
             }
             else
             {
-                <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+                <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" ProgressBarStyle="ProgressBarStyle.Info" />
                 <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0 rz-color-muted">@L["update.downloadingPlain"]</RadzenText>
             }
         </RadzenStack>

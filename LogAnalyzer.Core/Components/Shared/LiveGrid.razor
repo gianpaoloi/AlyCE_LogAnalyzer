@@ -76,7 +76,7 @@
                         PagerHorizontalAlign="HorizontalAlign.Center" ShowPagingSummary="true">
             <Columns>
                 @* Every filter lives in its column header, on one line — as in the Explorer. *@
-                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.time"])" Property="Time" Width="200px">
+                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.time"])" Property="Time" Width="170px">
                     <HeaderTemplate>
                         <div class="col-filter">
                             <span class="col-filter-title">@L["grid.time"]</span>
@@ -86,7 +86,7 @@
                     </HeaderTemplate>
                     <Template Context="e"><span class="mono">@e.Time.ToString("HH:mm:ss.fff")</span></Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.level"])" Property="Level" Width="200px" Filterable="false" TextAlign="TextAlign.Center">
+                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.level"])" Property="Level" Width="130px" Filterable="false" TextAlign="TextAlign.Center">
                     <HeaderTemplate>
                         <div class="col-filter">
                             <span class="col-filter-title">@L["grid.level"]</span>
@@ -97,7 +97,7 @@
                     </HeaderTemplate>
                     <Template Context="e"><LevelBadge Level="@e.Level" /></Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="LogEntry" Title="@(EnvironmentTitle ?? L["grid.environment"])" Property="Environment" Width="240px" Filterable="false" TextAlign="TextAlign.Center">
+                <RadzenDataGridColumn TItem="LogEntry" Title="@(EnvironmentTitle ?? L["grid.environment"])" Property="Environment" Width="190px" Filterable="false" TextAlign="TextAlign.Center">
                     <HeaderTemplate>
                         <div class="col-filter">
                             <span class="col-filter-title">@(EnvironmentTitle ?? L["grid.environment"])</span>
@@ -108,7 +108,7 @@
                         </div>
                     </HeaderTemplate>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.company"])" Property="Company" Width="220px" Filterable="false" TextAlign="TextAlign.Center">
+                <RadzenDataGridColumn TItem="LogEntry" Title="@(L["grid.company"])" Property="Company" Width="120px" Filterable="false" TextAlign="TextAlign.Center">
                     <HeaderTemplate>
                         <div class="col-filter">
                             <span class="col-filter-title">@L["grid.company"]</span>

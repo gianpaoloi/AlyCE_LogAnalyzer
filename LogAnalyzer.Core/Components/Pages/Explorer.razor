@@ -183,7 +183,7 @@ else
                                         Sort="@_groupSort" SortChanged="OnGroupSortChanged" />
                         @if (_groupingBusy)
                         {
-                            <RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" ShowValue="false" />
+                            <RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" ShowValue="false" ProgressBarStyle="ProgressBarStyle.Info" />
                             <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["explorer.grouping.busy"]</RadzenText>
                         }
                         <RadzenButton Icon="account_tree" Text="@(State.ExplorerShowLoggers ? L["explorer.hideLoggers"] : L["explorer.loggers"])"
@@ -223,7 +223,7 @@ else
                     @* Every filter lives in its column header, so they all sit on one line; Radzen's own
                        filter row put Time and Message on a second one. The time filter is the same window
                        the volume chart selects, so either one moves the other. *@
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colTime"])" Width="200px" Property="Time" SortOrder="SortOrder.Descending">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colTime"])" Width="170px" Property="Time" SortOrder="SortOrder.Descending">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colTime"]</span>
@@ -234,7 +234,7 @@ else
                         </HeaderTemplate>
                         <Template Context="e"><span class="mono">@e.Time.ToString("MM-dd HH:mm:ss.fff")</span></Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colLevel"])" Width="200px" Property="Level" Filterable="false" TextAlign="TextAlign.Center">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colLevel"])" Width="130px" Property="Level" Filterable="false" TextAlign="TextAlign.Center">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colLevel"]</span>
@@ -246,7 +246,7 @@ else
                         </HeaderTemplate>
                         <Template Context="e"><LevelBadge Level="@e.Level" /></Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colEnvironment"])" Property="Environment" Width="240px" Filterable="false" TextAlign="TextAlign.Center">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colEnvironment"])" Property="Environment" Width="190px" Filterable="false" TextAlign="TextAlign.Center">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colEnvironment"]</span>
@@ -257,7 +257,7 @@ else
                             </div>
                         </HeaderTemplate>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colCompany"])" Property="Company" Width="220px" Filterable="false" TextAlign="TextAlign.Center">
+                    <RadzenDataGridColumn TItem="LogEntry" Title="@(L["explorer.colCompany"])" Property="Company" Width="120px" Filterable="false" TextAlign="TextAlign.Center">
                         <HeaderTemplate>
                             <div class="col-filter">
                                 <span class="col-filter-title">@L["explorer.colCompany"]</span>
