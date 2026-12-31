@@ -4,6 +4,8 @@ How load time and memory grow with the size of the log, and what the anonymizer 
 [BenchmarkDotNet](https://benchmarkdotnet.org/) project `LogAnalyzer.Benchmarks` on synthetic JSON-lines logs (about
 250 bytes per line, a realistic mix of plain messages, IPs, e-mails, hosts, user names and long exceptions).
 For the anonymizer-specific breakdown (per message kind, parser) see [anonymizer-benchmarks.md](anonymizer-benchmarks.md).
+For the before/after measurement of parallel single-file parsing against its base, same host and corpus, see
+[parallel-parsing-benchmarks-2026-12.md](parallel-parsing-benchmarks-2026-12.md).
 
 > Timings depend on the machine and are noisy on big files: read the ratios and the allocations rather than the absolute
 > seconds. Allocated memory is *temporary* allocation during the operation (GC pressure), not the memory kept afterwards.

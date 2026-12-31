@@ -61,11 +61,14 @@ whole, as sequential), load-wide guardrail budget and cancellation shared by
 range workers, completed prefix ranges published in order, small files and
 non-seekable ZIP entries sequential. Equivalence tests cover BOM, CRLF/LF,
 empty and malformed lines, no trailing newline, equal/out-of-order timestamps,
-one enormous line and cancellation. Local benchmark on a shared 4-vCPU host
-(AMD EPYC 9D25), 229 MB synthetic file, 1.6M entries, end-to-end load including
-stats/indexes: sequential 4.2–6.4 s, parallel 4.4–5.2 s across runs — noisy
-shared CPU, no reliable speedup claimed; re-measure on a quiet multi-core
-machine before publishing a number.
+one enormous line and cancellation. Before/after benchmarks were re-run on 2026-12-31 against the base on the same
+host and corpus, original BenchmarkDotNet suite plus an interleaved harness:
+see [parallel-parsing-benchmarks-2026-12.md](parallel-parsing-benchmarks-2026-12.md).
+Headline: 100–500 MB loads 9–20% faster in the original suite (1–6% in the
+drift-controlled harness) on a 1.5-CPU-quota host, files just above the 8 MB
+threshold slower (10 MB: +55–139%), anonymizer allocation +21–29% in parallel.
+Raising the threshold is the named follow-up; re-measure on a quiet multi-core
+machine before publishing a speedup number.
 
 Problem: a single huge file parses on one core. Multi-file loads already
 parse in parallel and merge in time order; one file does not benefit.
