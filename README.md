@@ -57,6 +57,16 @@ drop it.
 **Download** exports what you are currently looking at — filters applied — as CSV or in the original log
 format.
 
+**Saved views** (in **Search and options**, under **Advanced**) keep a named Explorer state: search text,
+message and logger filters, advanced include/exclude rules, level/environment/company selections, excluded
+loggers, visible columns, duplicate grouping and its sort. Type a name and **Save view**; pick a view and
+**Apply** to put it back into the controls and re-run the query on the rows already loaded — applying never
+reloads data. **Rename** and **Delete** work on the picked view, and saving under an existing name replaces
+that view. The time window is deliberately not stored, because an absolute range from an old dataset would
+usually select nothing on the next one; applying a view clears it. Views live in the app database, so they
+survive restarts and travel with the configuration export/import, whose preview lists them by name and count
+only, never by what they search for.
+
 ### Triage — group the noise
 
 ![The Triage page: 30 distinct issues grouped by signature, with occurrence counts and sample messages](docs/screenshots/03-triage.png)
@@ -489,7 +499,7 @@ With a machine SDK that already has the pinned band and `maui-windows`
 > missing and the SDK suggests tizen only because it is a workload that provides the missing
 > packs. Fix it by updating Visual Studio / the machine workloads to the pinned band, or build
 > from the command line with the user-local SDK above. Background:
-> [`docs/maui-local-build-plan.md`](docs/maui-local-build-plan.md) and
+> [`docs/archive/maui-local-build-plan.md`](docs/archive/maui-local-build-plan.md) and
 > [`LogAnalyzer.Maui/README.md`](LogAnalyzer.Maui/README.md).
 
 The first MAUI restore also generates `LogAnalyzer.Maui/packages.lock.json`. Commit it and remove

@@ -1,3 +1,5 @@
+> **Archived 2026-12-31.** Implemented or superseded; kept as a historical record. See the [documentation index](../README.md).
+
 # Deduplication Phase 1 — Explorer duplicate grouping plan
 
 Status: Phase 1 implemented on `feature/deduplicazione-fase-1` (Core grouper,

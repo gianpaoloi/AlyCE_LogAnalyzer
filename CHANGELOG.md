@@ -11,6 +11,10 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Added
 
+- **Saved views in Explorer.** In *Search and options*, save the current search, advanced rules, facet
+  filters, excluded loggers, visible columns, duplicate grouping and sort under a name; apply, rename or
+  delete views without reloading data. Views persist in the app database and travel with the configuration
+  export/import, whose preview lists them by name and count only. The time window is not stored.
 - **Incident analysis in Triage.** Capture the current load as a baseline, load another dataset and
   see new, vanished and changed-volume signatures. *HTML report* downloads a self-contained
   anonymized incident report that works offline, declares masked values and incomplete

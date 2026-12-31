@@ -1,3 +1,5 @@
+> **Archived 2026-12-31.** Implemented or superseded; kept as a historical record. See the [documentation index](../README.md).
+
 # MAUI local build without the tizen workload — plan
 
 - **Date:** 2026-12-30

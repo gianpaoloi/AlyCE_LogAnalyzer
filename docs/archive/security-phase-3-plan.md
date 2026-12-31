@@ -1,3 +1,5 @@
+> **Archived 2026-12-31.** Implemented or superseded; kept as a historical record. See the [documentation index](../README.md).
+
 # Security Phase 3 — supply chain and release hardening (plan)
 
 - **Date:** 2026-12-30

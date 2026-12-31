@@ -1,3 +1,5 @@
+> **Archived 2026-12-31.** Implemented or superseded; kept as a historical record. See the [documentation index](../README.md).
+
 # AlyCE_LogAnalyzer — Piano: guardrail di scala + ricerca regex/operatori
 
 > **Stato implementazione**: A1 (guardrail di scala) + B1 (ricerca regex/operatori) +

@@ -75,21 +75,31 @@ public sealed class PreferencesSettings
         get { lock (_lock) return _current ??= Load(); }
     }
 
+    /// <summary>
+    /// Brings every value into its valid range. Applied on save and on load alike: a stored
+    /// value edited by hand, written by an older version or carried in by an imported
+    /// database is sanitized before any page reads it, not only when it is next saved.
+    /// </summary>
+    internal static Preferences Clean(Preferences value)
+    {
+        var known = LogColumns.Optional.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
+        return value with
+        {
+            ExplorerPageSize = PageSizes.Contains(value.ExplorerPageSize) ? value.ExplorerPageSize : 50,
+            DefaultColumns = ((List<string>?)value.DefaultColumns ?? new List<string>()).Where(known.Contains).Distinct().ToList(),
+            LiveBufferSize = Math.Clamp(value.LiveBufferSize, LiveEntryBuffer.MinKeptLimit, LiveEntryBuffer.MaxKeptLimit),
+            NetworkPort = Math.Clamp(value.NetworkPort, 1, 65535),
+            ExplorerGrouping = ValidGrouping(value.ExplorerGrouping ?? "off"),
+            ExplorerGroupSort = ValidSort(value.ExplorerGroupSort ?? DuplicateGrouper.SortFirstSeen),
+            LiveGrouping = ValidGrouping(value.LiveGrouping ?? "off"),
+            LiveGroupSort = ValidSort(value.LiveGroupSort ?? DuplicateGrouper.SortFirstSeen),
+        };
+    }
+
     /// <summary>Stores the preferences after bringing every value into its valid range.</summary>
     public Preferences Save(Preferences value)
     {
-        var known = LogColumns.Optional.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
-        var clean = value with
-        {
-            ExplorerPageSize = PageSizes.Contains(value.ExplorerPageSize) ? value.ExplorerPageSize : 50,
-            DefaultColumns = value.DefaultColumns.Where(known.Contains).Distinct().ToList(),
-            LiveBufferSize = Math.Clamp(value.LiveBufferSize, LiveEntryBuffer.MinKeptLimit, LiveEntryBuffer.MaxKeptLimit),
-            NetworkPort = Math.Clamp(value.NetworkPort, 1, 65535),
-            ExplorerGrouping = ValidGrouping(value.ExplorerGrouping),
-            ExplorerGroupSort = ValidSort(value.ExplorerGroupSort),
-            LiveGrouping = ValidGrouping(value.LiveGrouping),
-            LiveGroupSort = ValidSort(value.LiveGroupSort),
-        };
+        var clean = Clean(value);
 
         lock (_lock)
         {
@@ -114,7 +124,7 @@ public sealed class PreferencesSettings
         try
         {
             if (_db?.GetMeta(Key) is { Length: > 0 } json && JsonSerializer.Deserialize<Preferences>(json) is { } stored)
-                return stored;
+                return Clean(stored);
         }
         catch (Exception ex) when (ex is JsonException or Microsoft.Data.Sqlite.SqliteException)
         {

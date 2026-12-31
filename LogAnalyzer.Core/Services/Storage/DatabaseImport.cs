@@ -9,7 +9,7 @@ namespace LogAnalyzer.Services.Storage;
 /// One sensitive setting whose value an imported database would change. <see cref="Category"/> is a
 /// stable key the interface localises (<c>aiProviders</c>, <c>grafana</c>, <c>updateRepository</c>,
 /// <c>aiPrompts</c>, <c>translations</c>, <c>customLanguages</c>, <c>customSkins</c>,
-/// <c>anonymizer</c>); the values are summaries safe to show — endpoints and names, never a secret
+/// <c>anonymizer</c>, <c>savedViews</c>); the values are summaries safe to show — endpoints and names, never a secret
 /// itself, only whether one is present.
 /// </summary>
 public sealed record ImportChange(string Category, string? Current, string? Imported);
@@ -45,7 +45,8 @@ internal static class DatabaseImport
         IReadOnlyDictionary<string, string> Translations,
         string? CustomLanguages,
         string? CustomSkins,
-        string? Anonymizer);
+        string? Anonymizer,
+        string? SavedViews);
 
     public static Snapshot Read(SqliteConnection connection) => new(
         AiProviders: ReadAiProviders(connection),
@@ -59,7 +60,8 @@ internal static class DatabaseImport
             "SELECT code FROM custom_language ORDER BY code"),
         CustomSkins: ReadList(connection, "custom_skin",
             "SELECT name FROM custom_skin ORDER BY name"),
-        Anonymizer: ReadAnonymizer(connection));
+        Anonymizer: ReadAnonymizer(connection),
+        SavedViews: ReadSavedViews(connection));
 
     public static DatabaseImportPreview Compare(Snapshot current, Snapshot imported, SqliteConnection importedDb)
     {
@@ -76,6 +78,7 @@ internal static class DatabaseImport
         Add("customLanguages", current.CustomLanguages, imported.CustomLanguages);
         Add("customSkins", current.CustomSkins, imported.CustomSkins);
         Add("anonymizer", current.Anonymizer, imported.Anonymizer);
+        Add("savedViews", current.SavedViews, imported.SavedViews);
 
         var changedPrompts = DifferingKeys(current.Prompts, imported.Prompts);
         if (changedPrompts.Count > 0)
@@ -259,6 +262,20 @@ internal static class DatabaseImport
         if (config is null && flags is null) return null;
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes((config ?? "") + "\n" + (flags ?? "")));
         return Convert.ToHexString(hash)[..8].ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// Saved Explorer views as "count: name, name, …" — names only. A saved search can
+    /// contain sensitive text, so the preview never shows what a view searches for.
+    /// </summary>
+    private static string? ReadSavedViews(SqliteConnection connection)
+    {
+        var json = ReadMeta(connection, SavedViewsSettings.Key);
+        if (string.IsNullOrEmpty(json)) return null;
+        var views = SavedViewsSettings.Parse(json);
+        if (views.Count == 0) return null;
+        var names = string.Join(", ", views.Take(10).Select(v => v.Name));
+        return $"{views.Count}: {names}" + (views.Count > 10 ? ", …" : "");
     }
 
     private static string? ReadMeta(SqliteConnection connection, string key)
