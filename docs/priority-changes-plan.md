@@ -1,6 +1,6 @@
 # Priority changes plan
 
-Status: plan only, nothing implemented. Base: `main` after deduplication
+Status: incident phases 7 and 8 implemented on branch `feature/incident-analysis` (baseline capture/compare and anonymized HTML report, in the Triage page); other phases still plan only. Base: `main` after deduplication
 Phase 2 merged (PR #64). Source analysis:
 `docs/performance-and-feature-analysis-2026-12.md` on branch
 `docs/analisi-prestazioni-features`, plus the comparison matrix
