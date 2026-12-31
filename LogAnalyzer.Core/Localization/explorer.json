@@ -284,6 +284,36 @@
     "it": "Scegli come raggruppare le righe ripetute. Messaggi simili unisce le righe che differiscono solo per numeri, id o valori tra virgolette; messaggio esatto confronta il testo così com'è. Espandi un gruppo per vedere ogni occorrenza.",
     "sq": "Zgjidh si grupohen rreshtat e përsëritur. Mesazhet e ngjashme bashkojnë rreshtat që ndryshojnë vetëm në numra, id ose vlera të cituara; mesazhi i saktë krahason tekstin siç është. Zgjero një grup për të parë çdo shfaqje."
   },
+  "explorer.grouping.sort.first": {
+    "en": "First seen",
+    "it": "Prima apparizione",
+    "sq": "Shfaqur i pari"
+  },
+  "explorer.grouping.sort.count": {
+    "en": "Most frequent",
+    "it": "Più frequenti",
+    "sq": "Më të shpeshtat"
+  },
+  "explorer.grouping.sort.first.tip": {
+    "en": "Groups in the order their first row appears.",
+    "it": "Gruppi nell'ordine in cui compare la prima riga.",
+    "sq": "Grupet sipas rendit të rreshtit të parë."
+  },
+  "explorer.grouping.sort.count.tip": {
+    "en": "Groups with the most rows first.",
+    "it": "Prima i gruppi con più righe.",
+    "sq": "Grupet me më shumë rreshta të parët."
+  },
+  "explorer.grouping.sort.tip": {
+    "en": "Order of the groups",
+    "it": "Ordine dei gruppi",
+    "sq": "Rendi i grupeve"
+  },
+  "explorer.export.grouped": {
+    "en": "Grouped CSV (one row per group)",
+    "it": "CSV raggruppato (una riga per gruppo)",
+    "sq": "CSV i grupuar (një rresht për grup)"
+  },
   "explorer.grouping.busy": {
     "en": "Grouping…",
     "it": "Raggruppamento in corso…",

@@ -29,6 +29,18 @@ public sealed record Preferences
 
     /// <summary>False listens on the loopback address only.</summary>
     public bool NetworkAllInterfaces { get; init; }
+
+    /// <summary>Explorer duplicate grouping: "off", "similar", "exact" or "anyLogger" (see <see cref="DuplicateGrouper.KeyForCode"/>).</summary>
+    public string ExplorerGrouping { get; init; } = "off";
+
+    /// <summary>Order of the Explorer groups: <see cref="DuplicateGrouper.SortFirstSeen"/> or <see cref="DuplicateGrouper.SortByCount"/>.</summary>
+    public string ExplorerGroupSort { get; init; } = DuplicateGrouper.SortFirstSeen;
+
+    /// <summary>Duplicate grouping on the Live and Network pages; same codes as <see cref="ExplorerGrouping"/>.</summary>
+    public string LiveGrouping { get; init; } = "off";
+
+    /// <summary>Order of the Live and Network groups; same codes as <see cref="ExplorerGroupSort"/>.</summary>
+    public string LiveGroupSort { get; init; } = DuplicateGrouper.SortFirstSeen;
 }
 
 /// <summary>
@@ -73,6 +85,10 @@ public sealed class PreferencesSettings
             DefaultColumns = value.DefaultColumns.Where(known.Contains).Distinct().ToList(),
             LiveBufferSize = Math.Clamp(value.LiveBufferSize, LiveEntryBuffer.MinKeptLimit, LiveEntryBuffer.MaxKeptLimit),
             NetworkPort = Math.Clamp(value.NetworkPort, 1, 65535),
+            ExplorerGrouping = ValidGrouping(value.ExplorerGrouping),
+            ExplorerGroupSort = ValidSort(value.ExplorerGroupSort),
+            LiveGrouping = ValidGrouping(value.LiveGrouping),
+            LiveGroupSort = ValidSort(value.LiveGroupSort),
         };
 
         lock (_lock)
@@ -86,6 +102,12 @@ public sealed class PreferencesSettings
     }
 
     public Preferences Reset() => Save(new Preferences());
+
+    private static string ValidGrouping(string code) =>
+        code == "off" || DuplicateGrouper.KeyForCode(code) is not null ? code : "off";
+
+    private static string ValidSort(string sort) =>
+        sort == DuplicateGrouper.SortByCount ? sort : DuplicateGrouper.SortFirstSeen;
 
     private Preferences Load()
     {

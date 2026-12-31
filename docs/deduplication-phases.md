@@ -114,3 +114,26 @@ grouping, per-group export, sort by count and a persisted preference.
 Grouping runs off the UI thread with a spinner, occurrences are paged
 (100 per page, every occurrence reachable), and the group of the last opened
 row stays marked selected.
+
+## Phase 2 — implementation record
+
+Status: implemented; manual Windows UI check pending.
+
+- **Exact key choice**: shipped with the dropdown (see the update above).
+- **Live grouping**: the shared Live grid (File and Network Live Watch) groups the rows it
+  shows, with an `xN` badge and first/last seen. The buffer, its counters and the header
+  filters still see every line. Regrouping happens only when the page hands over a new
+  snapshot. Not done: expanding a group to list its occurrences on the Live pages; the
+  row opens the group's first occurrence.
+- **Per-group export**: *Grouped CSV* in the Explorer download menu, enabled only while
+  grouping is on. One row per group with `grouping`, `rows_in_group`, `first_seen`,
+  `last_seen`, level, logger, environment, company and the first message line. The file
+  name carries `grouped`, and every row names the key. Not done: a grouped export for the
+  Live pages.
+- **Sort by count**: a second dropdown, "First seen" or "Most frequent", shown while grouping
+  is on. Applies to the Explorer and the Live pages.
+- **Persisted preference**: the mode and sort of the Explorer and of the Live pages are kept
+  in the app preferences, and restored on the next visit. Unknown stored values fall back to
+  the defaults.
+- **Not done**: a cap on grouped result size. It stays a candidate until profiling shows the
+  need.

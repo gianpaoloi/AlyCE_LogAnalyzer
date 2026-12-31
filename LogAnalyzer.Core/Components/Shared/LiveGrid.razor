@@ -1,4 +1,5 @@
 @inject Localizer L
+@inject PreferencesSettings Prefs
 
 @* The grid both live pages show: the same columns, the same header filters and the same logger
    panel, whether the entries came from a tailed file or from the network listener. Only the
@@ -57,10 +58,19 @@
                 </RadzenStack>
             </RadzenCard>
         }
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap" class="rz-mb-2">
+            <GroupingPicker Code="@_groupingCode" CodeChanged="OnGroupingCodeChanged"
+                            Sort="@_groupSort" SortChanged="OnGroupSortChanged" />
+            @if (_groupingKey is not null)
+            {
+                <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">@L["explorer.entriesGrouped", _groupedRows.ToString("N0"), _groupCount.ToString("N0")]</RadzenText>
+            }
+        </RadzenStack>
         @* Data is a cached list, not a fresh one per render: it used to be rebuilt (under the
            buffer lock) on every single render, which also handed Radzen a new reference each time
-           and made it re-filter, re-sort and re-page the whole buffer. *@
-        <RadzenDataGrid Data="@Data" TItem="LogEntry" AllowPaging="true" PageSize="50"
+           and made it re-filter, re-sort and re-page the whole buffer. With grouping on, the rows are
+           the group representatives, regrouped only when the snapshot is replaced. *@
+        <RadzenDataGrid Data="@_displayRows" TItem="LogEntry" AllowPaging="true" PageSize="50"
                         Density="Density.Compact" AllowSorting="true" AllowColumnResize="true"
                         RowSelect="@OnRowSelect"
                         PagerHorizontalAlign="HorizontalAlign.Center" ShowPagingSummary="true">
@@ -136,6 +146,11 @@
                         {
                             <RadzenBadge BadgeStyle="BadgeStyle.Danger" Text="@(L["grid.stack"])" class="rz-ml-1" />
                         }
+                        @if (GroupOf(e) is { Count: > 1 } group)
+                        {
+                            <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@($"x{group.Count:N0}")" class="rz-ml-1" />
+                            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-ml-1">@L["explorer.groupRange", group.FirstSeen.ToString("HH:mm:ss"), group.LastSeen.ToString("HH:mm:ss")]</RadzenText>
+                        }
                     </Template>
                 </RadzenDataGridColumn>
             </Columns>
@@ -208,6 +223,69 @@
 
     private string? _selectedLogger;
 
+    // Duplicate grouping, rendered only: the buffer, its counters and the header filters see every row.
+    // Regrouped when the page hands over a new snapshot, which is the only time the rows change.
+    private string _groupingCode = "off";
+    private string _groupSort = DuplicateGrouper.SortFirstSeen;
+    private DuplicateKey? _groupingKey;
+    private IEnumerable<LogEntry>? _groupedFrom;
+    private IEnumerable<LogEntry> _displayRows = Array.Empty<LogEntry>();
+    private Dictionary<(string Level, string Logger, string Text), LogEntryGroup> _groupByKey = new();
+    private int _groupedRows;
+    private int _groupCount;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(Data, _groupedFrom)) Regroup();
+    }
+
+    private void Regroup()
+    {
+        _groupedFrom = Data;
+        _groupingKey = DuplicateGrouper.KeyForCode(_groupingCode);
+        _groupByKey = new();
+        if (_groupingKey is not { } key)
+        {
+            _displayRows = Data;
+            _groupedRows = 0;
+            _groupCount = 0;
+            return;
+        }
+
+        var rows = Data.ToList();
+        var groups = DuplicateGrouper.Sort(DuplicateGrouper.Group(rows, key), _groupSort);
+        _displayRows = groups.Select(g => g.Representative).ToList();
+        foreach (var g in groups)
+            _groupByKey[DuplicateGrouper.KeyOf(g.Representative, key)] = g;
+        _groupedRows = rows.Count;
+        _groupCount = groups.Count;
+    }
+
+    private LogEntryGroup? GroupOf(LogEntry e) =>
+        _groupingKey is { } key && _groupByKey.TryGetValue(DuplicateGrouper.KeyOf(e, key), out var group) ? group : null;
+
+    private void OnGroupingCodeChanged(string code)
+    {
+        _groupingCode = code;
+        SavePreferences();
+        Regroup();
+    }
+
+    private void OnGroupSortChanged(string sort)
+    {
+        _groupSort = sort;
+        SavePreferences();
+        Regroup();
+    }
+
+    /// <summary>Remembered for both Live pages, which share this grid.</summary>
+    private void SavePreferences()
+    {
+        var current = Prefs.Current;
+        if (current.LiveGrouping == _groupingCode && current.LiveGroupSort == _groupSort) return;
+        Prefs.Save(current with { LiveGrouping = _groupingCode, LiveGroupSort = _groupSort });
+    }
+
     /// <summary>Advanced message rules, edited in place; the page rebuilds its snapshot on <see cref="RulesChanged"/>.</summary>
     [Parameter] public List<MessageRule> MessageRules { get; set; } = new();
     [Parameter] public EventCallback RulesChanged { get; set; }
@@ -218,12 +296,16 @@
 
     private IReadOnlyList<ModeChoice> ModeChoices = Array.Empty<ModeChoice>();
 
-    protected override void OnInitialized() =>
+    protected override void OnInitialized()
+    {
         ModeChoices = new List<ModeChoice>
         {
             new(MessageFilterMode.Include, L["explorer.adv.include"]),
             new(MessageFilterMode.Exclude, L["explorer.adv.exclude"]),
         };
+        _groupingCode = Prefs.Current.LiveGrouping;
+        _groupSort = Prefs.Current.LiveGroupSort;
+    }
 
     private string AdvancedText() =>
         MessageRules.Count == 0 ? L["explorer.advanced"] : $"{L["explorer.advanced"]} ({MessageRules.Count})";

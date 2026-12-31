@@ -71,6 +71,58 @@ public static class LogExport
                               bufferSize: 64 * 1024, FileOptions.DeleteOnClose);
     }
 
+    /// <summary>
+    /// Same temp-file route as <see cref="OpenExportAsync"/>, for the grouped export.
+    /// </summary>
+    public static async Task<Stream> OpenGroupsExportAsync(
+        IReadOnlyList<LogEntryGroup> groups, DuplicateKey key, CancellationToken ct = default)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"alyce-export-{Guid.NewGuid():N}.tmp");
+
+        await using (var write = PrivateFiles.Create(path))
+        {
+            WriteGroupsCsv(write, groups, key, ct);
+        }
+
+        return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None,
+                              bufferSize: 64 * 1024, FileOptions.DeleteOnClose);
+    }
+
+    /// <summary>
+    /// One row per group, for a file that is explicitly not the full log. Every row carries the
+    /// grouping key and how many real rows it stands for, so the file declares itself grouped even
+    /// when it is opened on its own. The message is the representative's first line.
+    /// </summary>
+    public static void WriteGroupsCsv(
+        Stream output, IReadOnlyList<LogEntryGroup> groups, DuplicateKey key, CancellationToken ct = default)
+    {
+        using var writer = new StreamWriter(output, Utf8NoBom, bufferSize: 64 * 1024, leaveOpen: true)
+        {
+            NewLine = "\r\n",
+        };
+
+        writer.Write('﻿'); // BOM
+        writer.WriteLine("grouping,rows_in_group,first_seen,last_seen,level,logger,environment,company,message");
+
+        var grouping = key.ToString();
+        foreach (var g in groups)
+        {
+            ct.ThrowIfCancellationRequested();
+            var e = g.Representative;
+
+            WriteField(writer, grouping); writer.Write(',');
+            WriteField(writer, g.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)); writer.Write(',');
+            WriteField(writer, g.FirstSeen.ToString(TimeFormat)); writer.Write(',');
+            WriteField(writer, g.LastSeen.ToString(TimeFormat)); writer.Write(',');
+            WriteField(writer, e.Level); writer.Write(',');
+            WriteField(writer, e.Logger); writer.Write(',');
+            WriteField(writer, e.Environment); writer.Write(',');
+            WriteField(writer, e.Company); writer.Write(',');
+            WriteField(writer, e.ShortMessage);
+            writer.WriteLine();
+        }
+    }
+
     /// <summary>CSV (UTF-8 with BOM so Excel opens it correctly). One row per entry.</summary>
     public static void WriteCsv(Stream output, IEnumerable<LogEntry> entries, CancellationToken ct = default)
     {

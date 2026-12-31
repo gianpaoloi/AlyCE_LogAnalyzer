@@ -15,7 +15,11 @@ tag is collected under *Unreleased* until it is moved under a version heading.
   modes: similar messages (level, logger and message signature), exact message, or similar messages
   across any logger. Each group becomes one row with an `xN` count, first/last seen
   and expandable occurrences; totals show rows and groups. Presentation only: snapshot, counts
-  elsewhere and export keep using every row.
+  elsewhere and export keep using every row. The order can be by first seen or most frequent, the
+  choice is remembered, and *Grouped CSV* in the Explorer download menu writes one row per group
+  with its count and first/last seen.
+- **Group repeats in Live Watch and Network Live Watch.** The same dropdown collapses repeated lines
+  in the grid with an `xN` badge. The buffer and its counters still hold every line.
 - **Advanced message filters in Live Watch and Network Live Watch.** The Message column header now has the same
   *Advanced* button as the Explorer: several include/exclude rules, match case and regular expressions.
 
