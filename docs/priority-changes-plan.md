@@ -1,6 +1,6 @@
 # Priority changes plan
 
-Status: incident phases 7 and 8 implemented on branch `feature/incident-analysis` (baseline capture/compare and anonymized HTML report, in the Triage page); other phases still plan only. Base: `main` after deduplication
+Status: incident phases 7 and 8 merged; Phase 1 (parallel parsing inside one file) implemented on branch `feature/parsing-parallelo`; other phases still plan only. Base: `main` after deduplication
 Phase 2 merged (PR #64). Source analysis:
 `docs/performance-and-feature-analysis-2026-12.md` on branch
 `docs/analisi-prestazioni-features`, plus the comparison matrix
@@ -54,6 +54,18 @@ Tests: none. Acceptance: root `LICENSE` present, README links it, comparison
 matrix licence cell updated from unknown to the chosen licence.
 
 ## Phase 1 — Parallel parsing inside one file
+
+Implemented on `feature/parsing-parallelo`: seekable single source at or above
+8 MB, 8 MB nominal ranges aligned to line boundaries (oversized lines discarded
+whole, as sequential), load-wide guardrail budget and cancellation shared by
+range workers, completed prefix ranges published in order, small files and
+non-seekable ZIP entries sequential. Equivalence tests cover BOM, CRLF/LF,
+empty and malformed lines, no trailing newline, equal/out-of-order timestamps,
+one enormous line and cancellation. Local benchmark on a shared 4-vCPU host
+(AMD EPYC 9D25), 229 MB synthetic file, 1.6M entries, end-to-end load including
+stats/indexes: sequential 4.2–6.4 s, parallel 4.4–5.2 s across runs — noisy
+shared CPU, no reliable speedup claimed; re-measure on a quiet multi-core
+machine before publishing a number.
 
 Problem: a single huge file parses on one core. Multi-file loads already
 parse in parallel and merge in time order; one file does not benefit.
