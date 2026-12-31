@@ -403,5 +403,90 @@
     "en": "selected",
     "it": "selezionato",
     "sq": "i zgjedhur"
+  },
+  "explorer.views.title": {
+    "en": "Saved views",
+    "it": "Viste salvate",
+    "sq": "Pamje të ruajtura"
+  },
+  "explorer.views.pick": {
+    "en": "Pick a view",
+    "it": "Scegli una vista",
+    "sq": "Zgjidh një pamje"
+  },
+  "explorer.views.tip": {
+    "en": "Named Explorer states: search, rules, filters, columns, grouping and sort",
+    "it": "Stati Explorer con nome: ricerca, regole, filtri, colonne, raggruppamento e ordinamento",
+    "sq": "Gjendje Explorer me emër: kërkim, rregulla, filtra, kolona, grupim dhe renditje"
+  },
+  "explorer.views.apply": {
+    "en": "Apply",
+    "it": "Applica",
+    "sq": "Zbato"
+  },
+  "explorer.views.apply.tip": {
+    "en": "Apply the picked view to the loaded rows, without reloading data. The time window is cleared",
+    "it": "Applica la vista scelta alle righe caricate, senza ricaricare i dati. La finestra temporale viene cancellata",
+    "sq": "Zbato pamjen e zgjedhur mbi rreshtat e ngarkuar, pa ringarkuar të dhënat. Intervali kohor pastrohet"
+  },
+  "explorer.views.name": {
+    "en": "View name",
+    "it": "Nome vista",
+    "sq": "Emri i pamjes"
+  },
+  "explorer.views.name.tip": {
+    "en": "Name for saving the current state, or the new name when renaming",
+    "it": "Nome per salvare lo stato attuale, o nuovo nome per rinominare",
+    "sq": "Emri për ruajtjen e gjendjes aktuale, ose emri i ri për riemërtim"
+  },
+  "explorer.views.save": {
+    "en": "Save view",
+    "it": "Salva vista",
+    "sq": "Ruaj pamjen"
+  },
+  "explorer.views.save.tip": {
+    "en": "Save the current search, rules, filters, columns, grouping and sort under this name; a view with the same name is replaced",
+    "it": "Salva ricerca, regole, filtri, colonne, raggruppamento e ordinamento attuali con questo nome; una vista con lo stesso nome viene sostituita",
+    "sq": "Ruaj kërkimin, rregullat, filtrat, kolonat, grupimin dhe renditjen aktuale me këtë emër; një pamje me të njëjtin emër zëvendësohet"
+  },
+  "explorer.views.rename": {
+    "en": "Rename",
+    "it": "Rinomina",
+    "sq": "Riemërto"
+  },
+  "explorer.views.rename.tip": {
+    "en": "Rename the picked view to the typed name",
+    "it": "Rinomina la vista scelta con il nome scritto",
+    "sq": "Riemërto pamjen e zgjedhur me emrin e shkruar"
+  },
+  "explorer.views.delete": {
+    "en": "Delete",
+    "it": "Elimina",
+    "sq": "Fshi"
+  },
+  "explorer.views.delete.tip": {
+    "en": "Delete the picked view",
+    "it": "Elimina la vista scelta",
+    "sq": "Fshi pamjen e zgjedhur"
+  },
+  "explorer.views.saved": {
+    "en": "View '{0}' saved.",
+    "it": "Vista '{0}' salvata.",
+    "sq": "Pamja '{0}' u ruajt."
+  },
+  "explorer.views.renamed": {
+    "en": "View renamed to '{0}'.",
+    "it": "Vista rinominata in '{0}'.",
+    "sq": "Pamja u riemërtua në '{0}'."
+  },
+  "explorer.views.deleted": {
+    "en": "View '{0}' deleted.",
+    "it": "Vista '{0}' eliminata.",
+    "sq": "Pamja '{0}' u fshi."
+  },
+  "explorer.views.applied": {
+    "en": "View '{0}' applied.",
+    "it": "Vista '{0}' applicata.",
+    "sq": "Pamja '{0}' u zbatua."
   }
 }

@@ -5,6 +5,7 @@
 @inject DialogService DialogService
 @inject SessionState State
 @inject PreferencesSettings Prefs
+@inject SavedViewsSettings Views
 @inject IJSRuntime JS
 @inherits ObservingComponentBase
 @implements IDisposable
@@ -193,6 +194,33 @@ else
                         <RadzenButton Icon="account_tree" Text="@(State.ExplorerShowLoggers ? L["explorer.hideLoggers"] : L["explorer.loggers"])"
                                       Click="@(() => State.ExplorerShowLoggers = !State.ExplorerShowLoggers)" ButtonStyle="ButtonStyle.Secondary"
                                       title="@(L["explorer.loggers.tip"])" />
+                    </RadzenStack>
+                    @* Saved views: a named Explorer state (search, rules, facets, columns, grouping, sort).
+                       Applying one only re-runs the query on the loaded rows; it never reloads data. *@
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap" class="rz-mt-2">
+                        <strong>@L["explorer.views.title"]</strong>
+                        <RadzenDropDown @bind-Value="_selectedView" Data="@Views.Current" TextProperty="Name" ValueProperty="Name"
+                                        TValue="string" Placeholder="@(L["explorer.views.pick"])" AllowClear="true"
+                                        title="@(L["explorer.views.tip"])" Style="width:220px" />
+                        <RadzenButton Text="@(L["explorer.views.apply"])" Icon="play_arrow" Size="ButtonSize.Small"
+                                      ButtonStyle="ButtonStyle.Primary" Disabled="@(_selectedView is null)"
+                                      title="@(L["explorer.views.apply.tip"])" Click="ApplySavedView" />
+                        <RadzenTextBox @bind-Value="_viewName" Placeholder="@(L["explorer.views.name"])"
+                                       title="@(L["explorer.views.name.tip"])" style="min-width:180px" />
+                        <RadzenButton Text="@(L["explorer.views.save"])" Icon="save" Size="ButtonSize.Small"
+                                      ButtonStyle="ButtonStyle.Secondary" Disabled="@(string.IsNullOrWhiteSpace(_viewName))"
+                                      title="@(L["explorer.views.save.tip"])" Click="SaveCurrentView" />
+                        <RadzenButton Text="@(L["explorer.views.rename"])" Icon="edit" Size="ButtonSize.Small"
+                                      ButtonStyle="ButtonStyle.Light"
+                                      Disabled="@(_selectedView is null || string.IsNullOrWhiteSpace(_viewName))"
+                                      title="@(L["explorer.views.rename.tip"])" Click="RenameSavedView" />
+                        <RadzenButton Text="@(L["explorer.views.delete"])" Icon="delete" Size="ButtonSize.Small"
+                                      ButtonStyle="ButtonStyle.Light" Disabled="@(_selectedView is null)"
+                                      title="@(L["explorer.views.delete.tip"])" Click="DeleteSavedView" />
+                        @if (_viewMessage is not null)
+                        {
+                            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@_viewMessage</RadzenText>
+                        }
                     </RadzenStack>
                     <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-mt-1">@L["explorer.filterHint"]</RadzenText>
                     </RadzenStack>
@@ -926,6 +954,104 @@ else
             selected.AddRange(matching.Except(selected));
 
         State.ExplorerLevels = selected;
+        Apply();
+    }
+
+    // ---- Saved views ----
+
+    /// <summary>Name of the view picked in the dropdown; null when none is picked.</summary>
+    private string? _selectedView;
+
+    /// <summary>Name typed for saving the current state, or the new name for a rename.</summary>
+    private string _viewName = "";
+
+    /// <summary>What the last view action did, shown beside the controls.</summary>
+    private string? _viewMessage;
+
+    /// <summary>The current Explorer state as a named view. The time window is not stored.</summary>
+    private SavedView CaptureView(string name) => new()
+    {
+        Name = name,
+        Text = State.ExplorerText,
+        Message = State.ExplorerMessage,
+        Logger = State.ExplorerLogger,
+        Levels = State.ExplorerLevels.ToList(),
+        Environments = State.ExplorerEnvironments.ToList(),
+        Companies = State.ExplorerCompanies.ToList(),
+        ExcludedLoggers = State.ExplorerExcludedLoggers.ToList(),
+        Rules = State.ExplorerMessageRules.Select(r => new SavedViewRule
+        {
+            Mode = r.Mode == MessageFilterMode.Exclude ? "exclude" : "include",
+            Text = r.Text,
+            CaseSensitive = r.CaseSensitive,
+            UseRegex = r.UseRegex,
+        }).ToList(),
+        Columns = State.ExplorerColumns.ToList(),
+        Grouping = _groupingCode,
+        GroupSort = _groupSort,
+    };
+
+    private void SaveCurrentView()
+    {
+        var name = _viewName.Trim();
+        if (name.Length == 0) return;
+        Views.Save(CaptureView(name));
+        _selectedView = Views.Current.FirstOrDefault(v =>
+            string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase))?.Name;
+        _viewMessage = L["explorer.views.saved", _selectedView ?? name];
+    }
+
+    private void RenameSavedView()
+    {
+        if (_selectedView is null || string.IsNullOrWhiteSpace(_viewName)) return;
+        var renamed = Views.Rename(_selectedView, _viewName);
+        _selectedView = renamed.FirstOrDefault(v =>
+            string.Equals(v.Name, _viewName.Trim(), StringComparison.OrdinalIgnoreCase))?.Name;
+        _viewMessage = L["explorer.views.renamed", _selectedView ?? _viewName.Trim()];
+    }
+
+    private void DeleteSavedView()
+    {
+        if (_selectedView is null) return;
+        Views.Delete(_selectedView);
+        _viewMessage = L["explorer.views.deleted", _selectedView];
+        _selectedView = null;
+    }
+
+    /// <summary>
+    /// Puts a saved view back into the controls and re-runs the query on the rows already
+    /// loaded — no data reload. The time window is cleared, since views do not store one.
+    /// </summary>
+    private void ApplySavedView()
+    {
+        var view = Views.Current.FirstOrDefault(v =>
+            string.Equals(v.Name, _selectedView, StringComparison.OrdinalIgnoreCase));
+        if (view is null) return;
+
+        State.ExplorerText = view.Text;
+        State.ExplorerMessage = view.Message;
+        State.ExplorerLogger = view.Logger;
+        State.ExplorerLevels = view.Levels.ToList();
+        State.ExplorerEnvironments = view.Environments.ToList();
+        State.ExplorerCompanies = view.Companies.ToList();
+        State.ExplorerExcludedLoggers = view.ExcludedLoggers.ToList();
+        State.ExplorerMessageRules = view.Rules.Select(r => new MessageRule
+        {
+            Mode = r.Mode == "exclude" ? MessageFilterMode.Exclude : MessageFilterMode.Include,
+            Text = r.Text,
+            CaseSensitive = r.CaseSensitive,
+            UseRegex = r.UseRegex,
+        }).ToList();
+        State.ExplorerColumns = view.Columns.ToList();
+        State.ExplorerRange = null;
+        // Show what was applied: the search box and rules live in the Advanced panels.
+        State.ExplorerAdvancedOpen = true;
+        State.ExplorerToolbarCollapsed = false;
+        _groupingCode = view.Grouping;
+        _groupSort = view.GroupSort;
+        SaveGroupingPreferences();
+        _viewName = view.Name;
+        _viewMessage = L["explorer.views.applied", view.Name];
         Apply();
     }
 

@@ -65,6 +65,7 @@ public static class MauiProgram
 			builder.Services.AddSingleton<AnonymizerSettings>();
 			builder.Services.AddSingleton<LoadLimitsSettings>();
 			builder.Services.AddSingleton<PreferencesSettings>();
+			builder.Services.AddSingleton<SavedViewsSettings>();
 			builder.Services.AddSingleton<AiDataRepository>();
 			builder.Services.AddScoped<AiLegacyImport>();
 			builder.Services.AddScoped<AiSettingsStore>();
