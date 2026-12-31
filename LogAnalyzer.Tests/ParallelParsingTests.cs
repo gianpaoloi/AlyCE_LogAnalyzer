@@ -47,6 +47,15 @@ public class ParallelParsingTests : IDisposable
     }
 
     [Fact]
+    public void Default_threshold_is_64_mb()
+    {
+        // Benchmarks showed files just above the original 8 MB threshold loading
+        // slower in parallel, so the shipped default starts at 64 MB; anything
+        // smaller takes the sequential path (length < ParallelParseMinBytes).
+        Assert.Equal(64L * 1024 * 1024, _savedMin);
+    }
+
+    [Fact]
     public async Task Ranges_match_sequential_on_mixed_corpus()
     {
         var sb = new StringBuilder();

@@ -56,7 +56,8 @@ matrix licence cell updated from unknown to the chosen licence.
 ## Phase 1 — Parallel parsing inside one file
 
 Implemented on `feature/parsing-parallelo`: seekable single source at or above
-8 MB, 8 MB nominal ranges aligned to line boundaries (oversized lines discarded
+64 MB (threshold raised from the original 8 MB after the benchmarks below),
+8 MB nominal ranges aligned to line boundaries (oversized lines discarded
 whole, as sequential), load-wide guardrail budget and cancellation shared by
 range workers, completed prefix ranges published in order, small files and
 non-seekable ZIP entries sequential. Equivalence tests cover BOM, CRLF/LF,
@@ -67,8 +68,9 @@ see [parallel-parsing-benchmarks-2026-12.md](parallel-parsing-benchmarks-2026-12
 Headline: 100–500 MB loads 9–20% faster in the original suite (1–6% in the
 drift-controlled harness) on a 1.5-CPU-quota host, files just above the 8 MB
 threshold slower (10 MB: +55–139%), anonymizer allocation +21–29% in parallel.
-Raising the threshold is the named follow-up; re-measure on a quiet multi-core
-machine before publishing a speedup number.
+The threshold was therefore raised to 64 MB on 2026-12-31, so files under
+64 MB keep the sequential path and only the sizes that gained go parallel;
+re-measure on a quiet multi-core machine before publishing a speedup number.
 
 Problem: a single huge file parses on one core. Multi-file loads already
 parse in parallel and merge in time order; one file does not benefit.

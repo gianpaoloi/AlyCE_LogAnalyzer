@@ -1430,10 +1430,13 @@ public sealed class LogStore
         return InTimeOrder(list);
     }
 
-    // Single-file parallel parsing (priority plan Phase 1). Small files stay sequential:
-    // range setup and extra streams would cost more than they save. Internal and settable
-    // so equivalence tests can force tiny ranges on small corpora.
-    internal static long ParallelParseMinBytes = 8L * 1024 * 1024;
+    // Single-file parallel parsing (priority plan Phase 1). Files below 64 MB stay
+    // sequential: before/after benchmarks (docs/parallel-parsing-benchmarks-2026-12.md)
+    // showed files just above the original 8 MB threshold loading slower in parallel
+    // (10 MB: +55-139%, 50 MB: +19% in the interleaved harness), while 100 MB and up
+    // gained. Internal and settable so equivalence tests can force tiny ranges on
+    // small corpora.
+    internal static long ParallelParseMinBytes = 64L * 1024 * 1024;
     internal static long ParallelParseRangeBytes = 8L * 1024 * 1024;
 
     // Mirrors Utf8LineReader.MaxLineBytes: a line longer than this is discarded whole by

@@ -71,8 +71,9 @@ Two measurements, because each controls a different bias:
   is itself a measure of the noise. Neither method supports claiming a multi-core speedup factor here.
 - **Files just above the 8 MB threshold get slower.** At 10 MB the parallel path is 55–139% slower, and the
   harness still shows +19% at 50 MB: range setup, extra streams and the merge cost more than two-to-four
-  contended workers save. Raising `ParallelParseMinBytes` (for example to 32–64 MB) is the obvious follow-up
-  before this ships as a default; it was not changed as part of this measurement.
+  contended workers save. It was not changed as part of this measurement; afterwards, on 2026-12-31,
+  `ParallelParseMinBytes` was raised from 8 MB to 64 MB, so files under 64 MB keep the sequential path
+  and only the sizes that gained here (100 MB and up) parse in parallel.
 - **The anonymizer allocates about a quarter more in parallel** (+21–29% at every size, both methods),
   because each worker carries its own anonymizer state and caches. Without the anonymizer the extra
   allocation is only +2–6%. A side effect visible in the harness: with the anonymizer on, total message

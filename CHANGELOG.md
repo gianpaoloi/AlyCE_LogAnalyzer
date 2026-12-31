@@ -93,7 +93,7 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Changed
 
-- **Large single files load in parallel.** One seekable file of 8 MB or more is split into
+- **Large single files load in parallel.** One seekable file of 64 MB or more is split into
   line-aligned byte ranges parsed on all cores and merged in file order, with the same
   entries, order, guardrail cap and cancellation as the sequential load. Small files and
   ZIP entries keep the existing path.
