@@ -88,17 +88,23 @@ Two measurements, because each controls a different bias:
 - **Correctness held throughout**: identical entry counts on every run, identical message totals with the
   anonymizer off, no load errors, including the 500 MB / 2M-entry corpus.
 
-## Reproduce
+## Reproduce locally
+
+Follow [Run the benchmarks locally](benchmarks.md#run-the-benchmarks-locally) for the full procedure:
+clone only a trusted repository/commit, install the SDK pinned in `global.json` without administrator
+rights if needed (no MAUI workload), generate the corpus once, then run the original benchmark in two
+worktrees — `main` and this branch — against the same reused temp corpus:
 
 ```powershell
-# original benchmarks, on each side, same corpus directory
 dotnet run -c Release --project LogAnalyzer.Benchmarks -- --filter "*FileSizeLoadBenchmarks*"
 ```
 
-The interleaved harness is a throwaway program around `LogStore.LoadFromPathsAsync` (warmup load, then one
-timed load, alternating processes); it is not committed, since the BenchmarkDotNet suite above is the
-repository's repeatable measurement. Re-run both on an unthrottled multi-core machine before publishing any
-speedup number in user-facing documentation.
+Record both commit SHAs, the SDK/runtime, CPU model, logical CPUs and any VM/container CPU quota, RAM
+and OS with the numbers, alternate the sides for at least three runs each, and compare medians rather
+than best runs. The interleaved harness used above is a throwaway program around
+`LogStore.LoadFromPathsAsync` (warmup load, then one timed load, alternating processes); it is not
+committed, since the BenchmarkDotNet suite is the repository's repeatable measurement. Re-run on an
+unthrottled multi-core machine before publishing any speedup number in user-facing documentation.
 
 ## Regression follow-up (2026-12-31)
 
