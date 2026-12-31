@@ -20,6 +20,7 @@ A companion command-line tool, `ala`, anonymizes logs without opening the UI (se
 - [Features](#features)
 - [System requirements](#system-requirements)
 - [Install](#install) — Windows: [winget](#install-via-winget-pending-submission) · [manual](#manual-install) · [Linux and macOS](#linux-and-macos)
+- [Benchmarks](#benchmarks) — load results, execution environment and how to re-run them
 - [Command line](#command-line-anonymize-logs-without-the-ui) — anonymize files and folders without the UI
 - [Staying up to date](#staying-up-to-date) — the built-in updater
 - [Build from source](#build-from-source)
@@ -331,11 +332,76 @@ not a code-signing certificate, so Windows SmartScreen and macOS Gatekeeper stil
 
 ---
 
-## Performance
+## Benchmarks
 
-Load time, memory and the anonymizer's cost by log size (1 – 500 MB, up to 1M lines), with charts and
-instructions to repeat the [BenchmarkDotNet](https://benchmarkdotnet.org/) runs, are in
-[`docs/benchmarks.md`](docs/benchmarks.md). Anonymizer details: [`docs/anonymizer-benchmarks.md`](docs/anonymizer-benchmarks.md).
+Load time and allocated memory by log size, measured with
+[BenchmarkDotNet](https://benchmarkdotnet.org/) on synthetic JSON-lines logs (about 250 bytes per line,
+a mix of plain messages, IPs, e-mails, hosts, user names and long exceptions), anonymizer off and on
+(example rules plus about 100 user names). Allocated memory is temporary allocation during the load
+(GC pressure), not memory kept afterwards.
+
+| File size | Time off (s) | Time on (s) | MB/s off | MB/s on | Allocated off (MB) | Allocated on (MB) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 MB | 0.03 | 0.05 | 40 | 21 | 3 | 4 |
+| 10 MB | 0.17 | 0.23 | 57 | 43 | 25 | 32 |
+| 50 MB | 0.43 | 0.58 | 115 | 87 | 132 | 170 |
+| 100 MB | 0.77 | 1.24 | 130 | 81 | 265 | 341 |
+| 250 MB | 2.04 | 3.08 | 122 | 81 | 661 | 851 |
+| 500 MB | 4.55 | 8.07 | 110 | 62 | 1322 | 1701 |
+
+Load time and allocations grow linearly with file size (about 2.6 MB allocated per MB of log).
+Throughput settles at roughly 110–130 MB/s without the anonymizer and 60–90 MB/s with it; the
+anonymizer costs about +30–75% time and +30% allocations on large files. Filtering and triage stay
+well under half a second even at 500 MB (query 0.04 s, triage 0.25 s); loading and exporting are the
+expensive operations. Charts, operations table and anonymizer breakdown:
+[`docs/benchmarks.md`](docs/benchmarks.md) and
+[`docs/anonymizer-benchmarks.md`](docs/anonymizer-benchmarks.md).
+
+**Execution environment.** The table above is the historical run: .NET 10, Release, BenchmarkDotNet;
+date, host, CPU, RAM and OS were not recorded at the time and are not reconstructed. Absolute seconds
+therefore do not travel between machines — compare deltas measured back to back on the same machine
+and corpus. The most recent fully recorded run (2026-12-31, parallel single-file parsing before/after)
+used a shared KVM VM, AMD EPYC 9D25 with 4 logical CPUs visible but a **1.5-CPU quota**, about
+7.8 GiB RAM, Ubuntu 24.04.5 LTS, .NET SDK 10.0.405 / runtime 10.0.16, Release, BenchmarkDotNet 0.15.8
+(Monitoring, 1 warmup + 3 iterations, median), non-concurrent workstation GC, corpus generated once
+and reused by both sides. On that quota-limited host, parallel parsing of files of 64 MB and up cut
+load time by 4–15% at 100–500 MB versus the sequential base, with anonymizer allocations about
++4–8% after the regression fixes; no multi-core speedup factor is claimed from that host. Full
+environment, method and tables:
+[`docs/parallel-parsing-benchmarks-2026-12.md`](docs/parallel-parsing-benchmarks-2026-12.md).
+
+### Re-run the benchmarks locally
+
+You need Git and the .NET SDK band pinned in [`global.json`](global.json) (currently 10.0.405) —
+no Visual Studio, administrator rights or MAUI workload. Always run in `Release`. Building a
+repository executes its code, so clone only a repository and commit you trust.
+
+```powershell
+git clone https://github.com/gianpaoloi/AlyCE_LogAnalyzer.git
+Set-Location AlyCE_LogAnalyzer          # bash/zsh: cd AlyCE_LogAnalyzer
+git rev-parse HEAD
+dotnet --list-sdks
+
+# Original load-by-file-size benchmark: 1-500 MB, anonymizer off/on
+dotnet run -c Release --project LogAnalyzer.Benchmarks -- --filter "*FileSizeLoadBenchmarks*"
+
+# Load plus query/triage/export operations by file size
+dotnet run -c Release --project LogAnalyzer.Benchmarks -- --filter "*FileSize*"
+
+# Everything, including line-count, anonymizer and parser benchmarks
+dotnet run -c Release --project LogAnalyzer.Benchmarks -- --filter "*"
+```
+
+The first run restores NuGet packages and generates the synthetic corpus (about 911 MB for the full
+1–500 MB set) in `alyce-bench` under the temp directory; existing corpus files are reused unchanged,
+which is what makes two branches comparable on one machine — do not delete or regenerate the corpus
+between the sides of a comparison. Reports land in `BenchmarkDotNet.Artifacts/results/`. To compare
+`main` with a branch, use two worktrees against the same reused corpus, record both commit SHAs,
+alternate the sides at least three runs each and compare medians, not best runs. Record the machine
+with the numbers: CPU model, logical CPUs **and any VM/container CPU quota**, RAM, OS and
+`dotnet --info`. The complete procedure — no-admin SDK install, corpus reuse, worktree comparison and
+how to read the result honestly — is in
+[`docs/benchmarks.md#run-the-benchmarks-locally`](docs/benchmarks.md#run-the-benchmarks-locally).
 
 ---
 
