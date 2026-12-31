@@ -142,6 +142,10 @@ Scegli una modalità in **Raggruppa duplicati** sopra la griglia per collassare 
 
 ### Triage
 
+**Analisi incidente** risponde a *cosa c'è di nuovo da quando funzionava?* Carica un dataset noto buono e premi **IMPOSTA BASELINE**: vengono tenute solo statistiche aggregate per firma (livello, logger, firma mascherata, conteggio, prima/ultima occorrenza, un campione), non le righe, quindi la memoria non raddoppia. Poi carica il dataset dell'incidente: Triage elenca **firme nuove** (errori prima), **firme scomparse** e **volume cambiato**. La chiave è livello + logger + firma, e la firma maschera numeri, id e valori quotati, così lo stesso errore con id diversi non risulta nuovo; un cambio di logger o livello appare come scomparsa più nuova.
+
+**REPORT HTML** scarica un singolo file HTML autonomo che funziona offline, con riepilogo, confronto con la baseline se impostata e gruppi principali (fino a 100 per sezione). Le stringhe del log sono mascherate dal redattore AI e sottoposte a escaping HTML, e l'intestazione dichiara quanti valori sono stati mascherati. La redazione è best-effort, non una garanzia, e l'anonimizzazione incompleta è dichiarata con un avviso: revisiona sempre il report prima di condividerlo.
+
 Gli stessi errori e avvisi, raggruppati per firma del messaggio. Le parti variabili di un messaggio (id, GUID, percorsi, durate) vengono normalizzate prima del raggruppamento. Clicca su una riga per vedere le occorrenze che la compongono.
 
 ### File Live Watch

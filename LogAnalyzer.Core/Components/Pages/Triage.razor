@@ -47,6 +47,46 @@ else
         @(L["triage.summary", _groups.Count.ToString("N0"), _groups.Sum(g => g.Count).ToString("N0")])
     </RadzenText>
 
+
+    <RadzenCard Variant="Variant.Outlined" class="rz-mb-3">
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+            <RadzenText TextStyle="TextStyle.Subtitle1">@L["incident.title"]</RadzenText>
+            <RadzenButton Text="@(L["incident.setBaseline"])" Icon="bookmark" ButtonStyle="ButtonStyle.Light"
+                          Size="ButtonSize.Small" Click="SetBaseline" />
+            @if (Session.IncidentBaseline is not null)
+            {
+                <RadzenButton Text="@(L["incident.clearBaseline"])" Icon="bookmark_remove" ButtonStyle="ButtonStyle.Light"
+                              Size="ButtonSize.Small" Click="ClearBaseline" />
+                <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">
+                    @(L["incident.baselineInfo", Session.IncidentBaseline.Label, Session.IncidentBaseline.EntryCount.ToString("N0")])
+                </RadzenText>
+            }
+            <RadzenButton Text="@(L["incident.downloadReport"])" Icon="download" ButtonStyle="ButtonStyle.Primary"
+                          Size="ButtonSize.Small" Click="DownloadReport" />
+        </RadzenStack>
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mt-2">@L["incident.hint"]</RadzenText>
+        @if (_comparison is not null)
+        {
+            <RadzenText TextStyle="TextStyle.Body2" class="rz-mt-2">
+                @(L["incident.comparisonSummary", _comparison.New.Count.ToString("N0"), _comparison.Vanished.Count.ToString("N0"), _comparison.Shared.Count(d => d.Delta != 0).ToString("N0")])
+            </RadzenText>
+            @foreach (var section in new[] { ("incident.new", _comparison.New), ("incident.vanished", _comparison.Vanished) })
+            {
+                <RadzenText TextStyle="TextStyle.Subtitle2" class="rz-mt-2">@L[section.Item1] (@section.Item2.Count.ToString("N0"))</RadzenText>
+                <RadzenDataGrid Data="@section.Item2.Take(50)" TItem="SignatureDelta" AllowPaging="false" Density="Density.Compact">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="SignatureDelta" Title="@(L["triage.colCount"])" Property="CurrentCount" Width="90px" TextAlign="TextAlign.Right" />
+                        <RadzenDataGridColumn TItem="SignatureDelta" Title="@(L["triage.colLevel"])" Property="Level" Width="95px">
+                            <Template Context="d"><LevelBadge Level="@d.Level" /></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="SignatureDelta" Title="Logger" Property="Logger" Width="220px" />
+                        <RadzenDataGridColumn TItem="SignatureDelta" Title="@(L["triage.colSample"])" Property="SampleMessage" Sortable="false" />
+                    </Columns>
+                </RadzenDataGrid>
+            }
+        }
+    </RadzenCard>
+
     @if (_aiOpen)
     {
         <AiWindow Title="@L["ai.triage.analyse"]" OnClose="CloseAi">
@@ -156,6 +196,7 @@ else
     private bool _showWarn = true;
     private string? _env;
     private IReadOnlyList<MessageGroup> _groups = Array.Empty<MessageGroup>();
+    private BaselineComparisonResult? _comparison;
 
     /// <summary>The explain panel of one cluster, keyed by its signature. Open panels stay open across a filter change.</summary>
     private sealed class ExplainState
@@ -351,6 +392,32 @@ else
         if (_showError) { levels.Add("ERROR"); levels.Add("FATAL"); }
         if (_showWarn) { levels.Add("WARN"); levels.Add("WARNING"); }
         _groups = Store.Triage(levels, _env);
+        _comparison = Session.IncidentBaseline is { } baseline
+            ? BaselineComparison.Compare(baseline, Store.Entries)
+            : null;
+    }
+
+    private void SetBaseline()
+    {
+        Session.IncidentBaseline = BaselineComparison.Capture(Store.Entries, Store.LoadedPath ?? "");
+        Recompute();
+    }
+
+    private void ClearBaseline()
+    {
+        Session.IncidentBaseline = null;
+        Recompute();
+    }
+
+    private async Task DownloadReport()
+    {
+        var html = IncidentReport.Build(Store.Entries, _comparison,
+            new IncidentReportOptions(AnonymizationIncomplete: Store.LoadWarning is not null));
+        var bytes = System.Text.Encoding.UTF8.GetBytes(html);
+        using var stream = new MemoryStream(bytes);
+        using var streamRef = new DotNetStreamReference(stream);
+        await JS.InvokeVoidAsync("downloadFileFromStream",
+            $"alyce-incident-report-{DateTime.Now:yyyyMMdd-HHmm}.html", streamRef);
     }
 
     private void OnChanged() => RequestRefresh(Recompute);
