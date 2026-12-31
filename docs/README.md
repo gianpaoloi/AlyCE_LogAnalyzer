@@ -15,6 +15,7 @@ keep their content and history as historical records.
 | [esecuzione-linux-macos.md](esecuzione-linux-macos.md) | User guide | Running on Linux/macOS, limitations, release checklist |
 | [benchmarks.md](benchmarks.md) | Living | Load/memory benchmarks by file size |
 | [anonymizer-benchmarks.md](anonymizer-benchmarks.md) | Living | Anonymizer cost while loading |
+| [parallel-parsing-benchmarks-2026-12.md](parallel-parsing-benchmarks-2026-12.md) | Dated record | Parallel parsing before/after benchmarks and execution environment |
 | [benchmarks/](benchmarks/) | Generated | Benchmark result tables and charts |
 | [log-analysis-tools-comparison.md](log-analysis-tools-comparison.md) | Living | Comparison matrix against other tools, sources dated |
 | [cli-design.md](cli-design.md) | Reference | `ala` CLI design notes for adding commands |

@@ -1,6 +1,6 @@
 # Priority changes plan
 
-Status: incident phases 7 and 8 implemented and merged; Phase 2 saved searches and views implemented and merged (PR #68); Phase 1 parallel parsing implemented on branch `feature/parsing-parallelo` (not merged at the 2026-12-31 docs review); other phases still plan only. Base: `main` after deduplication
+Status: incident phases 7 and 8 implemented and merged; Phase 2 saved searches and views implemented and merged (PR #68); Phase 1 parallel parsing implemented and combined with the docs reorganization on branch `feature/parsing-e-docs` for a single PR; other phases still plan only. Base: `main` after deduplication
 Phase 2 merged (PR #64). Source analysis:
 `docs/archive/performance-and-feature-analysis-2026-12.md` on branch
 `docs/analisi-prestazioni-features`, plus the comparison matrix
