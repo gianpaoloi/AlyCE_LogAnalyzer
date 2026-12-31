@@ -349,6 +349,24 @@ a mix of plain messages, IPs, e-mails, hosts, user names and long exceptions), a
 | 250 MB | 2.04 | 3.08 | 122 | 81 | 661 | 851 |
 | 500 MB | 4.55 | 8.07 | 110 | 62 | 1322 | 1701 |
 
+How to read the columns:
+
+- **File size** — size of the synthetic JSON-lines log loaded in that row.
+- **Off / on** — the same load measured twice: **off** with the anonymizer disabled, **on** with
+  it enabled (example rules plus about 100 user names masking IPs, e-mails, hosts and names while
+  parsing). Comparing the two sides of a row shows what anonymization costs.
+- **Time off / Time on (s)** — wall-clock seconds for the whole load: reading, parsing and
+  building the in-memory snapshot (lower is better).
+- **MB/s off / MB/s on** — load throughput, file size divided by load time (higher is better). It
+  is the same measurement as the time columns expressed as a rate, which makes different file
+  sizes and machines easier to compare.
+- **Allocated off / Allocated on (MB)** — total managed memory allocated *temporarily* during the
+  load, as reported by BenchmarkDotNet: a measure of garbage-collector pressure, **not** the RAM
+  the app keeps afterwards and not the size of the loaded snapshot. Most of it is short-lived
+  parsing garbage that the GC reclaims; the resident memory after loading is much smaller and is
+  bounded by the load guardrail. Lower is better, and the on/off gap is the anonymizer's extra
+  allocation.
+
 Load time and allocations grow linearly with file size (about 2.6 MB allocated per MB of log).
 Throughput settles at roughly 110–130 MB/s without the anonymizer and 60–90 MB/s with it; the
 anonymizer costs about +30–75% time and +30% allocations on large files. Filtering and triage stay
