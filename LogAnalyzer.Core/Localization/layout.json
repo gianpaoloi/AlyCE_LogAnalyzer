@@ -10,6 +10,10 @@
   "layout.copyVersion": { "en": "Copy {0}", "it": "Copia {0}", "sq": "Kopjo {0}" },
 
   "nav.navigationMenu": { "en": "Navigation menu", "it": "Menu di navigazione", "sq": "Menyja e navigimit" },
+  "nav.zoom": { "en": "Zoom", "it": "Zoom", "sq": "Zoom" },
+  "nav.zoomTip": { "en": "Scale the whole window on this computer. The choice is remembered.", "it": "Scala l'intera finestra su questo computer. La scelta viene ricordata.", "sq": "Shkalla e gjithë dritares në këtë kompjuter. Zgjedhja mbahet mend." },
+  "nav.zoomReset": { "en": "Reset zoom to 100%", "it": "Ripristina lo zoom al 100%", "sq": "Rivendos zoomin në 100%" },
+  "nav.zoomBrowserTip": { "en": "The browser is zoomed too. Press Ctrl+0 to reset that part; the reset button only resets the zoom above.", "it": "Anche il browser è ingrandito. Premi Ctrl+0 per ripristinare quella parte; il pulsante di ripristino azzera solo lo zoom sopra.", "sq": "Shfletuesi është zmadhuar gjithashtu. Shtyp Ctrl+0 për të rivendosur atë pjesë; butoni i rivendosjes rivendos vetëm zoomin më sipër." },
   "nav.fileAnalysis": { "en": "File analysis", "it": "Analisi dei file", "sq": "Analiza e skedarëve" },
   "nav.overview": { "en": "Overview", "it": "Panoramica", "sq": "Përmbledhje" },
   "nav.explorer": { "en": "Explorer", "it": "Esplora", "sq": "Eksploruesi" },

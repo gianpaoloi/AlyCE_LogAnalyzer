@@ -243,6 +243,51 @@
         color: var(--text-soft);
     }
 
+/* Page zoom selector, in the bottom block just above the version line. It takes the auto margin the
+   version line used to own, and the version line then sits directly under it. */
+.nav-zoom {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .5rem .75rem 0;
+    font-size: .78rem;
+    color: var(--text-faint);
+}
+
+.nav-zoom + .nav-version {
+    margin-top: 0;
+}
+
+.nav-zoom-select {
+    padding: .1rem .3rem;
+    background: transparent;
+    color: var(--txt);
+    border: 1px solid color-mix(in srgb, var(--txt) 20%, transparent);
+    border-radius: 4px;
+    font: inherit;
+    cursor: pointer;
+}
+
+.nav-zoom-select option {
+    background-color: #111;
+    color: #eee;
+}
+
+.nav-zoom-reset {
+    padding: 0 .2rem;
+    background: none;
+    border: none;
+    color: inherit;
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.nav-zoom-reset:hover {
+    color: var(--text-soft);
+}
+
 .nav-scrollable {
     display: none;
 }

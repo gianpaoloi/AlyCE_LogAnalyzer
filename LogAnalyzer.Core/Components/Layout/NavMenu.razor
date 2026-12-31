@@ -85,6 +85,29 @@
        version, which is the value a bug report wants and is not something a link can give you. An
        <a> rather than a click handler because that is what already opens GitHub for the About link,
        and it is what the WebView hands to the system browser. *@
+    @* Page zoom: scales the whole window on this computer. A native select rather than a Radzen dropdown,
+       so its list is not clipped by the sidebar. Sits just above the version line at the bottom. *@
+    @* Only while the page is away from 100%, from this selector or from the browser's own zoom, so the
+       normal sidebar carries no extra control. *@
+    @if (ZoomActive)
+    {
+    <div class="nav-zoom">
+        <label for="nav-zoom-select">@L["nav.zoom"]</label>
+        <select id="nav-zoom-select" class="nav-zoom-select" title="@(L["nav.zoomTip"])" @onchange="OnZoomSelected">
+            @foreach (var level in ZoomLevels)
+            {
+                <option value="@level.ToString(System.Globalization.CultureInfo.InvariantCulture)" selected="@(Math.Abs(level - _zoom) < 0.001)">@($"{level:P0}")</option>
+            }
+        </select>
+        @if (BrowserZoomed)
+        {
+            <span class="nav-zoom-total" title="@(L["nav.zoomBrowserTip"])">@($"{_zoom * _browserZoom:P0}")</span>
+        }
+        <button type="button" class="nav-zoom-reset" @onclick="ResetZoom"
+                title="@(L["nav.zoomReset"])" aria-label="@(L["nav.zoomReset"])">&#x21BA;</button>
+    </div>
+    }
+
     <div class="nav-version">
         <a class="nav-version-link" href="@Updates.Options.ReleasesPageUrl" target="_blank"
            rel="noopener noreferrer" title="@Tooltip">
@@ -103,13 +126,49 @@
 @code {
     private UpdateInfo? _update;
 
+    private static readonly double[] ZoomLevels = [0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
+    private double _zoom = 1.0;
+    /// <summary>Browser zoom relative to the level at startup, reported by download.js (1 = unchanged).</summary>
+    private double _browserZoom = 1.0;
+    private DotNetObjectReference<NavMenu>? _zoomRef;
+
+    private bool ZoomActive => Math.Abs(_zoom - 1.0) > 0.001 || BrowserZoomed;
+    private bool BrowserZoomed => Math.Abs(_browserZoom - 1.0) > 0.01;
+
+    [JSInvokable]
+    public void OnBrowserZoomChanged(double ratio)
+    {
+        _browserZoom = ratio;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OnZoomSelected(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var level))
+            await SetZoomAsync(level);
+    }
+
+    private Task ResetZoom() => SetZoomAsync(1.0);
+
+    private async Task SetZoomAsync(double level)
+    {
+        _zoom = level;
+        await JS.InvokeVoidAsync("setPageZoom", level);
+        StateHasChanged();
+    }
+
     // The sidebar has no parameters, so Blazor does not redraw it when the page redraws. It listens for a
     // language change itself, so its labels change at once instead of on the next click.
     protected override void OnInitialized() => L.Changed += OnLanguageChanged;
 
     private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
 
-    public void Dispose() => L.Changed -= OnLanguageChanged;
+    public void Dispose()
+    {
+        L.Changed -= OnLanguageChanged;
+        _zoomRef?.Dispose();
+    }
 
     /// <summary>
     /// Asked for after the first paint rather than in OnInitialized: the sidebar must not wait on
@@ -119,6 +178,19 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
+
+        // Restore the zoom chosen last time, so the window does not open at one scale and then jump.
+        var stored = await JS.InvokeAsync<double?>("getStoredPageZoom");
+        if (stored is { } saved && ZoomLevels.Contains(saved))
+        {
+            _zoom = saved;
+            await JS.InvokeVoidAsync("setPageZoom", saved);
+            StateHasChanged();
+        }
+
+        // Watches the browser's own zoom (Ctrl+wheel, Ctrl+plus) so the control shows its total size.
+        _zoomRef = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("watchBrowserZoom", _zoomRef);
 
         var result = await Updates.CheckAsync();
         if (!result.IsUpdateAvailable) return;
