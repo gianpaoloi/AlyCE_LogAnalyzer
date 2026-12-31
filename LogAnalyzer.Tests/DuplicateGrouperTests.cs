@@ -101,6 +101,51 @@ public class DuplicateGrouperTests
     }
 
     [Fact]
+    public void Null_logger_and_level_group_with_empty_strings()
+    {
+        var rows = new[]
+        {
+            new LogEntry { Time = new DateTime(2026, 7, 8, 10, 0, 0), Level = null!, Logger = null!, Message = "ping" },
+            Entry("ping", level: "", logger: ""),
+        };
+
+        var group = Assert.Single(DuplicateGrouper.Group(rows));
+        Assert.Equal(2, group.Count);
+    }
+
+    [Fact]
+    public void Exact_message_key_keeps_masked_variants_apart()
+    {
+        var rows = new[]
+        {
+            Entry("timeout after 30 ms"),
+            Entry("timeout after 30000 ms"),
+            Entry("timeout after 30 ms", second: 3),
+        };
+
+        var groups = DuplicateGrouper.Group(rows, DuplicateKey.LevelLoggerExactMessage);
+
+        Assert.Equal(2, groups.Count);
+        Assert.Equal(new[] { 2, 1 }, groups.Select(g => g.Count));
+    }
+
+    [Fact]
+    public void Level_signature_key_merges_across_loggers_but_not_levels()
+    {
+        var rows = new[]
+        {
+            Entry("heartbeat ok"),
+            Entry("heartbeat ok", logger: "C.D"),
+            Entry("heartbeat ok", level: "WARN"),
+        };
+
+        var groups = DuplicateGrouper.Group(rows, DuplicateKey.LevelSignature);
+
+        Assert.Equal(2, groups.Count);
+        Assert.Equal(new[] { 2, 1 }, groups.Select(g => g.Count));
+    }
+
+    [Fact]
     public void Large_input_counts_sum_to_input_size()
     {
         var rows = new List<LogEntry>(200_000);

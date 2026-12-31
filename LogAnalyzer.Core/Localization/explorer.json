@@ -280,9 +280,54 @@
     "sq": "Grupo dublikatat"
   },
   "explorer.groupDuplicates.tip": {
-    "en": "Collapse rows with the same level, logger and message signature. Messages differing only in numbers, ids or quoted values count as one group; expand a group to see every occurrence.",
-    "it": "Collassa le righe con stesso livello, logger e signature del messaggio. Messaggi che differiscono solo per numeri, id o valori tra virgolette contano come un gruppo; espandi un gruppo per vedere ogni occorrenza.",
-    "sq": "Palos rreshtat me të njëjtin nivel, logger dhe signature mesazhi. Mesazhet që ndryshojnë vetëm në numra, id ose vlera të cituara numërohen si një grup; zgjero një grup për të parë çdo shfaqje."
+    "en": "Choose how repeated rows are grouped. Similar messages merge rows that differ only in numbers, ids or quoted values; exact message compares the text as written. Expand a group to see every occurrence.",
+    "it": "Scegli come raggruppare le righe ripetute. Messaggi simili unisce le righe che differiscono solo per numeri, id o valori tra virgolette; messaggio esatto confronta il testo così com'è. Espandi un gruppo per vedere ogni occorrenza.",
+    "sq": "Zgjidh si grupohen rreshtat e përsëritur. Mesazhet e ngjashme bashkojnë rreshtat që ndryshojnë vetëm në numra, id ose vlera të cituara; mesazhi i saktë krahason tekstin siç është. Zgjero një grup për të parë çdo shfaqje."
+  },
+  "explorer.grouping.busy": {
+    "en": "Grouping…",
+    "it": "Raggruppamento in corso…",
+    "sq": "Po grupohet…"
+  },
+  "explorer.grouping.off": {
+    "en": "Off",
+    "it": "Disattivato",
+    "sq": "Joaktiv"
+  },
+  "explorer.grouping.similar": {
+    "en": "Similar messages",
+    "it": "Messaggi simili",
+    "sq": "Mesazhe të ngjashme"
+  },
+  "explorer.grouping.exact": {
+    "en": "Exact message",
+    "it": "Messaggio esatto",
+    "sq": "Mesazh i saktë"
+  },
+  "explorer.grouping.anyLogger": {
+    "en": "Similar, any logger",
+    "it": "Simili, ogni logger",
+    "sq": "Të ngjashme, çdo logger"
+  },
+  "explorer.grouping.off.tip": {
+    "en": "No grouping: every row is listed.",
+    "it": "Nessun raggruppamento: ogni riga è elencata.",
+    "sq": "Pa grupim: çdo rresht shfaqet."
+  },
+  "explorer.grouping.similar.tip": {
+    "en": "Rows with the same level, logger and message pattern. Numbers, ids, GUIDs and quoted values are masked, so 'timeout after 30 ms' and 'timeout after 30000 ms' form one group.",
+    "it": "Righe con stesso livello, logger e schema del messaggio. Numeri, id, GUID e valori tra virgolette sono mascherati, quindi 'timeout dopo 30 ms' e 'timeout dopo 30000 ms' formano un solo gruppo.",
+    "sq": "Rreshta me të njëjtin nivel, logger dhe model mesazhi. Numrat, id-të, GUID-et dhe vlerat e cituara maskohen, kështu që 'timeout pas 30 ms' dhe 'timeout pas 30000 ms' formojnë një grup."
+  },
+  "explorer.grouping.exact.tip": {
+    "en": "Rows with the same level, logger and exact first line. Any difference in the text keeps them apart.",
+    "it": "Righe con stesso livello, logger e prima riga identica. Una differenza nel testo le tiene separate.",
+    "sq": "Rreshta me të njëjtin nivel, logger dhe rresht të parë identik. Çdo ndryshim në tekst i mban të ndarë."
+  },
+  "explorer.grouping.anyLogger.tip": {
+    "en": "Rows with the same level and message pattern, whatever the logger. Same grouping as the Triage view.",
+    "it": "Righe con stesso livello e schema del messaggio, qualunque sia il logger. Stesso raggruppamento della vista Triage.",
+    "sq": "Rreshta me të njëjtin nivel dhe model mesazhi, pavarësisht logger-it. Grupim i njëjtë me pamjen Triage."
   },
   "explorer.groupRange": {
     "en": "first {0} · last {1}",
@@ -304,9 +349,24 @@
     "it": "{0} occorrenze",
     "sq": "{0} shfaqje"
   },
-  "explorer.groupMore": {
-    "en": "and {0} more — narrow the filters to see them",
-    "it": "e altre {0} — restringi i filtri per vederle",
-    "sq": "dhe {0} të tjera — ngushto filtrat për t'i parë"
+  "explorer.groupPage": {
+    "en": "page {0} of {1}",
+    "it": "pagina {0} di {1}",
+    "sq": "faqja {0} nga {1}"
+  },
+  "explorer.groupPrev": {
+    "en": "Previous occurrences",
+    "it": "Occorrenze precedenti",
+    "sq": "Shfaqjet e mëparshme"
+  },
+  "explorer.groupNext": {
+    "en": "Next occurrences",
+    "it": "Occorrenze successive",
+    "sq": "Shfaqjet e mëtejshme"
+  },
+  "explorer.groupSelected": {
+    "en": "selected",
+    "it": "selezionato",
+    "sq": "i zgjedhur"
   }
 }

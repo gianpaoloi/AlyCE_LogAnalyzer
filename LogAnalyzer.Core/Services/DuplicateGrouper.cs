@@ -3,8 +3,8 @@ using LogAnalyzer.Models;
 namespace LogAnalyzer.Services;
 
 /// <summary>
-/// One collapsed set of duplicate rows in the Explorer: entries that share level, logger and
-/// message signature. <see cref="Representative"/> is the first occurrence in result order and
+/// One collapsed set of duplicate rows in the Explorer: entries that share the fields chosen by a
+/// <see cref="DuplicateKey"/>. <see cref="Representative"/> is the first occurrence in result order and
 /// is what the group row renders; every occurrence stays reachable for detail and correlation.
 /// </summary>
 public sealed record LogEntryGroup(
@@ -14,28 +14,56 @@ public sealed record LogEntryGroup(
     DateTime LastSeen,
     IReadOnlyList<LogEntry> Occurrences);
 
+/// <summary>Which fields decide that two Explorer rows are duplicates.</summary>
+public enum DuplicateKey
+{
+    /// <summary>Level, logger and masked message signature. Numbers, ids and quoted values are merged.</summary>
+    LevelLoggerSignature,
+
+    /// <summary>Level, logger and the exact first line of the message. Only the text must match.</summary>
+    LevelLoggerExactMessage,
+
+    /// <summary>Level and masked signature across all loggers. The same view as Triage.</summary>
+    LevelSignature,
+}
+
 /// <summary>
-/// Groups an already-filtered Explorer result by (Level, Logger, Signature) for presentation.
-/// Pure function of the input list: the snapshot, guardrail accounting, counts elsewhere and
-/// export keep working on the real entries. Signature grouping merges messages that differ
-/// only in masked values (numbers, ids, quoted strings) — declared in the UI help.
+/// Groups an already-filtered Explorer result for presentation. Pure function of the input list:
+/// the snapshot, guardrail accounting, counts elsewhere and export keep working on the real entries.
+/// Signature keys merge messages that differ only in masked values (numbers, ids, quoted strings),
+/// which the UI help declares.
 /// </summary>
 public static class DuplicateGrouper
 {
-    public static IReadOnlyList<LogEntryGroup> Group(IReadOnlyList<LogEntry> filtered)
+    /// <summary>The grouping key of one entry. Null fields normalise to empty string.</summary>
+    public static (string Level, string Logger, string Text) KeyOf(
+        LogEntry entry, DuplicateKey key = DuplicateKey.LevelLoggerSignature)
+    {
+        var level = entry.Level ?? "";
+        return key switch
+        {
+            DuplicateKey.LevelLoggerSignature => (level, entry.Logger ?? "", entry.Signature ?? ""),
+            DuplicateKey.LevelLoggerExactMessage => (level, entry.Logger ?? "", entry.ShortMessage ?? ""),
+            DuplicateKey.LevelSignature => (level, "", entry.Signature ?? ""),
+            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
+        };
+    }
+
+    public static IReadOnlyList<LogEntryGroup> Group(
+        IReadOnlyList<LogEntry> filtered, DuplicateKey key = DuplicateKey.LevelLoggerSignature)
     {
         ArgumentNullException.ThrowIfNull(filtered);
         if (filtered.Count == 0) return Array.Empty<LogEntryGroup>();
 
         var order = new List<Builder>();
-        var byKey = new Dictionary<(string Level, string Logger, string Signature), Builder>();
+        var byKey = new Dictionary<(string Level, string Logger, string Text), Builder>();
         foreach (var entry in filtered)
         {
-            var key = (entry.Level ?? "", entry.Logger ?? "", entry.Signature ?? "");
-            if (!byKey.TryGetValue(key, out var builder))
+            var groupKey = KeyOf(entry, key);
+            if (!byKey.TryGetValue(groupKey, out var builder))
             {
                 builder = new Builder(entry);
-                byKey[key] = builder;
+                byKey[groupKey] = builder;
                 order.Add(builder);
             }
             builder.Add(entry);

@@ -150,6 +150,8 @@ else
                     @* Two rows: search and actions first, view options (columns, duplicate
                        grouping, AI ask) second, so no control is squeezed or hidden by wrapping. *@
                     <RadzenStack Orientation="Orientation.Vertical" Gap="0.6rem">
+                    @* Row 1 filters the rows; row 2 shapes the view (columns, grouping, loggers)
+                       and holds the data actions (anonymize, download) at the right edge. *@
                     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
                         <RadzenTextBox @bind-Value="State.ExplorerText" @bind-Value:after="QueueApply" Placeholder="@(L["explorer.searchMessage"])"
                                        title="@(L["explorer.searchSyntax"])" style="min-width:220px" />
@@ -158,6 +160,29 @@ else
                         <RadzenTextBox @bind-Value="State.ExplorerLogger" @bind-Value:after="QueueApply" Placeholder="@(L["explorer.loggerContains"])" style="min-width:200px" />
                         <RadzenButton Text="@(L["explorer.search"])" Icon="search" Click="Apply" ButtonStyle="ButtonStyle.Primary" title="@(L["explorer.search.tip"])" />
                         <RadzenButton Text="@(L["explorer.reset"])" Icon="clear" Click="Reset" ButtonStyle="ButtonStyle.Light" title="@(L["explorer.reset.tip"])" />
+                        <RadzenButton Text="@(L["ai.query.button"])" Icon="auto_awesome" ButtonStyle="ButtonStyle.Primary"
+                                      Size="ButtonSize.Small" Click="OpenAi" Disabled="@(!_aiReady)" title="@(L["explorer.ask.tip"])" />
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap" class="rz-mt-2">
+                        <RadzenDropDown @bind-Value="State.ExplorerColumns" Multiple="true" AllowClear="true" Chips="true"
+                                        Placeholder="@(L["explorer.addColumns"])" title="@(L["explorer.addColumns.tip"])" Data="@LogColumns.Optional"
+                                        TextProperty="Title" ValueProperty="Key" TValue="IEnumerable<string>" Style="width:300px" />
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.3rem">
+                            <RadzenText TextStyle="TextStyle.Body2" title="@(L["explorer.groupDuplicates.tip"])">@L["explorer.groupDuplicates"]</RadzenText>
+                            <RadzenDropDown @bind-Value="_groupingCode" @bind-Value:after="OnGroupingChanged" Data="@GroupingOptions"
+                                            TextProperty="Text" ValueProperty="Code" TValue="string" Style="width:200px"
+                                            title="@(L["explorer.groupDuplicates.tip"])" ItemRender="OnGroupingItemRender" />
+                            @if (_groupingBusy)
+                            {
+                                <RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" ShowValue="false" />
+                                <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["explorer.grouping.busy"]</RadzenText>
+                            }
+
+                        </RadzenStack>
+                        <RadzenButton Icon="account_tree" Text="@(State.ExplorerShowLoggers ? L["explorer.hideLoggers"] : L["explorer.loggers"])"
+                                      Click="@(() => State.ExplorerShowLoggers = !State.ExplorerShowLoggers)" ButtonStyle="ButtonStyle.Secondary"
+                                      title="@(L["explorer.loggers.tip"])" />
+                        <div style="margin-left:auto"></div>
                         <RadzenButton Text="@(L["explorer.anonymize"])" Icon="visibility_off" Click="AnonymizeLoaded" ButtonStyle="ButtonStyle.Warning"
                                       Disabled="@(Store.DatasetAnonymized || Store.IsLoading)" title="@(L["explorer.anonymize.tip"])" />
                         <RadzenSplitButton Text="@(L["explorer.download"])" Icon="download" Click="OnDownload" ButtonStyle="ButtonStyle.Success" title="@(L["explorer.download.tip"])"
@@ -167,24 +192,8 @@ else
                                 <RadzenSplitButtonItem Text="@(L["explorer.logLines"])" Value="json" />
                             </ChildContent>
                         </RadzenSplitButton>
-                        <RadzenButton Icon="account_tree" Text="@(State.ExplorerShowLoggers ? L["explorer.hideLoggers"] : L["explorer.loggers"])"
-                                      Click="@(() => State.ExplorerShowLoggers = !State.ExplorerShowLoggers)" ButtonStyle="ButtonStyle.Secondary"
-                                  title="@(L["explorer.loggers.tip"])" />
                     </RadzenStack>
-                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
-                        <RadzenDropDown @bind-Value="State.ExplorerColumns" Multiple="true" AllowClear="true" Chips="true"
-                                        Placeholder="@(L["explorer.addColumns"])" title="@(L["explorer.addColumns.tip"])" Data="@LogColumns.Optional"
-                                        TextProperty="Title" ValueProperty="Key" TValue="IEnumerable<string>" Style="width:300px" />
-                        @* Duplicate grouping lives with the other view options so it is
-                           discoverable in Search and options, not below the toolbar. *@
-                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.3rem">
-                            <RadzenSwitch @bind-Value="_groupDuplicates" @bind-Value:after="OnGroupDuplicatesChanged" />
-                            <RadzenText TextStyle="TextStyle.Body2" title="@(L["explorer.groupDuplicates.tip"])">@L["explorer.groupDuplicates"]</RadzenText>
-                        </RadzenStack>
-                        <RadzenButton Text="@(L["ai.query.button"])" Icon="auto_awesome" ButtonStyle="ButtonStyle.Primary"
-                                      Size="ButtonSize.Small" Click="OpenAi" Disabled="@(!_aiReady)" title="@(L["explorer.ask.tip"])" />
-                        <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["explorer.filterHint"]</RadzenText>
-                    </RadzenStack>
+                    <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-mt-1">@L["explorer.filterHint"]</RadzenText>
                     </RadzenStack>
                     }
                 </RadzenCard>
@@ -203,12 +212,12 @@ else
                 <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-mt-1">@L["explorer.partialResults"]</RadzenText>
             }
             <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.8rem" Wrap="FlexWrap.Wrap" class="rz-mb-2">
-                <RadzenText TextStyle="TextStyle.Body2">@(_groupDuplicates
+                <RadzenText TextStyle="TextStyle.Body2">@(Grouping
                     ? L["explorer.entriesGrouped", _filtered.Count.ToString("N0"), _groups.Count.ToString("N0")]
                     : L["explorer.entries", _filtered.Count.ToString("N0")])</RadzenText>
             </RadzenStack>
 
-            <RadzenDataGrid @ref="_grid" Data="@DisplayRows" TItem="LogEntry" AllowPaging="true" PageSize="@State.ExplorerPageSize"
+            <RadzenDataGrid @ref="_grid" Data="@_displayRows" TItem="LogEntry" AllowPaging="true" PageSize="@State.ExplorerPageSize"
                             AllowSorting="true"
                             Density="Density.Compact" PagerHorizontalAlign="HorizontalAlign.Center"
                             RowSelect="OpenDetail" AllowColumnResize="true"
@@ -290,8 +299,12 @@ else
                             }
                             @if (GroupOf(e) is { Count: > 1 } group)
                             {
-                                <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@($"x{group.Count:N0}")" class="rz-ml-1"
-                                             title="@L["explorer.groupRange", group.FirstSeen.ToString("MM-dd HH:mm:ss"), group.LastSeen.ToString("MM-dd HH:mm:ss")]" />
+                                <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@($"x{group.Count:N0}")" class="rz-ml-1" />
+                                <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-ml-1">@L["explorer.groupRange", group.FirstSeen.ToString("MM-dd HH:mm:ss"), group.LastSeen.ToString("MM-dd HH:mm:ss")]</RadzenText>
+                                @if (ReferenceEquals(_selectedGroup, group))
+                                {
+                                    <RadzenBadge BadgeStyle="BadgeStyle.Primary" Text="@L["explorer.groupSelected"]" class="rz-ml-1" />
+                                }
                                 <RadzenButton Icon="@(ReferenceEquals(_expandedGroup, group) ? "expand_less" : "expand_more")"
                                               Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
                                               title="@(L["explorer.groupExpand"])"
@@ -313,17 +326,24 @@ else
                             <RadzenButton Icon="close" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
                                           title="@(L["explorer.groupCollapse"])" Click="@(() => _expandedGroup = null)" />
                         </RadzenStack>
-                        @foreach (var occurrence in expanded.Occurrences.Take(MaxShownOccurrences))
+                        @{ var pages = Math.Max(1, (expanded.Count + OccurrencesPerPage - 1) / OccurrencesPerPage); }
+                        @foreach (var occurrence in expanded.Occurrences.Skip(_occurrencePage * OccurrencesPerPage).Take(OccurrencesPerPage))
                         {
-                            <div class="mono" style="cursor:pointer" @onclick="@(() => OpenDetail(occurrence))">
+                            <div class="mono" style="cursor:pointer;@(ReferenceEquals(occurrence, _selectedEntry) ? "font-weight:bold;" : "")" @onclick="@(() => OpenDetail(occurrence))">
                                 @occurrence.Time.ToString("MM-dd HH:mm:ss.fff") · @occurrence.Level · @occurrence.Environment · @occurrence.Company · @occurrence.ShortMessage
                             </div>
                         }
-                        @if (expanded.Count > MaxShownOccurrences)
+                        @if (pages > 1)
                         {
-                            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">
-                                @L["explorer.groupMore", (expanded.Count - MaxShownOccurrences).ToString("N0")]
-                            </RadzenText>
+                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                                <RadzenButton Icon="chevron_left" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
+                                              title="@(L["explorer.groupPrev"])" Disabled="@(_occurrencePage == 0)"
+                                              Click="@(() => _occurrencePage--)" />
+                                <RadzenText TextStyle="TextStyle.Caption">@L["explorer.groupPage", _occurrencePage + 1, pages]</RadzenText>
+                                <RadzenButton Icon="chevron_right" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
+                                              title="@(L["explorer.groupNext"])" Disabled="@(_occurrencePage >= pages - 1)"
+                                              Click="@(() => _occurrencePage++)" />
+                            </RadzenStack>
                         }
                     </RadzenStack>
                 </RadzenCard>
@@ -348,38 +368,112 @@ else
     private List<LogEntry> _filtered = new();
 
     // Duplicate grouping is presentation only: _filtered stays the real rows (export, counts
-    // and correlation use it); the grid shows group representatives while the toggle is on.
-    private bool _groupDuplicates;
+    // and correlation use it); the grid shows group representatives while grouping is on.
+    /// <summary>Dropdown choice: "off" or the code of a <see cref="DuplicateKey"/> option.</summary>
+    private string _groupingCode = "off";
+    /// <summary>Key the current groups were built with; null when grouping is off.</summary>
+    private DuplicateKey? _groupingKey;
+    private bool Grouping => _groupingKey is not null;
+    /// <summary>True while a grouping pass runs on the thread pool; drives the spinner.</summary>
+    private bool _groupingBusy;
+    /// <summary>Increments per request so only the newest pass is applied.</summary>
+    private int _groupSeq;
     private IReadOnlyList<LogEntryGroup> _groups = Array.Empty<LogEntryGroup>();
-    private Dictionary<LogEntry, LogEntryGroup> _groupByRepresentative = new(ReferenceEqualityComparer.Instance);
+    private Dictionary<(string Level, string Logger, string Text), LogEntryGroup> _groupByKey = new();
+
+    private sealed record GroupingOption(string Code, string Text, string Tip);
+
+    private IEnumerable<GroupingOption> GroupingOptions =>
+    [
+        new("off", L["explorer.grouping.off"], L["explorer.grouping.off.tip"]),
+        new("similar", L["explorer.grouping.similar"], L["explorer.grouping.similar.tip"]),
+        new("exact", L["explorer.grouping.exact"], L["explorer.grouping.exact.tip"]),
+        new("anyLogger", L["explorer.grouping.anyLogger"], L["explorer.grouping.anyLogger.tip"]),
+    ];
+
+    /// <summary>Puts the help sentence of each grouping choice on its dropdown item as a hover tooltip.</summary>
+    private void OnGroupingItemRender(DropDownItemRenderEventArgs<string> args)
+    {
+        var option = args.Item as GroupingOption;
+        if (option is not null)
+            args.Attributes["title"] = option.Tip;
+    }
+
+    private static DuplicateKey? KeyFor(string code) => code switch
+    {
+        "similar" => DuplicateKey.LevelLoggerSignature,
+        "exact" => DuplicateKey.LevelLoggerExactMessage,
+        "anyLogger" => DuplicateKey.LevelSignature,
+        _ => null,
+    };
+    /// <summary>Rows the grid binds to: group representatives while grouping, otherwise <see cref="_filtered"/>.
+    /// Kept as a field so the grid gets the same list instance across renders.</summary>
+    private List<LogEntry> _displayRows = new();
     private LogEntryGroup? _expandedGroup;
+    private int _occurrencePage;
+    /// <summary>Last row opened, and the group it belongs to while grouping; that group row stays marked.</summary>
+    private LogEntry? _selectedEntry;
+    private LogEntryGroup? _selectedGroup;
 
-    /// <summary>Occurrences rendered in the expansion panel; the rest are counted, not materialized.</summary>
-    private const int MaxShownOccurrences = 100;
-
-    private List<LogEntry> DisplayRows => _groupDuplicates
-        ? _groups.Select(g => g.Representative).ToList()
-        : _filtered;
+    /// <summary>Occurrences shown per page in the expansion panel; every occurrence is reachable by paging.</summary>
+    private const int OccurrencesPerPage = 100;
 
     private LogEntryGroup? GroupOf(LogEntry e) =>
-        _groupDuplicates && _groupByRepresentative.TryGetValue(e, out var group) ? group : null;
+        _groupingKey is { } key && _groupByKey.TryGetValue(DuplicateGrouper.KeyOf(e, key), out var group) ? group : null;
 
-    private void OnGroupDuplicatesChanged() => RecomputeGroups();
+    private LogEntryGroup? FindGroup(LogEntry? e) =>
+        e is not null && _groupingKey is { } key && _groupByKey.TryGetValue(DuplicateGrouper.KeyOf(e, key), out var group) ? group : null;
 
-    private void ToggleGroup(LogEntryGroup group) =>
-        _expandedGroup = ReferenceEquals(_expandedGroup, group) ? null : group;
+    private void OnGroupingChanged() => _ = RecomputeGroupsAsync();
 
-    private void RecomputeGroups()
+    private void ToggleGroup(LogEntryGroup group)
     {
+        _expandedGroup = ReferenceEquals(_expandedGroup, group) ? null : group;
+        _occurrencePage = 0;
+    }
+
+    /// <summary>One finished grouping pass: built off the UI thread, then applied on it.</summary>
+    private sealed record GroupingState(
+        DuplicateKey? Key,
+        IReadOnlyList<LogEntryGroup> Groups,
+        List<LogEntry> DisplayRows,
+        Dictionary<(string Level, string Logger, string Text), LogEntryGroup> ByKey);
+
+    private static GroupingState BuildGrouping(List<LogEntry> rows, DuplicateKey? key)
+    {
+        if (key is not { } k)
+            return new(null, Array.Empty<LogEntryGroup>(), rows, new());
+        var groups = DuplicateGrouper.Group(rows, k);
+        var byKey = new Dictionary<(string Level, string Logger, string Text), LogEntryGroup>(groups.Count);
+        foreach (var g in groups)
+            byKey[DuplicateGrouper.KeyOf(g.Representative, k)] = g;
+        return new(k, groups, groups.Select(g => g.Representative).ToList(), byKey);
+    }
+
+    /// <summary>
+    /// Regroups the filtered rows. On a large result the pass takes long enough to freeze the page, so it
+    /// runs on the thread pool while the dropdown shows a spinner. A newer request supersedes this one.
+    /// </summary>
+    private async Task RecomputeGroupsAsync()
+    {
+        var seq = ++_groupSeq;
         _expandedGroup = null;
-        if (!_groupDuplicates)
-        {
-            _groups = Array.Empty<LogEntryGroup>();
-            _groupByRepresentative = new Dictionary<LogEntry, LogEntryGroup>(ReferenceEqualityComparer.Instance);
-            return;
-        }
-        _groups = DuplicateGrouper.Group(_filtered);
-        _groupByRepresentative = _groups.ToDictionary<LogEntryGroup, LogEntry>(g => g.Representative, ReferenceEqualityComparer.Instance);
+        _occurrencePage = 0;
+        var key = KeyFor(_groupingCode);
+        var rows = _filtered;
+        _groupingBusy = key is not null;
+        StateHasChanged();
+
+        var state = key is null ? BuildGrouping(rows, null) : await Task.Run(() => BuildGrouping(rows, key));
+        if (seq != _groupSeq) return;
+
+        _groupingKey = state.Key;
+        _groups = state.Groups;
+        _displayRows = state.DisplayRows;
+        _groupByKey = state.ByKey;
+        _selectedGroup = FindGroup(_selectedEntry);
+        _groupingBusy = false;
+        StateHasChanged();
     }
 
     /// <summary>Timestamp of the last row opened, marked on the volume chart so the reader can place
@@ -611,7 +705,7 @@ else
         _filtered = State.ExplorerRange is { } r
             ? _chartSource.Where(e => r.Contains(e.Time)).ToList()
             : _chartSource;
-        RecomputeGroups();
+        _ = RecomputeGroupsAsync();
     }
 
     private string _question = "";
@@ -827,6 +921,8 @@ else
     {
         _selectedTime = e.Time;
         _selectedLogger = e.Logger;
+        _selectedEntry = e;
+        _selectedGroup = FindGroup(e);
         await DialogService.OpenAsync<LogDetail>(
             $"{e.Level} · {e.Time:HH:mm:ss.fff}",
             new Dictionary<string, object?> { { "Entry", e }, { "Correlate", true } },
