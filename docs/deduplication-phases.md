@@ -102,3 +102,15 @@ Nothing here is planned; listed so the boundary is explicit.
   grouped numbers.
 - Deduplication inside the anonymizer or the CLI, unless separately
   analysed and commissioned as its own feature.
+
+## Status update (2026-12-31, maintainer addons)
+
+The Explorer control is now a **dropdown** in Search and options with three
+modes — Similar messages (`Level|Logger|Signature`), Exact message
+(`Level|Logger|exact first line`), Similar any logger (`Level|Signature`) —
+plus Off. The exact key and the any-logger key therefore landed early, ahead
+of the Phase 2 gate; remaining Phase 2 candidates are Live render-time
+grouping, per-group export, sort by count and a persisted preference.
+Grouping runs off the UI thread with a spinner, occurrences are paged
+(100 per page, every occurrence reachable), and the group of the last opened
+row stays marked selected.

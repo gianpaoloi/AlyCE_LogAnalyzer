@@ -11,7 +11,7 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Added
 
-- **Group duplicates in Explorer.** A dropdown above the grid collapses the filtered result with three
+- **Group duplicates in Explorer.** A dropdown in Search and options collapses the filtered result with three
   modes: similar messages (level, logger and message signature), exact message, or similar messages
   across any logger. Each group becomes one row with an `xN` count, first/last seen
   and expandable occurrences; totals show rows and groups. Presentation only: snapshot, counts
