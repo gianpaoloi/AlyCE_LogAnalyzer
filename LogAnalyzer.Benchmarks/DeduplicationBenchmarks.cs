@@ -58,12 +58,22 @@ internal static class DedupCorpus
                 Level = Levels[template % Levels.Length],
                 Logger = Loggers[template % Loggers.Length],
                 ThreadId = (i % 16).ToString(),
-                Message = $"Operation {template} failed for order {100000 + i} after {i % 997} ms " +
-                          $"with code {template % 50} and session '{GuidFrom(i)}'",
+                Message = $"Operation {TemplateName(template)} failed for order {100000 + i % 7} after {i % 7} ms " +
+                          $"with code {template % 50} and session '{GuidFrom(i % 7)}'",
                 SourceFile = "bench.log",
             });
         }
         return entries;
+    }
+
+    // Letters-only template name: the signature masker strips numbers, so templates must
+    // differ in words or every template would collapse into one signature.
+    private static string TemplateName(int template)
+    {
+        var name = "";
+        var t = template;
+        do { name = (char)('a' + t % 26) + name; t /= 26; } while (t > 0);
+        return "svc" + name;
     }
 
     private static string GuidFrom(int i) =>
