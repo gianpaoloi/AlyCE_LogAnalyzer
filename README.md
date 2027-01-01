@@ -8,6 +8,8 @@ text you explicitly send to an AI provider you configured (AI assistance is off 
 On Windows it is a desktop app built with .NET MAUI + Blazor Hybrid; on Linux and macOS it runs
 as the self-hosted web build in your browser (see [Linux and macOS](#linux-and-macos)).
 Self-contained on every platform: no .NET runtime to install.
+
+AlyCE Log Analyzer is a personal project by Gianpaolo (gianpaoloi). It is not a TeamSystem product and is not affiliated with or endorsed by TeamSystem; it analyzes AlyCE-format logs produced by other software.
 A companion command-line tool, `ala`, anonymizes logs without opening the UI (see [Command line](#command-line-anonymize-logs-without-the-ui)).
 
 ![The Overview page: entry counts, error and warning totals, time span, and log volume stacked by level](docs/screenshots/01-overview.png)
@@ -233,7 +235,7 @@ WebView2 are required — see [Linux and macOS](#linux-and-macos).
 ### Install via winget (pending submission)
 
 ```
-winget install TeamSystem.AlyCELogAnalyzer
+winget install gianpaoloi.AlyCELogAnalyzer
 ```
 
 > **Note:** this works only once the manifests have been submitted to the winget community repository
@@ -875,7 +877,7 @@ binary and not just the file names.
 ### 4. Publish to winget
 
 Winget is the one channel the tag cannot reach: the package
-(`TeamSystem.AlyCELogAnalyzer`, installable with `winget install TeamSystem.AlyCELogAnalyzer`) lives as
+(`gianpaoloi.AlyCELogAnalyzer`, installable with `winget install gianpaoloi.AlyCELogAnalyzer`) lives as
 three YAML manifests in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs), and every
 version needs a pull request there. The manifests in this repo under
 [`winget/manifests/`](winget/manifests/) are the source of truth for that submission.
@@ -908,7 +910,7 @@ refuses when another pull request for this package is still open there — a pen
 must merge before the next version is submitted, or it would go up as a second "New package" — and
 re-running for a version whose submission PR is already open just reports that PR. Otherwise it forks
 that repository under your account if needed (syncing the fork with upstream first), copies the three manifests to
-`manifests/t/TeamSystem/AlyCELogAnalyzer/1.2.3/` on a branch, and titles the PR `New package:` or
+`manifests/g/gianpaoloi/AlyCELogAnalyzer/1.2.3/` on a branch, and titles the PR `New package:` or
 `Update:` depending on whether the package already exists upstream. It refuses to submit a version that
 is already there or manifests that still contain placeholders. With `-NoSubmit`, nothing leaves this
 repository.

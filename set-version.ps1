@@ -235,7 +235,7 @@ if ($Tag) {
     git rev-parse -q --verify "refs/tags/v$full" 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) { throw "Tag v$full already exists." }
 
-    $manifestCheck = Get-RepoFile 'winget/manifests/TeamSystem.AlyCELogAnalyzer.yaml'
+    $manifestCheck = Get-RepoFile 'winget/manifests/gianpaoloi.AlyCELogAnalyzer.yaml'
     if ($manifestCheck.Text -notmatch "(?m)^PackageVersion:[ \t]*$([regex]::Escape($full))[ \t]*\r?$") {
         throw "HEAD does not carry version $full (winget PackageVersion differs). Has the release PR been merged and pulled?"
     }
@@ -335,9 +335,9 @@ Add-Edit $iss 'MyAppVersion' `
 # ---------------------------------------------------------------------------------------------
 
 $manifests = @(
-    'winget/manifests/TeamSystem.AlyCELogAnalyzer.yaml'
-    'winget/manifests/TeamSystem.AlyCELogAnalyzer.installer.yaml'
-    'winget/manifests/TeamSystem.AlyCELogAnalyzer.locale.en-US.yaml'
+    'winget/manifests/gianpaoloi.AlyCELogAnalyzer.yaml'
+    'winget/manifests/gianpaoloi.AlyCELogAnalyzer.installer.yaml'
+    'winget/manifests/gianpaoloi.AlyCELogAnalyzer.locale.en-US.yaml'
 ) | ForEach-Object {
     $file = Get-RepoFile $_
     # [^\r\n]* rather than .*$ - "." matches "\r", so ".*$" in multiline mode consumes the CR of a

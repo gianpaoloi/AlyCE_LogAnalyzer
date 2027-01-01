@@ -2,14 +2,7 @@
 
 _Last updated: 1 January 2027_
 
-> **Publication decision still open:** the publisher / data controller and a
-> contact for privacy questions must be confirmed before this policy is
-> published as final. The winget manifest currently names "TeamSystem" as
-> publisher, but this policy does not attribute that role to TeamSystem or to
-> anyone else until the maintainer confirms who it is. Replace this note and
-> the placeholders in [Contact](#contact) before merging.
-
-AlyCE Log Analyzer is a desktop application for reading, filtering and tailing
+AlyCE Log Analyzer is a personal project by Gianpaolo (gianpaoloi), its publisher and data controller for this policy. It is not a TeamSystem product and is not affiliated with or endorsed by TeamSystem; it can analyze AlyCE-format logs produced by other software. It is a desktop application for reading, filtering and tailing
 structured application logs. It is not a hosted service: there is no AlyCE
 account, no AlyCE server, and the application does not collect telemetry,
 analytics or advertising identifiers.
@@ -122,12 +115,13 @@ services' policies and controls.
 
 ## Contact
 
-Publisher / data controller: **[TO BE CONFIRMED before publication]**
+Publisher / data controller: **Gianpaolo (gianpaoloi)**, maintainer of this
+personal project.
 
-Questions about this policy: **[privacy contact TO BE CONFIRMED]**. Until a
-dedicated contact is confirmed, general questions can be raised as an issue
-at <https://github.com/gianpaoloi/AlyCE_LogAnalyzer/issues> — but do not put
-sensitive personal data in a public issue.
+Questions about this policy can be raised as an issue at
+<https://github.com/gianpaoloi/AlyCE_LogAnalyzer/issues>. GitHub issues are
+public, so do not put sensitive personal data, credentials or log contents in
+an issue.
 
 ## Changes
 

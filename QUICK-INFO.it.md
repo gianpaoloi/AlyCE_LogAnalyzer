@@ -2,6 +2,8 @@
 
 Leggi, filtra e segui i log applicativi strutturati su Windows, Linux e macOS. Questa pagina è inclusa anche nello ZIP portable Windows come `README.txt`.
 
+AlyCE Log Analyzer è un progetto personale di Gianpaolo (gianpaoloi), non è un prodotto TeamSystem e non è affiliato né approvato da TeamSystem.
+
 ## Installazione
 
 Ogni release è pubblicata nella [pagina Releases](https://github.com/gianpaoloi/AlyCE_LogAnalyzer/releases) del repository. Su Windows scegli Setup, winget o ZIP portable; su Linux e macOS usa l'archivio `.tar.gz` (sezione 4).
@@ -24,7 +26,7 @@ Per disinstallare, usa la voce **Uninstall AlyCE Log Analyzer** del menu Start.
 ### 2. winget (non ancora disponibile)
 
 ```
-winget install TeamSystem.AlyCELogAnalyzer
+winget install gianpaoloi.AlyCELogAnalyzer
 ```
 
 Questo comando funziona solo dopo che il pacchetto sarà accettato nel repository della comunità winget. Fino ad allora usa il download Setup qui sopra.
@@ -474,7 +476,7 @@ La versione in uso è mostrata in fondo alla barra di navigazione laterale. Clic
 Per problemi o richieste di funzionalità, contatta l'autore:
 
 **Autore:** Gianpaolo Iannetta
-**Email:** g.iannetta[at]teamsystem.com
+**Segnalazioni:** https://github.com/gianpaoloi/AlyCE_LogAnalyzer/issues
 
 **LinkedIn:** [https://www.linkedin.com/in/gianpaoloiannetta/](https://www.linkedin.com/in/gianpaoloiannetta/)
 

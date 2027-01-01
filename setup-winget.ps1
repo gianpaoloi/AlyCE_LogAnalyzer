@@ -53,7 +53,7 @@
     Without this switch, the script also submits them to
     microsoft/winget-pkgs: it ensures a fork under your GitHub account, makes a sparse shallow clone of
     it in a temp folder, copies the three manifests to
-    manifests/t/TeamSystem/AlyCELogAnalyzer/<version>/, pushes a branch and opens the pull request
+    manifests/g/gianpaoloi/AlyCELogAnalyzer/<version>/, pushes a branch and opens the pull request
     ("New package:" the first time, "Update:" afterwards, decided by whether the package folder
     already exists upstream). Requires an authenticated gh and, unless -Force, the winget CLI for
     validation. Refuses if that version is already in winget-pkgs. Never submits under -WhatIf.
@@ -195,14 +195,14 @@ if (-not ($release.assets | Where-Object { $_.name -eq $installerName })) {
     throw "The v$full release has no asset named $installerName."
 }
 
-$packageId = 'TeamSystem.AlyCELogAnalyzer'
+$packageId = 'gianpaoloi.AlyCELogAnalyzer'
 
 # Checked up front, not just at submit time, so an already-published version stops the run before
 # any file is written or any pull request is opened here.
 if ($Submit) {
     $existsUpstream = $true
     try {
-        Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/t/TeamSystem/AlyCELogAnalyzer/$full" -Headers @{ 'User-Agent' = 'setup-winget.ps1' } | Out-Null
+        Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/g/gianpaoloi/AlyCELogAnalyzer/$full" -Headers @{ 'User-Agent' = 'setup-winget.ps1' } | Out-Null
     }
     catch {
         if ($_.Exception.Response -and [int] $_.Exception.Response.StatusCode -eq 404) { $existsUpstream = $false }
@@ -242,10 +242,10 @@ if ($Submit) {
         Write-Host "A submission PR for $full is already open: $($sameVersionPrs[0].url) (the submit step will report it, not duplicate it)." -ForegroundColor Yellow
     }
 }
-$installerRelative = 'winget/manifests/TeamSystem.AlyCELogAnalyzer.installer.yaml'
-$localeRelative = 'winget/manifests/TeamSystem.AlyCELogAnalyzer.locale.en-US.yaml'
+$installerRelative = 'winget/manifests/gianpaoloi.AlyCELogAnalyzer.installer.yaml'
+$localeRelative = 'winget/manifests/gianpaoloi.AlyCELogAnalyzer.locale.en-US.yaml'
 $manifestRelatives = @(
-    'winget/manifests/TeamSystem.AlyCELogAnalyzer.yaml'
+    'winget/manifests/gianpaoloi.AlyCELogAnalyzer.yaml'
     $installerRelative
     $localeRelative
 )
@@ -485,9 +485,9 @@ $login = (gh api user --jq .login).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $login) { throw 'Could not determine the authenticated GitHub user with gh.' }
 
 # "New package" the first time, "Update" afterwards - decided by upstream, not by memory.
-gh api "repos/microsoft/winget-pkgs/contents/manifests/t/TeamSystem/AlyCELogAnalyzer" 2>$null | Out-Null
+gh api "repos/microsoft/winget-pkgs/contents/manifests/g/gianpaoloi/AlyCELogAnalyzer" 2>$null | Out-Null
 $packageExists = $LASTEXITCODE -eq 0
-gh api "repos/microsoft/winget-pkgs/contents/manifests/t/TeamSystem/AlyCELogAnalyzer/$full" 2>$null | Out-Null
+gh api "repos/microsoft/winget-pkgs/contents/manifests/g/gianpaoloi/AlyCELogAnalyzer/$full" 2>$null | Out-Null
 if ($LASTEXITCODE -eq 0) {
     throw "$packageId $full is already in microsoft/winget-pkgs. Nothing to submit."
 }
@@ -533,7 +533,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Could not clone $login/winget-pkgs." }
     Push-Location $cloneDir
     try {
-        git sparse-checkout set manifests/t/TeamSystem
+        git sparse-checkout set manifests/g/gianpaoloi
         if ($LASTEXITCODE -ne 0) { throw 'git sparse-checkout failed in the winget-pkgs clone.' }
         # The submission branch is script-owned and regenerated from the manifests, so an
         # existing one (previous run that pushed but failed to open the PR) is reset to the
@@ -543,7 +543,7 @@ try {
         git switch -C $submitBranch
         if ($LASTEXITCODE -ne 0) { throw "Could not create branch $submitBranch in the winget-pkgs clone." }
 
-        $targetDir = Join-Path $cloneDir "manifests/t/TeamSystem/AlyCELogAnalyzer/$full"
+        $targetDir = Join-Path $cloneDir "manifests/g/gianpaoloi/AlyCELogAnalyzer/$full"
         New-Item -ItemType Directory -Force -Path $targetDir -WhatIf:$false | Out-Null
         foreach ($manifestFile in $manifestFiles) {
             $text = $planned[$manifestFile.Relative]
@@ -554,7 +554,7 @@ try {
             [System.IO.File]::WriteAllText((Join-Path $targetDir $name), $text, [System.Text.UTF8Encoding]::new($false))
         }
 
-        git add -- "manifests/t/TeamSystem/AlyCELogAnalyzer/$full"
+        git add -- "manifests/g/gianpaoloi/AlyCELogAnalyzer/$full"
         if ($LASTEXITCODE -ne 0) { throw 'git add failed in the winget-pkgs clone.' }
         git commit -m $submitTitle
         if ($LASTEXITCODE -ne 0) { throw 'git commit failed in the winget-pkgs clone.' }

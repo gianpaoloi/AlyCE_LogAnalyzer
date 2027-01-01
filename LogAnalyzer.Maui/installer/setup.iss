@@ -7,9 +7,11 @@
 #endif
 
 #define MyAppName      "AlyCE Log Analyzer"
-#define MyAppPublisher "TeamSystem"
+#define MyAppPublisher "Gianpaolo (gianpaoloi)"
 #define MyAppURL       "https://github.com/gianpaoloi/AlyCE_LogAnalyzer"
 #define MyAppExeName   "LogAnalyzer.Maui.exe"
+; Legacy technical identity kept deliberately so upgrades replace the existing
+; installation and Apps & Features entry instead of installing side by side.
 #define MyAppId        "com.teamsystem.alyce.loganalyzer"
 
 ; Source directory: output of `dotnet publish -c Release -f net10.0-windows10.0.19041.0 --runtime win-x64 --self-contained`
@@ -24,6 +26,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
+; Legacy install/data folder names are kept for upgrade compatibility; they do not identify the publisher.
 DefaultDirName={localappdata}\TeamSystem\AlyCE Log Analyzer
 DefaultGroupName=TeamSystem\AlyCE Log Analyzer
 AllowNoIcons=yes
