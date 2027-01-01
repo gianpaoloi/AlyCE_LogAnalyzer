@@ -3,7 +3,7 @@
 **Read, filter and tail structured application logs on Windows, Linux and macOS.** Point it at a folder of `.log` files —
 or a ZIP straight off a server — and it parses them into something you can search, chart, group by error
 and watch live. It is a desktop app rather than a service: the logs stay on the machine, except for the
-text you explicitly send to an AI provider from the Triage page (the AI link in the top bar, off by default).
+text you explicitly send to an AI provider you configured (AI assistance is off by default; see [Privacy](#privacy)).
 
 On Windows it is a desktop app built with .NET MAUI + Blazor Hybrid; on Linux and macOS it runs
 as the self-hosted web build in your browser (see [Linux and macOS](#linux-and-macos)).
@@ -26,6 +26,7 @@ A companion command-line tool, `ala`, anonymizes logs without opening the UI (se
 - [Build from source](#build-from-source)
 - [Versioning](#versioning) — how a git tag becomes a release · [setting the version](#setting-the-version)
 - [Publishing a new release](#publishing-a-new-release)
+- [Privacy](#privacy) — what stays local, what can leave the machine, and the [privacy policy](PRIVACY.md)
 - [Projects](#projects)
 
 ---
@@ -940,6 +941,19 @@ git tag -d v1.2.3                 # and the local one
 To rehearse the whole thing, tag `v0.0.1-test` — it matches the trigger and, because the version
 carries a `-`, publishes as a **prerelease** rather than as the latest release. Delete the tag and
 the release afterwards.
+
+---
+
+## Privacy
+
+AlyCE is not a hosted service: there is no account, no AlyCE server, and no telemetry, analytics or
+advertising identifiers. Logs are processed locally; preferences, saved views, presets, AI answer
+history and remembered sign-ins are stored on your machine, with credentials protected by the
+operating-system credential store where available. Network connections happen only for features you
+use: Grafana import, AI assistance you explicitly send to a provider you configured, the GitHub update
+check (disableable), feedback you confirm as a GitHub issue, and Network Live Watch listening for UDP
+events. The full, dated policy — including the credential fallback, AI history retention and how to
+remove your local data — is in [PRIVACY.md](PRIVACY.md).
 
 ---
 

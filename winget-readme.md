@@ -304,8 +304,11 @@ Review feedback already applied to the manifests (1.2.10, schema `1.28.0`):
 - No template comments (the old `HOW TO USE:` block) in the version manifest.
 - Optional metadata: `ReleaseDate` (installer manifest, the GitHub release's publish date) and
   `ReleaseNotesUrl` (locale manifest, the release page). Both are per release: `setup-winget.ps1`
-  fills them from the published release (`set-version.ps1` only bumps `PackageVersion`). `LicenseUrl` and `PrivacyUrl` are omitted on
-  purpose (proprietary license, no license/privacy page to link).
+  fills them from the published release (`set-version.ps1` only bumps `PackageVersion`). `LicenseUrl` is omitted on
+  purpose (proprietary license, no license page to link). `PrivacyUrl` points at the root
+  [`PRIVACY.md`](PRIVACY.md) on `main`
+  (`https://github.com/gianpaoloi/AlyCE_LogAnalyzer/blob/main/PRIVACY.md`), as requested by the
+  winget-pkgs moderator on PR #514167 (policy 1.5.1); keep it in every future locale manifest.
 
 ## Step 8 — Verify after the merge
 
