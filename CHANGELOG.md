@@ -97,11 +97,6 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Changed
 
-- **Personal publisher identity.** The Windows installer and winget manifests now name Gianpaolo (gianpaoloi)
-  as publisher and use `gianpaoloi.AlyCELogAnalyzer`; AlyCE Log Analyzer is a personal project, not a
-  TeamSystem product. The legacy Inno Setup AppId and existing install/data folder names are kept so
-  upgrades replace the current installation and keep local data.
-
 - **Large single files load in parallel.** One seekable file of 64 MB or more is split into
   line-aligned byte ranges parsed on all cores and merged in file order, with the same
   entries, order, guardrail cap and cancellation as the sequential load. Small files and

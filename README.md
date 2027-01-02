@@ -345,12 +345,12 @@ a mix of plain messages, IPs, e-mails, hosts, user names and long exceptions), a
 
 | File size | Time off (s) | Time on (s) | MB/s off | MB/s on | Allocated off (MB) | Allocated on (MB) |
 |---:|---:|---:|---:|---:|---:|---:|
-| 1 MB | 0.03 | 0.05 | 40 | 21 | 3 | 4 |
-| 10 MB | 0.17 | 0.23 | 57 | 43 | 25 | 32 |
-| 50 MB | 0.43 | 0.58 | 115 | 87 | 132 | 170 |
-| 100 MB | 0.77 | 1.24 | 130 | 81 | 265 | 341 |
-| 250 MB | 2.04 | 3.08 | 122 | 81 | 661 | 851 |
-| 500 MB | 4.55 | 8.07 | 110 | 62 | 1322 | 1701 |
+| 1 MB | 0.03 | 0.05 | 31 | 18 | 3 | 4 |
+| 10 MB | 0.17 | 0.24 | 59 | 41 | 25 | 32 |
+| 50 MB | 0.41 | 0.58 | 122 | 87 | 132 | 171 |
+| 100 MB | 0.72 | 0.72 | 140 | 138 | 270 | 348 |
+| 250 MB | 1.18 | 1.70 | 211 | 147 | 675 | 916 |
+| 500 MB | 3.06 | 2.64 | 163 | 189 | 1386 | 1736 |
 
 How to read the columns:
 
@@ -370,33 +370,37 @@ How to read the columns:
   bounded by the load guardrail. Lower is better, and the on/off gap is the anonymizer's extra
   allocation.
 
-Load time and allocations grow linearly with file size (about 2.6 MB allocated per MB of log).
-Throughput settles at roughly 110–130 MB/s without the anonymizer and 60–90 MB/s with it; the
-anonymizer costs about +30–75% time and +30% allocations on large files. Filtering and triage stay
-well under half a second even at 500 MB (query 0.04 s, triage 0.25 s); loading and exporting are the
-expensive operations. Charts, operations table and anonymizer breakdown:
+Allocated memory grows linearly with file size (about 2.7 MB allocated per MB of log without the
+anonymizer, about +25–36% with it). Throughput at 250–500 MB is between about 160 and 210 MB/s without the
+anonymizer and between about 145 and 190 MB/s with it on the 2027-01-02 laptop. Single points are noisy, and
+the three runs of the day differ by up to a factor of two in some rows, so read the trend. Filtering and
+triage stay well under half a second even at 500 MB (query 0.04 s, triage 0.32 s); loading and exporting are
+the expensive operations. Charts, operations table and anonymizer breakdown:
 [`docs/benchmarks.md`](docs/benchmarks.md) and
 [`docs/anonymizer-benchmarks.md`](docs/anonymizer-benchmarks.md).
 
-**Execution environment.** The table above is the historical run: .NET 10, Release, BenchmarkDotNet;
-date, host, CPU, RAM and OS were not recorded at the time and are not reconstructed. Absolute seconds
-therefore do not travel between machines — compare deltas measured back to back on the same machine
-and corpus. The most recent fully recorded run (2026-12-31, parallel single-file parsing before/after)
-used a shared KVM VM, AMD EPYC 9D25 with 4 logical CPUs visible but a **1.5-CPU quota**, about
-7.8 GiB RAM, Ubuntu 24.04.5 LTS, .NET SDK 10.0.405 / runtime 10.0.16, Release, BenchmarkDotNet 0.15.8
-(Monitoring, 1 warmup + 3 iterations, median), non-concurrent workstation GC, corpus generated once
-and reused by both sides. On that quota-limited host, parallel parsing of files of 64 MB and up cut
-load time by 4–15% at 100–500 MB versus the sequential base, with anonymizer allocations about
-+4–8% after the regression fixes; no multi-core speedup factor is claimed from that host. Full
-environment, method and tables:
+**Execution environment.** The tables above were measured on 2027-01-02 on a Lenovo laptop with an Intel
+Core Ultra 7 265U (12 cores, 14 logical processors), 32 GB RAM, Windows 11 (build 26200), .NET SDK 10.0.405 /
+runtime 10.0.16, Release, BenchmarkDotNet 0.15.8 (Monitoring, 1 warmup + 3 iterations, median), non-concurrent
+workstation GC. The corpus was regenerated that day and reused by every run. The machine was plugged in for the
+whole run, and BenchmarkDotNet switches the power plan during a run. Absolute seconds do not travel between
+machines: compare deltas measured back to back on the same machine and corpus. Full environment and tables:
+[`docs/benchmarks.md`](docs/benchmarks.md#execution-environment).
+
+Parallel single-file parsing, before (`dd0e06a`, before the parser was merged) and after (this branch), on the same
+laptop: the branch is faster than the base in most large-file rows, but the gain changes between the two branch
+runs of the day. At 500 MB with the anonymizer on it is −61% and −63%; at 250 MB without it −6% and −44%. Below
+100 MB the runs disagree. Temporary allocation is about +2–8% at 250–500 MB. This is one before sample against two
+after runs on one laptop, not a multi-core speedup factor for other hardware. Full environment, method and tables:
 [`docs/parallel-parsing-benchmarks-2026-12.md`](docs/parallel-parsing-benchmarks-2026-12.md).
 
-Duplicate grouping (deduplication presentation) was measured separately on the same host
-(2026-12-31): grouping off is free, warm similar grouping costs about 47 ms at 100,000
-filtered rows with 99% duplicates and about 376 ms at 1,000,000 rows, rising to about
-1.1 s / 320 MB allocated at 1,000,000 rows with no duplicates; cold first activation, which
-also materialises message signatures, roughly doubles-to-triples that first pass. Full
-tables by rows, duplicate share, key, sort and warm/cold:
+Duplicate grouping (deduplication presentation) was measured on the same laptop on 2027-01-02: warm similar
+grouping costs about 20 ms at 100,000 filtered rows with 99% duplicates and about 477 ms / 320 MB allocated at
+1,000,000 rows with no duplicates (the worst case, where every row is its own group); at 1,000,000 rows and 99%
+duplicates it costs about 327 ms / 26 MB. Cold first activation, which also materialises message signatures,
+costs more than the warm pass, most visibly in allocation (831 MB against 320 MB at 1,000,000 rows, no duplicates).
+An earlier run of the same day, on battery, measured identical allocations and times about three times higher, so
+the allocations are the stable signal. Full tables by rows, duplicate share, key, sort and warm/cold:
 [`docs/deduplication-benchmarks-2026-12.md`](docs/deduplication-benchmarks-2026-12.md).
 
 ![Duplicate grouping time by duplicate share](docs/benchmarks/dedup-grouping-time.svg)
