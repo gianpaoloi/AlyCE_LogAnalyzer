@@ -2,7 +2,7 @@
 
 Leggi, filtra e segui i log applicativi strutturati su Windows, Linux e macOS. Questa pagina è inclusa anche nello ZIP portable Windows come `README.txt`.
 
-AlyCE Log Analyzer è un progetto personale di Gianpaolo (gianpaoloi), non è un prodotto TeamSystem e non è affiliato né approvato da TeamSystem.
+AlyCE Log Analyzer è un progetto personale di Gianpaolo Iannetta (gianpaoloi), non è un prodotto TeamSystem e non è affiliato né approvato da TeamSystem.
 
 ## Installazione
 
@@ -471,7 +471,11 @@ La versione in uso è mostrata in fondo alla barra di navigazione laterale. Clic
 
 Per problemi o richieste di funzionalità, contatta l'autore:
 
-**Autore:** Gianpaolo Iannetta
+**Autore originale:** Gianpaolo Iannetta (gianpaoloi)
+
+**Copyright:** 2026-2027 Gianpaolo Iannetta (gianpaoloi)
+
+**Licenza:** [Apache License, Version 2.0](https://github.com/gianpaoloi/AlyCE_LogAnalyzer/blob/main/LICENSE) — le ridistribuzioni devono mantenere gli avvisi di copyright e attribuzione. La licenza non concede diritti di usare nome o logo del progetto per identificare opere derivate. AlyCE Log Analyzer è un progetto personale, non affiliato a TeamSystem né approvato da TeamSystem. Le stesse informazioni sono nella pagina Informazioni dell'app (menu Feedback e GitHub).
 **Segnalazioni:** https://github.com/gianpaoloi/AlyCE_LogAnalyzer/issues
 
 **LinkedIn:** [https://www.linkedin.com/in/gianpaoloiannetta/](https://www.linkedin.com/in/gianpaoloiannetta/)

@@ -2,7 +2,7 @@
 
 _Last updated: 1 January 2027_
 
-AlyCE Log Analyzer is a personal project by Gianpaolo (gianpaoloi), its publisher and data controller for this policy. It is not a TeamSystem product and is not affiliated with or endorsed by TeamSystem; it can analyze AlyCE-format logs produced by other software. It is a desktop application for reading, filtering and tailing
+AlyCE Log Analyzer is a personal project by Gianpaolo Iannetta (gianpaoloi), its publisher and data controller for this policy. It is not a TeamSystem product and is not affiliated with or endorsed by TeamSystem; it can analyze AlyCE-format logs produced by other software. It is a desktop application for reading, filtering and tailing
 structured application logs. It is not a hosted service: there is no AlyCE
 account, no AlyCE server, and the application does not collect telemetry,
 analytics or advertising identifiers.
@@ -113,7 +113,7 @@ services' policies and controls.
 
 ## Contact
 
-Publisher / data controller: **Gianpaolo (gianpaoloi)**, maintainer of this
+Publisher / data controller: **Gianpaolo Iannetta (gianpaoloi)**, maintainer of this
 personal project.
 
 Questions about this policy can be raised as an issue at

@@ -9,7 +9,7 @@ On Windows it is a desktop app built with .NET MAUI + Blazor Hybrid; on Linux an
 as the self-hosted web build in your browser (see [Linux and macOS](#linux-and-macos)).
 Self-contained on every platform: no .NET runtime to install.
 
-AlyCE Log Analyzer is a personal project by Gianpaolo (gianpaoloi). It is not a TeamSystem product and is not affiliated with or endorsed by TeamSystem; it analyzes AlyCE-format logs produced by other software.
+AlyCE Log Analyzer is a personal project by Gianpaolo Iannetta (gianpaoloi). It is not a TeamSystem product and is not affiliated with or endorsed by TeamSystem; it analyzes AlyCE-format logs produced by other software.
 A companion command-line tool, `ala`, anonymizes logs without opening the UI (see [Command line](#command-line-anonymize-logs-without-the-ui)).
 
 ![The Overview page: entry counts, error and warning totals, time span, and log volume stacked by level](docs/screenshots/01-overview.png)
@@ -30,6 +30,7 @@ A companion command-line tool, `ala`, anonymizes logs without opening the UI (se
 - [Publishing a new release](#publishing-a-new-release)
 - [Privacy](#privacy) — what stays local, what can leave the machine, and the [privacy policy](PRIVACY.md)
 - [Projects](#projects)
+- [License](#license) — Apache License 2.0
 
 ---
 
@@ -965,3 +966,13 @@ need nothing else installed.
 Every page above lives in `LogAnalyzer.Core`, which is why the desktop app and the web host look
 identical: they are two hosts around one set of Blazor components.
 
+---
+
+## License
+
+AlyCE Log Analyzer is a personal open-source project by its original author, Gianpaolo Iannetta (gianpaoloi),
+and is licensed under the [Apache License, Version 2.0](LICENSE). Copyright 2026-2027 Gianpaolo
+(gianpaoloi); see [NOTICE](NOTICE) for the attribution notice that redistributions must retain.
+
+The Apache License 2.0 does not grant rights to use the project name or logo to identify derivative
+works. AlyCE Log Analyzer is not affiliated with or endorsed by TeamSystem.
