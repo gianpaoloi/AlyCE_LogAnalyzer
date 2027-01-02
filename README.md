@@ -82,32 +82,6 @@ fired 153 times is one row instead of 153. Click a row to expand the occurrences
 
 This is usually the fastest way into an unfamiliar log: read fifteen rows instead of fifteen thousand.
 
-### Incident analysis — what changed, and a report you can share
-
-The Triage page also carries an **Incident analysis** card for the classic incident question: *what is
-new since it last worked?*
-
-1. Load a known-good dataset (for example yesterday's log, or the same service before a deploy) and press
-   **SET BASELINE**. Only aggregated signature statistics are kept — level, logger, masked message
-   signature, count, first/last seen and one sample message per signature. The entries themselves are
-   not retained, so there is no second snapshot in memory and the load guardrail is unaffected.
-2. Load the incident dataset. Triage compares it against the baseline and lists **new signatures**
-   (errors first), **vanished signatures** and **changed volume** for signatures present in both.
-   The comparison key is `Level|Logger|Signature`, where the signature masks volatile parts of the
-   message (numbers, ids, GUIDs, quoted values), so the same error with different ids does not show up
-   as new. A signature that only changed logger or level counts as vanished plus new.
-3. Press **HTML REPORT** to download a self-contained report: one HTML file, inline CSS, no external
-   requests, a restrictive Content-Security-Policy (`default-src 'none'`), readable offline in any
-   browser. It contains the summary, the baseline comparison when one is set, and the top signature
-   groups (up to 100 per section).
-
-Every string taken from the log passes through the same redactor used for AI requests and is
-HTML-escaped, and the report header declares how many values were masked. Redaction is **best-effort,
-not a guarantee**: patterns it does not recognise can survive, so review the file before sharing it.
-If anonymization was incomplete — for example a load warning — the report says so in a warning banner
-instead of presenting itself as clean. Bookmarks are not included yet, and the two datasets are not
-loaded at the same time: the baseline is the aggregate captured in step 1.
-
 ### File Live Watch — tail a file as it is written
 
 ![File Live Watch actively tailing a log file: a WATCHING badge, 761 lines read, and rows arriving with level badges](docs/screenshots/04-live-watch.png)
@@ -199,9 +173,6 @@ menu on the left.
   target over UDP, into the same grid, filters and export
 - Right-click a file to open it — in the built-in browser, or straight from Windows Explorer's context menu
 - Error and warning triage that groups occurrences by message signature
-- Incident analysis: capture a baseline load, compare another dataset for new/vanished signatures and
-  changed volume, and download a self-contained anonymized HTML report — see
-  [Incident analysis](#incident-analysis--what-changed-and-a-report-you-can-share)
 - Export filtered results to CSV or original log format
 - Collapsible load / watch panels and side navigation to maximise screen space — the panels fold themselves
   once a load or a watch is under way

@@ -10,7 +10,8 @@ keep their content and history as historical records.
 
 | Document | Status | Purpose |
 | --- | --- | --- |
-| [priority-changes-plan.md](priority-changes-plan.md) | Active plan | Phased priority work; incident phases 7–8 and saved views (Phase 2) merged, parallel parsing on its own branch, remaining phases plan only |
+| [priority-changes-plan.md](priority-changes-plan.md) | Active plan | Phased priority work; saved views (Phase 2) merged, parallel parsing on its own branch, remaining phases plan only. Incident phases 7–8 moved out of the app |
+| [incident-analysis-roadmap.md](incident-analysis-roadmap.md) | Deferred roadmap | Incident analysis (baseline comparison and HTML report), removed from the app for now; future phases and the commit to restore from |
 | [piano-multipiattaforma.md](piano-multipiattaforma.md) | Active plan | Phase A merged; later desktop-shell phases not commissioned |
 | [esecuzione-linux-macos.md](esecuzione-linux-macos.md) | User guide | Running on Linux/macOS, limitations, release checklist |
 | [benchmarks.md](benchmarks.md) | Living | Load/memory benchmarks by file size |

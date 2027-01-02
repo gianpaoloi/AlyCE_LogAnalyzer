@@ -97,9 +97,7 @@ the AI provider you configured.
   machines requires explicitly enabling all interfaces. Events received this
   way are processed locally like any other log.
 
-Exports you create (CSV, log format, anonymized HTML incident report) are
-written where you choose. The HTML report is self-contained and makes no
-external requests; its redaction is best-effort, so review it before sharing.
+Exports you create (CSV, log format) are written where you choose.
 
 ## Your control and removing your data
 

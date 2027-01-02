@@ -15,10 +15,6 @@ tag is collected under *Unreleased* until it is moved under a version heading.
   filters, excluded loggers, visible columns, duplicate grouping and sort under a name; apply, rename or
   delete views without reloading data. Views persist in the app database and travel with the configuration
   export/import, whose preview lists them by name and count only. The time window is not stored.
-- **Incident analysis in Triage.** Capture the current load as a baseline, load another dataset and
-  see new, vanished and changed-volume signatures. *HTML report* downloads a self-contained
-  anonymized incident report that works offline, declares masked values and incomplete
-  anonymization, and escapes all log content.
 - **Group duplicates in Explorer.** A dropdown in Search and options collapses the filtered result with three
   modes: similar messages (level, logger and message signature), exact message, or similar messages
   across any logger. Each group becomes one row with an `xN` count, first/last seen
