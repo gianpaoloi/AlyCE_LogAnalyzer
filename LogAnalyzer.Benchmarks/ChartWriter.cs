@@ -20,7 +20,9 @@ public static class ChartWriter
         var parser = Read(resultsDir, "ParserBenchmarks");
         var sizeLoad = Read(resultsDir, "FileSizeLoadBenchmarks");
         var sizeOps = Read(resultsDir, "FileSizeOperationBenchmarks");
-        if (load.Count == 0 && micro.Count == 0 && sizeLoad.Count == 0 && sizeOps.Count == 0)
+        var dedup = Read(resultsDir, "DeduplicationBenchmarks");
+        var dedupCold = Read(resultsDir, "DeduplicationColdBenchmarks");
+        if (load.Count == 0 && micro.Count == 0 && sizeLoad.Count == 0 && sizeOps.Count == 0 && dedup.Count == 0 && dedupCold.Count == 0)
         {
             Console.Error.WriteLine($"No BenchmarkDotNet *-report-full.json found in {resultsDir}. Run the benchmarks first.");
             return 1;
@@ -152,6 +154,7 @@ public static class ChartWriter
                     $"| Anonymize {(r.Parameters["Anonymize"].Equals("True", StringComparison.OrdinalIgnoreCase) ? "on" : "off")} | {r.MeanNs:F0} | {r.AllocatedBytes:F0} |"));
         }
 
+        if (dedup.Count > 0 || dedupCold.Count > 0) DedupOutputs(dedup, dedupCold, outDir);
         if (md.Length > 0) File.WriteAllText(Path.Combine(outDir, "results.md"), md.ToString());
         if (sizeMd.Length > 0) File.WriteAllText(Path.Combine(outDir, "results-size.md"), sizeMd.ToString());
         Console.WriteLine(md);
@@ -193,12 +196,24 @@ public static class ChartWriter
         return 10 * pow;
     }
 
-    private static void Header(string title, string yLabel, string xLabel, double yMax, out StringBuilder sb)
+    /// <summary>Opens the SVG with the background, title, optional subtitle and axis labels. The grid is drawn by the caller.</summary>
+    private static void Frame(string title, string subtitle, string yLabel, string xLabel, out StringBuilder sb)
     {
         sb = new StringBuilder();
         sb.Append(CultureInfo.InvariantCulture, $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {W} {H}\" width=\"{W}\" height=\"{H}\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"12\">\n");
         sb.Append(CultureInfo.InvariantCulture, $"<rect width=\"{W}\" height=\"{H}\" fill=\"#ffffff\"/>\n");
         sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{W / 2}\" y=\"26\" text-anchor=\"middle\" font-size=\"16\" font-weight=\"600\" fill=\"#222\">{WebUtility.HtmlEncode(title)}</text>\n");
+        if (subtitle.Length > 0)
+            sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{W / 2}\" y=\"44\" text-anchor=\"middle\" fill=\"#555\">{WebUtility.HtmlEncode(subtitle)}</text>\n");
+        var plotH = H - Top - Bottom;
+        sb.Append(CultureInfo.InvariantCulture, $"<text x=\"16\" y=\"{Top + plotH / 2}\" transform=\"rotate(-90 16 {Top + plotH / 2})\" text-anchor=\"middle\" fill=\"#555\">{WebUtility.HtmlEncode(yLabel)}</text>\n");
+        if (xLabel.Length > 0)
+            sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{(Left + W - Right) / 2}\" y=\"{H - 36}\" text-anchor=\"middle\" fill=\"#555\">{WebUtility.HtmlEncode(xLabel)}</text>\n");
+    }
+
+    private static void Header(string title, string yLabel, string xLabel, double yMax, out StringBuilder sb)
+    {
+        Frame(title, "", yLabel, xLabel, out sb);
         var plotH = H - Top - Bottom;
         for (var i = 0; i <= 5; i++)
         {
@@ -206,10 +221,128 @@ public static class ChartWriter
             sb.Append(CultureInfo.InvariantCulture, $"<line x1=\"{Left}\" y1=\"{Fmt(y)}\" x2=\"{W - Right}\" y2=\"{Fmt(y)}\" stroke=\"#e3e3e3\"/>\n");
             sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{Left - 8}\" y=\"{Fmt(y + 4)}\" text-anchor=\"end\" fill=\"#555\">{Fmt(yMax * i / 5)}</text>\n");
         }
+    }
 
-        sb.Append(CultureInfo.InvariantCulture, $"<text x=\"16\" y=\"{Top + plotH / 2}\" transform=\"rotate(-90 16 {Top + plotH / 2})\" text-anchor=\"middle\" fill=\"#555\">{WebUtility.HtmlEncode(yLabel)}</text>\n");
-        if (xLabel.Length > 0)
-            sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{(Left + W - Right) / 2}\" y=\"{H - 36}\" text-anchor=\"middle\" fill=\"#555\">{WebUtility.HtmlEncode(xLabel)}</text>\n");
+    /// <summary>Line chart on a log10 value axis, one decade per gridline. Used when the series span several orders of magnitude.</summary>
+    private static string LogLineChart(string title, string subtitle, string yLabel, string xLabel, IReadOnlyList<string> categories,
+                                       IReadOnlyList<(string Name, List<double?> Values)> series)
+    {
+        var positive = series.SelectMany(s => s.Values).Where(v => v is > 0).Select(v => v!.Value).ToList();
+        var lo = Math.Pow(10, Math.Floor(Math.Log10(positive.Count > 0 ? positive.Min() : 1)));
+        var hi = Math.Pow(10, Math.Ceiling(Math.Log10(positive.Count > 0 ? positive.Max() : 10)));
+        if (hi <= lo) hi = lo * 10;
+        var decades = (int)Math.Round(Math.Log10(hi / lo));
+        Frame(title, subtitle, yLabel, xLabel, out var sb);
+        var plotW = W - Left - Right;
+        var plotH = H - Top - Bottom;
+        double X(int i) => Left + plotW * (i + 0.5) / categories.Count;
+        double Y(double v) => Top + plotH - plotH * (Math.Log10(v) - Math.Log10(lo)) / (Math.Log10(hi) - Math.Log10(lo));
+
+        for (var d = 0; d <= decades; d++)
+        {
+            var v = lo * Math.Pow(10, d);
+            var y = Y(v);
+            sb.Append(CultureInfo.InvariantCulture, $"<line x1=\"{Left}\" y1=\"{Fmt(y)}\" x2=\"{W - Right}\" y2=\"{Fmt(y)}\" stroke=\"#e3e3e3\"/>\n");
+            sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{Left - 8}\" y=\"{Fmt(y + 4)}\" text-anchor=\"end\" fill=\"#555\">{v.ToString("#,0.##", CultureInfo.InvariantCulture)}</text>\n");
+        }
+
+        for (var i = 0; i < categories.Count; i++)
+            sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{Fmt(X(i))}\" y=\"{Top + plotH + 18}\" text-anchor=\"middle\" fill=\"#555\">{WebUtility.HtmlEncode(categories[i])}</text>\n");
+
+        for (var s = 0; s < series.Count; s++)
+        {
+            var color = Colors[s % Colors.Length];
+            var points = series[s].Values.Select((v, i) => (v, i)).Where(p => p.v is > 0).ToList();
+            sb.Append($"<polyline fill=\"none\" stroke=\"{color}\" stroke-width=\"2.5\" points=\"{string.Join(" ", points.Select(p => $"{Fmt(X(p.i))},{Fmt(Y(p.v!.Value))}"))}\"/>\n");
+            foreach (var (v, i) in points)
+            {
+                var isHighest = series.All(o => o.Values[i] is not { } ov || ov <= v!.Value);
+                var label = v!.Value >= 100 ? v.Value.ToString("#,0", CultureInfo.InvariantCulture) : Fmt(v.Value);
+                sb.Append(CultureInfo.InvariantCulture, $"<circle cx=\"{Fmt(X(i))}\" cy=\"{Fmt(Y(v.Value))}\" r=\"4\" fill=\"{color}\"/>\n");
+                sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{Fmt(X(i))}\" y=\"{Fmt(isHighest ? Y(v.Value) - 9 : Y(v.Value) + 18)}\" text-anchor=\"middle\" font-size=\"11\" fill=\"{color}\">{label}</text>\n");
+            }
+        }
+
+        Legend(sb, series.Select(s => s.Name).ToList());
+        return sb.Append("</svg>\n").ToString();
+    }
+
+    /// <summary>Duplicate grouping: the warm similar-first time and allocation charts by duplicate share, and the full tables.</summary>
+    private static void DedupOutputs(List<Row> warm, List<Row> cold, string outDir)
+    {
+        var md = new StringBuilder();
+        var inv = CultureInfo.InvariantCulture;
+        string[] variantOrder = ["similar-first", "similar-count", "exact-first", "exact-count", "anyLogger-first", "anyLogger-count"];
+
+        if (warm.Count > 0)
+        {
+            var rowCounts = warm.Select(r => int.Parse(r.Parameters["Rows"], inv)).Distinct().Order().ToList();
+            var shares = warm.Select(r => int.Parse(r.Parameters["DuplicatePercent"], inv)).Distinct().Order().ToList();
+            Row? Find(int n, int p, string variant) => warm.FirstOrDefault(r =>
+                r.Parameters["Rows"] == n.ToString(inv) && r.Parameters["DuplicatePercent"] == p.ToString(inv) && r.Parameters["Variant"] == variant);
+            double? Pick(int n, int p, string variant, Func<Row, double> pick) => Find(n, p, variant) is { } r ? pick(r) : null;
+            string Cell(int n, int p, string variant)
+            {
+                var r = Find(n, p, variant);
+                if (r is null) return "-";
+                var ms = r.MeanNs / 1e6;
+                var mb = r.AllocatedBytes / 1048576.0;
+                return string.Create(inv, $"{(ms < 10 ? ms.ToString("0.0", inv) : ms.ToString("#,0", inv))} ms / {(mb < 10 ? mb.ToString("0.00", inv) : mb.ToString("0.0", inv))} MB");
+            }
+
+            var labels = shares.Select(p => $"{p}%").ToList();
+            var timeSeries = new List<(string Name, List<double?> Values)>();
+            var allocSeries = new List<(string Name, List<double?> Values)>();
+            foreach (var n in rowCounts)
+            {
+                var name = $"{n.ToString("#,0", inv)} rows";
+                timeSeries.Add((name, shares.Select(p => Pick(n, p, "similar-first", r => r.MeanNs / 1e6)).ToList()));
+                allocSeries.Add((name, shares.Select(p => Pick(n, p, "similar-first", r => r.AllocatedBytes / 1048576.0)).ToList()));
+            }
+
+            const string subtitle = "Warm similar-first grouping; grouping off measured ~0 ms / 0 MB";
+            File.WriteAllText(Path.Combine(outDir, "dedup-grouping-time.svg"),
+                LogLineChart("Duplicate grouping time by duplicate share", subtitle, "ms per grouping pass (log scale)", "duplicate rows", labels, timeSeries));
+            File.WriteAllText(Path.Combine(outDir, "dedup-grouping-allocations.svg"),
+                LogLineChart("Duplicate grouping allocations by duplicate share", subtitle, "MB allocated per grouping pass (log scale)", "duplicate rows", labels, allocSeries));
+
+            foreach (var n in rowCounts)
+            {
+                var variants = variantOrder.Where(v => warm.Any(r => r.Parameters["Variant"] == v)).ToList();
+                md.AppendLine($"### {n.ToString("#,0", inv)} rows");
+                md.AppendLine();
+                md.AppendLine("| Duplicates | " + string.Join(" | ", variants) + " |");
+                md.AppendLine("|---:|" + string.Concat(variants.Select(_ => "---:|")));
+                foreach (var p in shares)
+                    md.AppendLine($"| {p}% | " + string.Join(" | ", variants.Select(v => Cell(n, p, v))) + " |");
+                md.AppendLine();
+            }
+        }
+
+        if (cold.Count > 0)
+        {
+            string[] keys = ["similar", "exact", "anyLogger"];
+            md.AppendLine("### Cold first activation");
+            md.AppendLine();
+            md.AppendLine("| Rows | Duplicates | similar | exact | anyLogger |");
+            md.AppendLine("|---:|---:|---:|---:|---:|");
+            foreach (var n in cold.Select(r => int.Parse(r.Parameters["Rows"], inv)).Distinct().Order())
+            foreach (var p in cold.Select(r => int.Parse(r.Parameters["DuplicatePercent"], inv)).Distinct().Order())
+            {
+                string ColdCell(string key)
+                {
+                    var r = cold.FirstOrDefault(x => x.Parameters["Rows"] == n.ToString(inv) && x.Parameters["DuplicatePercent"] == p.ToString(inv) && x.Parameters["Key"] == key);
+                    if (r is null) return "-";
+                    var ms = r.MeanNs / 1e6;
+                    var mb = r.AllocatedBytes / 1048576.0;
+                    return string.Create(inv, $"{(ms < 10 ? ms.ToString("0.0", inv) : ms.ToString("#,0", inv))} ms / {(mb < 10 ? mb.ToString("0.00", inv) : mb.ToString("0.0", inv))} MB");
+                }
+                md.AppendLine($"| {n.ToString("#,0", inv)} | {p}% | " + string.Join(" | ", keys.Select(ColdCell)) + " |");
+            }
+            md.AppendLine();
+        }
+
+        File.WriteAllText(Path.Combine(outDir, "results-dedup.md"), md.ToString());
     }
 
     private static void Legend(StringBuilder sb, IReadOnlyList<string> names)
