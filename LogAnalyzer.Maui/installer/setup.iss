@@ -7,7 +7,7 @@
 #endif
 
 #define MyAppName      "AlyCE Log Analyzer"
-#define MyAppPublisher "Gianpaolo (gianpaoloi)"
+#define MyAppPublisher "Gianpaolo Iannetta (gianpaoloi)"
 #define MyAppURL       "https://github.com/gianpaoloi/AlyCE_LogAnalyzer"
 #define MyAppExeName   "LogAnalyzer.Maui.exe"
 ; Legacy technical identity kept deliberately so upgrades replace the existing
