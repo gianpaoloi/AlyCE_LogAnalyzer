@@ -68,6 +68,7 @@ public static class MauiProgram
 			builder.Services.AddSingleton<SavedViewsSettings>();
 			builder.Services.AddSingleton<LogAnalyzer.Services.Analysis.ReportTemplateSettings>();
 			builder.Services.AddSingleton<LogAnalyzer.Services.Analysis.SavedPrompts>();
+			builder.Services.AddSingleton<LogAnalyzer.Services.Analysis.HtmlTemplateStore>();
 			builder.Services.AddSingleton<AiDataRepository>();
 			builder.Services.AddScoped<AiLegacyImport>();
 			builder.Services.AddScoped<AiSettingsStore>();

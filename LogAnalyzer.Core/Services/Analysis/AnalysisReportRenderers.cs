@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace LogAnalyzer.Services.Analysis;
 
@@ -23,9 +24,10 @@ public static class AnalysisReportRenderers
         _ => throw new ArgumentOutOfRangeException(nameof(format)),
     };
 
-    public static byte[] Render(AnalysisDocument document, ReportFormat format) => format switch
+    /// <summary>The bytes of one format. <paramref name="htmlTemplate"/> is used for HTML only; null means the built-in Standard page.</summary>
+    public static byte[] Render(AnalysisDocument document, ReportFormat format, string? htmlTemplate = null) => format switch
     {
-        ReportFormat.Html => Encoding.UTF8.GetBytes(ToHtml(document)),
+        ReportFormat.Html => Encoding.UTF8.GetBytes(ToHtml(document, htmlTemplate)),
         ReportFormat.Text => Encoding.UTF8.GetBytes(ToText(document)),
         ReportFormat.Markdown => Encoding.UTF8.GetBytes(ToMarkdown(document)),
         ReportFormat.Pdf => AnalysisPdf.Render(document),
@@ -34,15 +36,14 @@ public static class AnalysisReportRenderers
 
     // ---- HTML
 
-    public static string ToHtml(AnalysisDocument document)
+    /// <summary>
+    /// The HTML page: the template with its placeholders filled. The sections are the body; the heading, the
+    /// warning and the footer are placed by the template. The security header is added after the template's own
+    /// <c>&lt;head&gt;</c>, so it is always present, whatever the template says.
+    /// </summary>
+    public static string ToHtml(AnalysisDocument document, string? htmlTemplate = null)
     {
         var body = new StringBuilder();
-        body.Append("<header><h1>").Append(Enc(document.Title)).Append("</h1>")
-            .Append("<p class=\"meta\">").Append(Enc(document.Meta)).Append("</p>");
-        if (document.Warning is not null)
-            body.Append("<p class=\"warn\">").Append(Enc(document.Warning)).Append("</p>");
-        body.Append("</header>");
-
         foreach (var section in document.Sections)
         {
             body.Append("<section><h2>").Append(Enc(section.Heading)).Append("</h2>");
@@ -51,20 +52,28 @@ public static class AnalysisReportRenderers
             body.Append("</section>");
         }
 
-        body.Append("<footer><p>").Append(Enc(document.Footer)).Append("</p></footer>");
-
-        var html = new StringBuilder();
-        html.Append("<!DOCTYPE html>\n<html lang=\"").Append(Enc(document.Lang)).Append("\"><head>")
-            .Append("<meta charset=\"utf-8\">")
-            .Append("<meta http-equiv=\"Content-Security-Policy\" content=\"").Append(ContentSecurityPolicy).Append("\">")
-            .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
-            .Append("<meta name=\"referrer\" content=\"no-referrer\">")
-            .Append("<title>").Append(Enc(document.Title)).Append("</title>")
-            .Append("<style>").Append(Css).Append("</style></head><body>")
-            .Append(body)
-            .Append("</body></html>\n");
-        return html.ToString();
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["lang"] = Enc(document.Lang),
+            ["title"] = Enc(document.Title),
+            ["meta"] = Enc(document.Meta),
+            ["warning"] = document.Warning is null ? "" : "<p class=\"warn\">" + Enc(document.Warning) + "</p>",
+            ["body"] = body.ToString(),
+            ["footer"] = Enc(document.Footer),
+        };
+        var page = HeadOpen.Replace(
+            HtmlTemplates.Fill(htmlTemplate ?? HtmlTemplates.BuiltInHtml(HtmlTemplates.Standard), values),
+            m => m.Value + SecurityHead, 1).TrimStart();
+        return page.StartsWith("<!doctype", StringComparison.OrdinalIgnoreCase) ? page : "<!DOCTYPE html>\n" + page;
     }
+
+    private static readonly Regex HeadOpen = new(@"<head\b[^>]*>", RegexOptions.IgnoreCase);
+
+    private const string SecurityHead =
+        "<meta charset=\"utf-8\">" +
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"" + ContentSecurityPolicy + "\">" +
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
+        "<meta name=\"referrer\" content=\"no-referrer\">";
 
     private static string HtmlBlock(ReportBlock block) => block switch
     {
@@ -265,6 +274,14 @@ public static class AnalysisReportRenderers
     internal static string Flat(string text) =>
         string.Join(' ', text.Split(['\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries)).Trim();
 
+    /// <summary>The stylesheet of a built-in template: the shared stylesheet, then its overrides (later rules win).</summary>
+    public static string BuiltInCss(string id) => id switch
+    {
+        HtmlTemplates.Print => Css + PrintOverrides,
+        HtmlTemplates.Compact => Css + CompactOverrides,
+        _ => Css,
+    };
+
     private static string Enc(string? text) => WebUtility.HtmlEncode(text ?? "");
 
     private const string Css =
@@ -279,4 +296,19 @@ public static class AnalysisReportRenderers
         "pre{white-space:pre-wrap;word-break:break-word;background:#f5f6f8;padding:.75rem;border-radius:4px;font-size:.9rem}" +
         "footer{margin-top:2rem;color:#5b6475;font-size:.8rem}" +
         "@media print{body{margin:1cm;max-width:none}h2{break-after:avoid}table,pre{break-inside:auto}}";
+
+    private const string PrintOverrides =
+        "body{color:#000;background:#fff;max-width:none;margin:0}" +
+        "h2{color:#000;border-bottom:1px solid #000}" +
+        "th{background:none;color:#000}table th,table td{border-color:#000}" +
+        ".meta,.muted,.note,footer{color:#000}" +
+        ".warn{background:none;border:1px solid #000}" +
+        "pre{background:none;border:1px solid #000}" +
+        "@page{margin:1.5cm}";
+
+    private const string CompactOverrides =
+        "body{font-size:.85rem;margin:1rem}" +
+        "h1{font-size:1.2rem}h2{font-size:1rem;margin:1rem 0 .35rem}" +
+        "table{font-size:.8rem}th,td{padding:.15rem .35rem}" +
+        "footer{margin-top:1rem}";
 }

@@ -13,8 +13,8 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 - **Log analysis page.** A new page under File analysis with three parts: a report builder (sections, log levels and limits) with an in-app
   preview, which prints or downloads the report as HTML, TXT, Markdown or PDF (HTML has no scripts and no external
-  requests; the text is redacted and escaped in every format, and masked values are declared); report templates saved in the app database and carried by the configuration export and import,
-  whose preview lists them by name only; and an *Ask AI* command that shows the masked request before it is sent,
+  requests; the text is redacted and escaped in every format, and masked values are declared); Filter Templates (which sections, log levels and limits a report includes) saved in the app database and carried by the configuration export and import,
+  whose preview lists them by name only; the HTML template of a report (Standard, Print in black and white, Compact, or your own) is chosen in the preview; *Template editor* in Appearance edits, saves, restores and deletes those HTML templates, with a sample preview and rules that refuse scripts, event handlers, external resources and forms; and an *Ask AI* command that shows the masked request before it is sent,
   with *Save prompt* to keep a question under a title (up to 50, text only, no answers or log lines) and a *Saved prompts* list to reuse or delete them.
 - **Saved views in Explorer.** In *Search and options*, save the current search, advanced rules, facet
   filters, excluded loggers, visible columns, duplicate grouping and sort under a name; apply, rename or
