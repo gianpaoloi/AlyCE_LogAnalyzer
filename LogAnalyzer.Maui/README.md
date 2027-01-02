@@ -2,7 +2,7 @@
 
 **Author:** Gianpaolo Iannetta
 
-**Email:** g.iannetta[at]teamsystem.com
+**Issues:** https://github.com/gianpaoloi/AlyCE_LogAnalyzer/issues
 
 The **Windows** desktop host of AlyCE Log Analyzer. Linux and macOS use the self-hosted web
 build instead (`.tar.gz` archives, browser UI) — install/run instructions for every platform

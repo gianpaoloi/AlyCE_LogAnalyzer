@@ -5,5 +5,9 @@
        CI and release restore with the lock file enforced (see docs/security-phase-3/). -->
   <PropertyGroup>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Authors>Gianpaolo (gianpaoloi)</Authors>
+    <Company>Gianpaolo (gianpaoloi)</Company>
+    <Copyright>Copyright (c) Gianpaoloi</Copyright>
+    <Product>AlyCE Log Analyzer</Product>
   </PropertyGroup>
 </Project>

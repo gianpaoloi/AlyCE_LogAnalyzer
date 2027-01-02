@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
-# Winget installer manifest for TeamSystem.AlyCELogAnalyzer
-# Filled in for the v1.2.10 release; see winget-readme.md.
-PackageIdentifier: TeamSystem.AlyCELogAnalyzer
+# Winget installer manifest for gianpaoloi.AlyCELogAnalyzer
+# Template for the next release with the corrected personal publisher identity; refresh version, URL, hash and date before submission. See winget-readme.md.
+PackageIdentifier: gianpaoloi.AlyCELogAnalyzer
 PackageVersion: 1.2.10
 MinimumOSVersion: 10.0.17763.0
 # The UI is Blazor in a WebView2. The installer also provisions the runtime itself
@@ -32,7 +32,7 @@ Installers:
     # name/publisher heuristics. Must match AppName/AppPublisher in setup.iss.
     AppsAndFeaturesEntries:
       - DisplayName: AlyCE Log Analyzer
-        Publisher: TeamSystem
+        Publisher: Gianpaolo (gianpaoloi)
         InstallerType: inno
 ReleaseDate: 2026-12-21
 ManifestType: installer

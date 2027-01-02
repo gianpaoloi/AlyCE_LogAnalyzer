@@ -11,10 +11,10 @@ from a GitHub Release in this repository to a merged pull request that makes
 the package installable with:
 
 ```powershell
-winget install TeamSystem.AlyCELogAnalyzer
+winget install gianpaoloi.AlyCELogAnalyzer
 ```
 
-**Package ID:** `TeamSystem.AlyCELogAnalyzer`
+**Package ID:** `gianpaoloi.AlyCELogAnalyzer`
 **Manifests in this repo:** `winget/manifests/` (kept filled in for the latest release)
 
 > **Current state (v1.2.10):** the release is published and the three manifests in
@@ -35,7 +35,7 @@ winget install TeamSystem.AlyCELogAnalyzer
   how to run it silently, and how to display the package.
 - Manifests live in `microsoft/winget-pkgs` under
   `manifests/<first-letter>/<Publisher>/<Package>/<version>/`, for us:
-  `manifests/t/TeamSystem/AlyCELogAnalyzer/1.2.10/`.
+  `manifests/g/gianpaoloi/AlyCELogAnalyzer/1.2.10/`.
 - You contribute by **forking** winget-pkgs, adding the three files on a branch,
   and opening a **pull request**. An automated validation pipeline
   (`@wingetbot`) downloads the installer, checks the hash, installs it silently
@@ -119,9 +119,9 @@ The three manifests live in `winget/manifests/`:
 
 | File | Type | What to update per version |
 |---|---|---|
-| `TeamSystem.AlyCELogAnalyzer.yaml` | `version` | `PackageVersion` |
-| `TeamSystem.AlyCELogAnalyzer.installer.yaml` | `installer` | `PackageVersion`, `InstallerUrl`, `InstallerSha256` |
-| `TeamSystem.AlyCELogAnalyzer.locale.en-US.yaml` | `defaultLocale` | `PackageVersion` (and description/tags if they changed) |
+| `gianpaoloi.AlyCELogAnalyzer.yaml` | `version` | `PackageVersion` |
+| `gianpaoloi.AlyCELogAnalyzer.installer.yaml` | `installer` | `PackageVersion`, `InstallerUrl`, `InstallerSha256` |
+| `gianpaoloi.AlyCELogAnalyzer.locale.en-US.yaml` | `defaultLocale` | `PackageVersion` (and description/tags if they changed) |
 
 Rules that matter:
 
@@ -136,7 +136,7 @@ Rules that matter:
 - Commit the filled manifests in this repo (a `chore(winget): ...` commit), so
   the repo always shows what was submitted.
 
-> Shortcut for future versions: `wingetcreate update TeamSystem.AlyCELogAnalyzer
+> Shortcut for future versions: `wingetcreate update gianpaoloi.AlyCELogAnalyzer
 > --version <x.y.z> --urls <installer-url>` regenerates the manifests from the
 > previous version. Still review the diff before submitting.
 
@@ -148,7 +148,7 @@ Rules that matter:
 > the pull request against microsoft/winget-pkgs (step 4) unless `-NoSubmit` is given. The manual steps below remain as
 > the reference for what the script does and as a fallback.
 
-Edit `winget/manifests/TeamSystem.AlyCELogAnalyzer.installer.yaml`:
+Edit `winget/manifests/gianpaoloi.AlyCELogAnalyzer.installer.yaml`:
 
 Never open the PR blind: two local checks catch almost everything the bot would.
 
@@ -174,8 +174,8 @@ Never open the PR blind: two local checks catch almost everything the bot would.
      to `%LOCALAPPDATA%\TeamSystem\AlyCE Log Analyzer`),
    - the app starts afterwards (WebView2 runtime is declared as a package
      dependency and also bootstrapped by the installer itself),
-   - `winget list TeamSystem.AlyCELogAnalyzer` shows version 1.2.10,
-   - `winget uninstall TeamSystem.AlyCELogAnalyzer` removes it cleanly.
+   - `winget list gianpaoloi.AlyCELogAnalyzer` shows version 1.2.10,
+   - `winget uninstall gianpaoloi.AlyCELogAnalyzer` removes it cleanly.
 
 If the silent install shows UI or hangs, the switches in the installer manifest
 are wrong — for Inno Setup they must be
@@ -193,47 +193,47 @@ shallow clone of your fork:
    ```powershell
    git clone --filter=blob:none --sparse https://github.com/<your-account>/winget-pkgs.git
    cd winget-pkgs
-   git sparse-checkout set manifests/t/TeamSystem
+   git sparse-checkout set manifests/g/gianpaoloi
    ```
 
-3. Create a branch. Convention: `TeamSystem.AlyCELogAnalyzer-<version>`:
+3. Create a branch. Convention: `gianpaoloi.AlyCELogAnalyzer-<version>`:
 
    ```powershell
-   git checkout -b TeamSystem.AlyCELogAnalyzer-1.2.10
+   git checkout -b gianpaoloi.AlyCELogAnalyzer-1.2.10
    ```
 
 4. Create the version folder and copy the three manifests into it:
 
    ```powershell
-   New-Item -ItemType Directory -Force manifests\t\TeamSystem\AlyCELogAnalyzer\1.2.10
-   Copy-Item <path-to-this-repo>\winget\manifests\*.yaml manifests\t\TeamSystem\AlyCELogAnalyzer\1.2.10\
+   New-Item -ItemType Directory -Force manifests\g\gianpaoloi\AlyCELogAnalyzer\1.2.10
+   Copy-Item <path-to-this-repo>\winget\manifests\*.yaml manifests\g\gianpaoloi\AlyCELogAnalyzer\1.2.10\
    ```
 
    The folder must contain **exactly** these three files, nothing else:
 
    ```
-   manifests/t/TeamSystem/AlyCELogAnalyzer/1.2.10/
-   ├── TeamSystem.AlyCELogAnalyzer.yaml
-   ├── TeamSystem.AlyCELogAnalyzer.installer.yaml
-   └── TeamSystem.AlyCELogAnalyzer.locale.en-US.yaml
+   manifests/g/gianpaoloi/AlyCELogAnalyzer/1.2.10/
+   ├── gianpaoloi.AlyCELogAnalyzer.yaml
+   ├── gianpaoloi.AlyCELogAnalyzer.installer.yaml
+   └── gianpaoloi.AlyCELogAnalyzer.locale.en-US.yaml
    ```
 
 5. Re-validate the copied files in place:
 
    ```powershell
-   winget validate --manifest manifests\t\TeamSystem\AlyCELogAnalyzer\1.2.10
+   winget validate --manifest manifests\g\gianpaoloi\AlyCELogAnalyzer\1.2.10
    ```
 
 6. Commit and push to your fork. Commit message convention in winget-pkgs:
 
    ```powershell
-   git add manifests/t/TeamSystem/AlyCELogAnalyzer/1.2.10
-   git commit -m "New package: TeamSystem.AlyCELogAnalyzer version 1.2.10"
-   git push origin TeamSystem.AlyCELogAnalyzer-1.2.10
+   git add manifests/g/gianpaoloi/AlyCELogAnalyzer/1.2.10
+   git commit -m "New package: gianpaoloi.AlyCELogAnalyzer version 1.2.10"
+   git push origin gianpaoloi.AlyCELogAnalyzer-1.2.10
    ```
 
    For later versions the message is
-   `Update: TeamSystem.AlyCELogAnalyzer version <x.y.z>`.
+   `Update: gianpaoloi.AlyCELogAnalyzer version <x.y.z>`.
 
 ## Step 6 — Open the pull request
 
@@ -241,7 +241,7 @@ shallow clone of your fork:
 2. Title, same convention as the commit:
 
    ```
-   New package: TeamSystem.AlyCELogAnalyzer version 1.2.10
+   New package: gianpaoloi.AlyCELogAnalyzer version 1.2.10
    ```
 
 3. Fill in the PR template checklist honestly (you did run `winget validate`
@@ -285,13 +285,13 @@ first, then push the same files to the PR branch. `gh pr checkout` needs a git c
 sparse clone of your fork on the PR branch:
 
 ```powershell
-git clone --depth 1 --branch TeamSystem.AlyCELogAnalyzer-<x.y.z> --filter=blob:none --sparse https://github.com/<your-account>/winget-pkgs.git
+git clone --depth 1 --branch gianpaoloi.AlyCELogAnalyzer-<x.y.z> --filter=blob:none --sparse https://github.com/<your-account>/winget-pkgs.git
 cd winget-pkgs
-git sparse-checkout set manifests/t/TeamSystem/AlyCELogAnalyzer
-Copy-Item <path-to-this-repo>\winget\manifests\*.yaml manifests\t\TeamSystem\AlyCELogAnalyzer\<x.y.z>\ -Force
-winget validate --manifest manifests\t\TeamSystem\AlyCELogAnalyzer\<x.y.z>
+git sparse-checkout set manifests/g/gianpaoloi/AlyCELogAnalyzer
+Copy-Item <path-to-this-repo>\winget\manifests\*.yaml manifests\g\gianpaoloi\AlyCELogAnalyzer\<x.y.z>\ -Force
+winget validate --manifest manifests\g\gianpaoloi\AlyCELogAnalyzer\<x.y.z>
 git status                      # only the three manifest files should be modified
-git add -A; git commit -m "Update TeamSystem.AlyCELogAnalyzer <x.y.z> manifests"; git push
+git add -A; git commit -m "Update gianpaoloi.AlyCELogAnalyzer <x.y.z> manifests"; git push
 ```
 
 The push updates the PR and the bot re-validates it (comment `@wingetbot run` if it does not).
@@ -304,8 +304,11 @@ Review feedback already applied to the manifests (1.2.10, schema `1.28.0`):
 - No template comments (the old `HOW TO USE:` block) in the version manifest.
 - Optional metadata: `ReleaseDate` (installer manifest, the GitHub release's publish date) and
   `ReleaseNotesUrl` (locale manifest, the release page). Both are per release: `setup-winget.ps1`
-  fills them from the published release (`set-version.ps1` only bumps `PackageVersion`). `LicenseUrl` and `PrivacyUrl` are omitted on
-  purpose (proprietary license, no license/privacy page to link).
+  fills them from the published release (`set-version.ps1` only bumps `PackageVersion`). `LicenseUrl` is omitted on
+  purpose (proprietary license, no license page to link). `PrivacyUrl` points at the root
+  [`PRIVACY.md`](PRIVACY.md) on `main`
+  (`https://github.com/gianpaoloi/AlyCE_LogAnalyzer/blob/main/PRIVACY.md`), as requested by the
+  winget-pkgs moderator on PR #514167 (policy 1.5.1); keep it in every future locale manifest.
 
 ## Step 8 — Verify after the merge
 
@@ -313,8 +316,8 @@ A few hours after merge, the package is in the public index:
 
 ```powershell
 winget search AlyCELogAnalyzer
-winget show TeamSystem.AlyCELogAnalyzer
-winget install TeamSystem.AlyCELogAnalyzer
+winget show gianpaoloi.AlyCELogAnalyzer
+winget install gianpaoloi.AlyCELogAnalyzer
 ```
 
 Then update the release notes / README of this repo if they promise the winget
@@ -347,9 +350,9 @@ Manually, the same loop is:
    `winget/manifests/` and commit them here (Step 3).
 3. `winget validate` + local install test (Step 4).
 4. In your winget-pkgs fork: sync with upstream, new branch
-   `TeamSystem.AlyCELogAnalyzer-<x.y.z>`, new folder
-   `manifests/t/TeamSystem/AlyCELogAnalyzer/<x.y.z>/` with the three files,
-   commit `Update: TeamSystem.AlyCELogAnalyzer version <x.y.z>`, push (Step 5).
+   `gianpaoloi.AlyCELogAnalyzer-<x.y.z>`, new folder
+   `manifests/g/gianpaoloi/AlyCELogAnalyzer/<x.y.z>/` with the three files,
+   commit `Update: gianpaoloi.AlyCELogAnalyzer version <x.y.z>`, push (Step 5).
 5. Open the PR, follow the bot (Steps 6–7), verify after merge (Step 8).
 
 Syncing the fork before each submission avoids conflicts:

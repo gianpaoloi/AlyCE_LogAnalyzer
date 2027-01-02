@@ -21,6 +21,7 @@ keep their content and history as historical records.
 | [cli-design.md](cli-design.md) | Reference | `ala` CLI design notes for adding commands |
 | [cli-roadmap.md](cli-roadmap.md) | Analysis | Feasibility of UI-equivalent CLI features; triage/query still future |
 | [code-signing.md](code-signing.md) | Decision record | Signing purchase postponed 2026-12-30; where to buy and manage secrets |
+| [../PRIVACY.md](../PRIVACY.md) | Living | Privacy policy: local persistence, credential store, network features; winget `PrivacyUrl` target |
 | [grafana-analysis-template.md](grafana-analysis-template.md) | Template | Analyzing a Grafana log export |
 | [release-notes-linux-macos.md](release-notes-linux-macos.md) | Template | Inserted into GitHub Release notes by the release workflow; path is load-bearing, do not move |
 | [assets/](assets/) | Assets | Logo/icon source assets |
