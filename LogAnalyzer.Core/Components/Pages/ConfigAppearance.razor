@@ -1,8 +1,10 @@
 @page "/config/appearance"
+@using LogAnalyzer.Services.Analysis
 @inject PreferencesSettings Prefs
 @inject SessionState State
 @inject Localizer L
 @inject NavigationManager Nav
+@inject HtmlTemplateStore Templates
 
 <PageTitle>@(L["config.pageTitle"])</PageTitle>
 
@@ -41,12 +43,92 @@
     </RadzenStack>
 </RadzenCard>
 
+<RadzenCard Variant="Variant.Outlined" class="rz-mt-3">
+    <RadzenText TextStyle="TextStyle.H6">@(L["config.htmlTemplates.heading"])</RadzenText>
+    <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mb-3">@(L["config.htmlTemplates.intro"])</RadzenText>
+
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap" class="rz-mb-3">
+        <RadzenLabel Text="@(L["config.htmlTemplates.choose"])" Component="cfgHtmlTemplate" />
+        <RadzenDropDown TValue="string" @bind-Value="_selected" @bind-Value:after="OnSelect" Data="@Choices"
+                        TextProperty="Text" ValueProperty="Id" Name="cfgHtmlTemplate" Style="min-width:300px"
+                        Placeholder="@(L["config.htmlTemplates.newDraft"])" />
+        <RadzenButton Text="@(L["config.htmlTemplates.new"])" Icon="add" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
+                      Size="ButtonSize.Small" Click="NewTemplate" />
+    </RadzenStack>
+
+    <RadzenStack Gap="0.6rem">
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+            <RadzenLabel Text="@(L["config.htmlTemplates.name"])" Component="cfgHtmlName" />
+            <RadzenTextBox @bind-Value="_name" Name="cfgHtmlName" Disabled="@IsBuiltIn" Style="width:300px" />
+        </RadzenStack>
+        <RadzenLabel Text="@(L["config.htmlTemplates.html"])" Component="cfgHtmlSource" />
+        <RadzenTextArea @bind-Value="_html" Name="cfgHtmlSource" Rows="20" spellcheck="false"
+                        Style="width:100%; font-family:Consolas,monospace; font-size:.85rem;" />
+    </RadzenStack>
+    <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mt-2">@(L["config.htmlTemplates.placeholders"])</RadzenText>
+    <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mb-3">@(L["config.htmlTemplates.rules"])</RadzenText>
+
+    @foreach (var issue in _issues)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-danger">@string.Format(L["config.htmlTemplates.issue." + issue.Code], issue.Detail)</RadzenText>
+    }
+    @if (_message is not null)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-success">@_message</RadzenText>
+    }
+
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap" class="rz-mt-2">
+        <RadzenButton Text="@(L["config.htmlTemplates.save"])" Icon="save" Click="SaveTemplate" ButtonStyle="ButtonStyle.Primary" />
+        <RadzenButton Text="@(L["config.htmlTemplates.preview"])" Icon="visibility" Click="Preview" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined" />
+        @if (IsCustom)
+        {
+            <RadzenButton Text="@(_confirmDelete ? L["config.htmlTemplates.confirmDelete"] : L["config.htmlTemplates.delete"])" Icon="delete"
+                          Click="Delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" />
+        }
+        @if (IsBuiltIn && IsCustomised)
+        {
+            <RadzenButton Text="@(L["config.htmlTemplates.restore"])" Icon="restart_alt" Click="Restore" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined" />
+        }
+    </RadzenStack>
+
+    @if (_preview is not null)
+    {
+        <iframe title="@(L["config.htmlTemplates.preview"])" srcdoc="@_preview" sandbox=""
+                style="width:100%;height:440px;border:1px solid #d9dde5;border-radius:4px;background:#fff;margin-top:1rem"></iframe>
+    }
+</RadzenCard>
+
 @code {
     private int _pageSize;
     private IEnumerable<string> _columns = Array.Empty<string>();
     private bool _saved;
 
-    protected override void OnInitialized() => Show(Prefs.Current);
+    private string? _selected;
+    private string _name = "";
+    private string _html = "";
+    private IReadOnlyList<HtmlTemplateIssue> _issues = Array.Empty<HtmlTemplateIssue>();
+    private string? _message;
+    private string? _preview;
+    private bool _confirmDelete;
+
+    private sealed record TemplateChoice(string Id, string Text);
+
+    private IEnumerable<TemplateChoice> Choices => Templates.All.Select(t => new TemplateChoice(t.Id, Label(t)));
+
+    private string Label(HtmlTemplate t) => t.BuiltIn
+        ? L["config.htmlTemplates.builtIn." + t.Id] + (t.Customised ? " " + L["config.htmlTemplates.modified"] : "")
+        : t.Name;
+
+    private HtmlTemplate? Selected => _selected is null ? null : Templates.All.FirstOrDefault(t => t.Id == _selected);
+    private bool IsBuiltIn => Selected?.BuiltIn == true;
+    private bool IsCustom => Selected is { BuiltIn: false };
+    private bool IsCustomised => Selected?.Customised == true;
+
+    protected override void OnInitialized()
+    {
+        Show(Prefs.Current);
+        LoadDraft(Templates.Get(HtmlTemplates.Standard));
+    }
 
     private void Show(Preferences p)
     {
@@ -73,4 +155,99 @@
         State.NetworkColumns = saved.DefaultColumns.ToList();
         _saved = true;
     }
+
+    // ---- HTML templates
+
+    private void OnSelect()
+    {
+        if (Selected is { } template) LoadDraft(template);
+    }
+
+    private void NewTemplate()
+    {
+        _selected = null;
+        _name = "";
+        _html = HtmlTemplates.BuiltInHtml(HtmlTemplates.Standard);
+        Reset();
+    }
+
+    /// <summary>Puts a template into the editor. The name of a built-in template is not editable, so it stays empty.</summary>
+    private void LoadDraft(HtmlTemplate template)
+    {
+        _selected = template.Id;
+        _name = template.BuiltIn ? "" : template.Name;
+        _html = template.Html;
+        Reset();
+    }
+
+    private void Reset()
+    {
+        _issues = Array.Empty<HtmlTemplateIssue>();
+        _message = null;
+        _preview = null;
+        _confirmDelete = false;
+    }
+
+    private void SaveTemplate()
+    {
+        var result = Templates.Save(_selected, _name.Trim(), _html);
+        var message = result.Status switch
+        {
+            HtmlTemplateSaveStatus.Saved => L["config.htmlTemplates.saved"],
+            HtmlTemplateSaveStatus.Invalid => L["config.htmlTemplates.invalid"],
+            HtmlTemplateSaveStatus.NameRequired => L["config.htmlTemplates.nameRequired"],
+            HtmlTemplateSaveStatus.NameTaken => L["config.htmlTemplates.nameTaken"],
+            _ => string.Format(L["config.htmlTemplates.full"], HtmlTemplateStore.MaxCustom),
+        };
+        if (result.Template is { } saved) LoadDraft(saved);
+        _issues = result.Issues ?? Array.Empty<HtmlTemplateIssue>();
+        _message = message;
+        _preview = null;
+        _confirmDelete = false;
+    }
+
+    private void Delete()
+    {
+        if (!_confirmDelete)
+        {
+            _confirmDelete = true;
+            return;
+        }
+        if (_selected is not null && Templates.Delete(_selected))
+        {
+            LoadDraft(Templates.Get(HtmlTemplates.Standard));
+            _message = L["config.htmlTemplates.deleted"];
+        }
+        _confirmDelete = false;
+    }
+
+    private void Restore()
+    {
+        if (_selected is null || !Templates.Restore(_selected)) return;
+        LoadDraft(Templates.Get(_selected));
+        _message = L["config.htmlTemplates.restored"];
+    }
+
+    /// <summary>Shows the draft with a sample report, as the report would look. Only a draft that passes the rules is shown.</summary>
+    private void Preview()
+    {
+        _issues = HtmlTemplates.Validate(_html);
+        _message = null;
+        _preview = _issues.Count == 0 ? AnalysisReportRenderers.ToHtml(SampleDocument(), _html) : null;
+    }
+
+    private AnalysisDocument SampleDocument() => new(
+        Lang: L.CurrentCode,
+        Title: L["config.htmlTemplates.sample.title"],
+        Meta: L["config.htmlTemplates.sample.meta"],
+        Warning: L["config.htmlTemplates.sample.warning"],
+        Sections:
+        [
+            new ReportSection(L["config.htmlTemplates.sample.summary"],
+                [new ReportKeyValues([("Entries", "1,234"), ("Errors", "12"), ("Warnings", "134")])]),
+            new ReportSection(L["config.htmlTemplates.sample.levels"],
+                [new ReportTable(["Level", "Entries"], [["ERROR", "12"], ["WARN", "134"]], [1])]),
+        ],
+        Footer: L["config.htmlTemplates.sample.footer"],
+        MaskedValues: 0);
 }

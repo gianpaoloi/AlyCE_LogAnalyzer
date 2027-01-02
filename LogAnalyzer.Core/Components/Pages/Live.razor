@@ -3,6 +3,7 @@
 @inject LogWatcher Watcher
 @inject IConfiguration Config
 @inject SessionState State
+@inject NavigationManager Nav
 @inject DialogService DialogService
 @inject PathHistory History
 @inject IJSRuntime JS
@@ -60,6 +61,8 @@
                               ButtonStyle="ButtonStyle.Primary" Disabled="@_starting" />
             }
             <RadzenButton Text="@(L["live.clear"])" Icon="clear_all" Click="Clear" ButtonStyle="ButtonStyle.Light" />
+            <RadzenButton Text="@L["explorer.openAnalysis"]" Icon="query_stats" ButtonStyle="ButtonStyle.Light"
+                          title="@L["explorer.openAnalysis.tooltip"]" Click="OpenLogAnalysis" />
             <RadzenSplitButton Text="@(L["live.download"])" Icon="download" Click="OnDownload" ButtonStyle="ButtonStyle.Success">
                 <ChildContent>
                     <RadzenSplitButtonItem Text="CSV (.csv)" Value="csv" />
@@ -236,6 +239,14 @@
 
     private List<string> _recentFiles = new();
     private bool _starting;     // guards against a second Start while a slow path is being opened
+
+    /// <summary>Opens Log analysis on the rows on screen, copied now, so later arrivals do not change what is analysed.</summary>
+    private void OpenLogAnalysis()
+    {
+        var rows = _buffer.Snapshot.ToList();
+        State.PendingAnalysis = new AnalysisHandoff(rows, $"{L["analysis.source.liveWatch"]}: {rows.Count:N0}", null);
+        Nav.NavigateTo("/analysis");
+    }
 
     protected override void OnInitialized()
     {

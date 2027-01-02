@@ -19,6 +19,7 @@ public static class AiPrompts
     public const string Issue = "issue";
     public const string Entry = "entry";
     public const string Triage = "triage";
+    public const string Analysis = "analysis";
 
     /// <summary>The built-in prompts, by name.</summary>
     public static IReadOnlyDictionary<string, string> Defaults { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -33,6 +34,7 @@ public static class AiPrompts
         [Issue] = AiFeatures.IssueSystemPrompt,
         [Entry] = AiLogAnalysis.EntrySystemPrompt,
         [Triage] = AiLogAnalysis.TriageSystemPrompt,
+        [Analysis] = AiFeatures.AnalysisSystemPrompt,
     };
 
     private static IReadOnlyDictionary<string, string>? _stored;

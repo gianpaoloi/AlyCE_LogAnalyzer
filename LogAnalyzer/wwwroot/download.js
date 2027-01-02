@@ -19,6 +19,29 @@ window.downloadFileFromStream = async (fileName, contentStreamReference) => {
     URL.revokeObjectURL(url);
 };
 
+// Prints an HTML document (a report in the preview) from a hidden frame. The frame is removed after the print
+// dialog closes, so the app page itself is never what gets printed.
+window.printHtmlDocument = (html) => {
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.position = 'fixed';
+    frame.style.right = '0';
+    frame.style.bottom = '0';
+    frame.style.width = '0';
+    frame.style.height = '0';
+    frame.style.border = '0';
+    frame.onload = () => {
+        try {
+            frame.contentWindow.focus();
+            frame.contentWindow.print();
+        } finally {
+            setTimeout(() => frame.remove(), 1000);
+        }
+    };
+    document.body.appendChild(frame);
+    frame.srcdoc = html ?? '';
+};
+
 // Page zoom for the whole window, set from the sidebar selector. CSS zoom on the root element scales
 // everything, and the chosen level is kept in local storage so it survives a restart.
 window.setPageZoom = (level) => {

@@ -1,0 +1,60 @@
+@* Shows a log analysis report as it will be printed or saved. The page and every download are made from the same
+   AnalysisDocument and the same HTML template, so what is previewed is what is saved. The preview frame has an empty
+   sandbox: the report contains no script, and the frame cannot run any. *@
+@using LogAnalyzer.Services.Analysis
+@inject IJSRuntime JS
+@inject Localizer L
+@inject HtmlTemplateStore Templates
+
+<RadzenStack Gap="0.75rem">
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+        <RadzenLabel Text="@L["analysis.preview.htmlTemplate"]" Component="prv-template" />
+        <RadzenDropDown TValue="string" @bind-Value="_templateId" @bind-Value:after="OnTemplateChanged" Name="prv-template"
+                        Data="@Choices" TextProperty="Text" ValueProperty="Id" Style="min-width:220px" />
+    </RadzenStack>
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+        <RadzenButton Text="@L["analysis.preview.print"]" Icon="print" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="Print" />
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">@L["analysis.preview.download"]</RadzenText>
+        <RadzenButton Text="HTML" Icon="download" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => Download(ReportFormat.Html))" />
+        <RadzenButton Text="TXT" Icon="download" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => Download(ReportFormat.Text))" />
+        <RadzenButton Text="MD" Icon="download" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => Download(ReportFormat.Markdown))" />
+        <RadzenButton Text="PDF" Icon="download" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => Download(ReportFormat.Pdf))" />
+    </RadzenStack>
+    <iframe title="@L["analysis.preview.frameTitle"]" srcdoc="@_html" sandbox=""
+            style="width:100%;height:68vh;border:1px solid #d9dde5;border-radius:4px;background:#fff"></iframe>
+</RadzenStack>
+
+@code {
+    [Parameter] public AnalysisDocument Document { get; set; } = default!;
+
+    /// <summary>The file name without its extension, for the downloads.</summary>
+    [Parameter] public string FileStem { get; set; } = "alyce-log-report";
+
+    private sealed record TemplateChoice(string Id, string Text);
+
+    private string _templateId = HtmlTemplates.Standard;
+    private string _html = "";
+
+    private IEnumerable<TemplateChoice> Choices =>
+        Templates.All.Select(t => new TemplateChoice(t.Id, t.BuiltIn
+            ? L["config.htmlTemplates.builtIn." + t.Id]
+            : t.Name));
+
+    protected override void OnParametersSet() => Refresh();
+
+    private void OnTemplateChanged() => Refresh();
+
+    private void Refresh() => _html = AnalysisReportRenderers.ToHtml(Document, Templates.Get(_templateId).Html);
+
+    /// <summary>Prints the HTML report from a hidden frame, so the app page is not what gets printed.</summary>
+    private async Task Print() => await JS.InvokeVoidAsync("printHtmlDocument", _html);
+
+    private async Task Download(ReportFormat format)
+    {
+        var (extension, _) = AnalysisReportRenderers.Describe(format);
+        var bytes = AnalysisReportRenderers.Render(Document, format, Templates.Get(_templateId).Html);
+        using var stream = new MemoryStream(bytes);
+        using var streamRef = new DotNetStreamReference(stream);
+        await JS.InvokeVoidAsync("downloadFileFromStream", $"{FileStem}.{extension}", streamRef);
+    }
+}

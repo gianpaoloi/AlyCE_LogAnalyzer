@@ -2113,12 +2113,19 @@ public sealed class LogStore
         _data.Entries.Select(e => e.Logger).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x).ToList();
 
     /// <summary>Clusters WARN/ERROR (or any requested levels) into signature groups, ordered by count.</summary>
-    public IReadOnlyList<MessageGroup> Triage(IEnumerable<string> levels, string? environment)
+    public IReadOnlyList<MessageGroup> Triage(IEnumerable<string> levels, string? environment) =>
+        TriageOf(_data.Entries, levels, environment);
+
+    /// <summary>
+    /// <see cref="Triage"/> over a subset of the loaded entries, such as a time window chosen on a page. The entries
+    /// must come from this store; nothing is copied.
+    /// </summary>
+    public IReadOnlyList<MessageGroup> TriageOf(IEnumerable<LogEntry> entries, IEnumerable<string> levels, string? environment)
     {
         var wanted = new HashSet<string>(levels, StringComparer.OrdinalIgnoreCase);
         var groups = new Dictionary<string, MessageGroup>();
 
-        foreach (var e in _data.Entries)
+        foreach (var e in entries)
         {
             if (!wanted.Contains(e.Level)) continue;
             if (!string.IsNullOrWhiteSpace(environment) &&
@@ -2158,6 +2165,13 @@ public sealed class LogStore
     }
 
     // ---------------------------------------------------------------- stats
+
+    /// <summary>
+    /// Aggregates for a subset of the loaded entries (a time window, for example). The file count is the loaded
+    /// one: a window does not change which files it came from.
+    /// </summary>
+    public LogStats StatsFor(IReadOnlyList<LogEntry> entries) =>
+        ComputeStats(entries, Stats?.FileCount ?? 1);
 
     private static LogStats ComputeStats(IReadOnlyList<LogEntry> entries, int fileCount)
     {
