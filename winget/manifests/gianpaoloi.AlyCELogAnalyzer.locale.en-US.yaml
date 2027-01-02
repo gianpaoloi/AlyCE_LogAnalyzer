@@ -9,7 +9,9 @@ PublisherSupportUrl: https://github.com/gianpaoloi/AlyCE_LogAnalyzer/issues
 PackageName: AlyCE Log Analyzer
 PackageUrl: https://github.com/gianpaoloi/AlyCE_LogAnalyzer
 PrivacyUrl: https://github.com/gianpaoloi/AlyCE_LogAnalyzer/blob/main/PRIVACY.md
-License: Proprietary
+License: Apache-2.0
+LicenseUrl: https://github.com/gianpaoloi/AlyCE_LogAnalyzer/blob/main/LICENSE
+Copyright: Copyright 2026-2027 Gianpaolo (gianpaoloi)
 ShortDescription: Analyze and explore structured log files on Windows
 Description: |-
   AlyCE Log Analyzer is a Windows desktop application (built with .NET MAUI + Blazor)

@@ -32,7 +32,7 @@ official feature list checked 2026-12-31
 | Feature | AlyCE Log Analyzer | LogExpert | glogg | klogg | BareTail | LogViewer (Styort) |
 |---|---|---|---|---|---|---|
 | Platform | Windows (desktop), Linux/macOS (web) | Windows | Windows, Linux, macOS | Windows, Linux, macOS | Windows | Windows |
-| License / cost | ❓ (no LICENSE file in repo root) | Open source | Open source (GPL) | Open source (GPL) | Freeware | Open source (GPLv3) |
+| License / cost | Open source (Apache-2.0) | Open source | Open source (GPL) | Open source (GPL) | Freeware | Open source (GPLv3) |
 | Live tailing of a file | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ (file watcher) |
 | Receive events over network (NLog UDP/TCP) | ✅ (UDP) | ❓ | ❓ | ❓ | ❓ | ✅ (UDP and TCP) |
 | Open a folder of logs | ✅ | ❓ | ❓ | ❓ | ❓ | ❓ |

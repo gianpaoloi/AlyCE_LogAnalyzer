@@ -11,6 +11,11 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Added
 
+- **About page.** The Feedback and GitHub menu now opens an About page naming the original author,
+  Gianpaolo (gianpaoloi), the running version, the copyright and the Apache License 2.0 the project
+  is distributed under, with links to the license and the project. `LICENSE` and `NOTICE` ship beside
+  the executable in the installer, the portable ZIP and the Linux/macOS archives.
+
 - **Saved views in Explorer.** In *Search and options*, save the current search, advanced rules, facet
   filters, excluded loggers, visible columns, duplicate grouping and sort under a name; apply, rename or
   delete views without reloading data. Views persist in the app database and travel with the configuration

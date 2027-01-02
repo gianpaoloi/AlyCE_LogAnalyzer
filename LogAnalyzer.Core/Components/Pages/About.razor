@@ -1,0 +1,36 @@
+@page "/about"
+@inject Localizer L
+
+<PageTitle>@L["about.title"] · AlyCE Log Analyzer</PageTitle>
+
+<h1>@L["about.title"]</h1>
+
+@* Attribution in the app itself, not only in the repository: the original author, the copyright
+   and the license travel with every copy, including the installer and the portable archives,
+   which also ship LICENSE and NOTICE beside the executable. *@
+<div class="about-card">
+    <p>@L["about.text"]</p>
+    <dl>
+        <dt>@L["about.author"]</dt>
+        <dd>Gianpaolo (gianpaoloi)</dd>
+        <dt>@L["about.version"]</dt>
+        <dd>v@(AppVersion.Display)</dd>
+        <dt>@L["about.license"]</dt>
+        <dd>
+            <a href="https://github.com/gianpaoloi/AlyCE_LogAnalyzer/blob/main/LICENSE"
+               target="_blank" rel="noopener noreferrer">Apache License, Version 2.0</a>
+        </dd>
+    </dl>
+    <p>@L["about.copyright"]</p>
+    <p>
+        <a href="https://github.com/gianpaoloi/AlyCE_LogAnalyzer"
+           target="_blank" rel="noopener noreferrer">@L["about.project"]</a>
+    </p>
+</div>
+
+<style>
+    .about-card { max-width: 44rem; }
+    .about-card dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+    .about-card dt { font-weight: 600; }
+    .about-card dd { margin: 0; }
+</style>

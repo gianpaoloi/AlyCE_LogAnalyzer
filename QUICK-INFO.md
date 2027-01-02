@@ -471,7 +471,11 @@ The version you are running is shown at the bottom of the navigation sidebar. Cl
 
 For issues or feature requests, contact the author:
 
-**Author:** Gianpaolo Iannetta
+**Original author:** Gianpaolo Iannetta (gianpaoloi)
+
+**Copyright:** 2026-2027 Gianpaolo (gianpaoloi)
+
+**License:** [Apache License, Version 2.0](https://github.com/gianpaoloi/AlyCE_LogAnalyzer/blob/main/LICENSE) — redistributions must retain the copyright and attribution notices. The license does not grant rights to use the project name or logo to identify derivative works. AlyCE Log Analyzer is a personal project, not affiliated with or endorsed by TeamSystem. The same information is on the app's About page (Feedback and GitHub menu).
 **Issues:** https://github.com/gianpaoloi/AlyCE_LogAnalyzer/issues
 
 **LinkedIn:** [https://www.linkedin.com/in/gianpaoloiannetta/](https://www.linkedin.com/in/gianpaoloiannetta/)
