@@ -9,8 +9,8 @@
 
 <RadzenStack Gap="0.75rem">
     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
-        <RadzenBadge BadgeStyle="@LevelStyle(Entry.Level)" Text="@Entry.Level" />
-        <RadzenText TextStyle="TextStyle.Body2" class="mono">@Entry.Time.ToString("yyyy-MM-dd HH:mm:ss.ffff")</RadzenText>
+        <RadzenBadge BadgeStyle="@LevelStyle(Current.Level)" Text="@Current.Level" />
+        <RadzenText TextStyle="TextStyle.Body2" class="mono">@Current.Time.ToString("yyyy-MM-dd HH:mm:ss.ffff")</RadzenText>
         <RadzenButton class="rz-ml-auto" Icon="article" Text="@(L["detail.copyMessage"])"
                       ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
                       Click="CopyMessageOnly" />
@@ -20,12 +20,12 @@
     </RadzenStack>
 
     <RadzenRow Gap="0.5rem">
-        <RadzenColumn Size="6"><b>@L["detail.logger"]</b><br /><span class="mono">@Entry.Logger</span></RadzenColumn>
-        <RadzenColumn Size="6"><b>@L["detail.environment"]</b><br /><span class="mono">@(Entry.Environment ?? "—")</span></RadzenColumn>
-        <RadzenColumn Size="6"><b>@L["detail.user"]</b><br /><span class="mono">@(Entry.Username ?? "—")</span></RadzenColumn>
-        <RadzenColumn Size="6"><b>@L["detail.company"]</b><br /><span class="mono">@(Entry.Company ?? "—") / @(Entry.Cid ?? "—")</span></RadzenColumn>
-        <RadzenColumn Size="6"><b>@L["detail.thread"]</b><br /><span class="mono">@Entry.ThreadId</span></RadzenColumn>
-        <RadzenColumn Size="6"><b>@L["detail.file"]</b><br /><span class="mono">@Entry.SourceFile</span></RadzenColumn>
+        <RadzenColumn Size="6"><b>@L["detail.logger"]</b><br /><span class="mono">@Current.Logger</span></RadzenColumn>
+        <RadzenColumn Size="6"><b>@L["detail.environment"]</b><br /><span class="mono">@(Current.Environment ?? "—")</span></RadzenColumn>
+        <RadzenColumn Size="6"><b>@L["detail.user"]</b><br /><span class="mono">@(Current.Username ?? "—")</span></RadzenColumn>
+        <RadzenColumn Size="6"><b>@L["detail.company"]</b><br /><span class="mono">@(Current.Company ?? "—") / @(Current.Cid ?? "—")</span></RadzenColumn>
+        <RadzenColumn Size="6"><b>@L["detail.thread"]</b><br /><span class="mono">@Current.ThreadId</span></RadzenColumn>
+        <RadzenColumn Size="6"><b>@L["detail.file"]</b><br /><span class="mono">@Current.SourceFile</span></RadzenColumn>
     </RadzenRow>
 
     @if (Group is { Count: > 1 } group)
@@ -34,7 +34,16 @@
             <RadzenText TextStyle="TextStyle.Overline">@L["detail.group.title"]</RadzenText>
             <RadzenRow Gap="0.5rem">
                 <RadzenColumn Size="3"><b>@L["detail.group.count"]</b><br /><span class="mono">@group.Count.ToString("N0")</span></RadzenColumn>
-                <RadzenColumn Size="3"><b>@L["detail.group.occurrence"]</b><br /><span class="mono">@L["detail.group.position", (OccurrenceIndex(group) + 1).ToString("N0"), group.Count.ToString("N0")]</span></RadzenColumn>
+                <RadzenColumn Size="3">
+                    <b>@L["detail.group.occurrence"]</b><br />
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.25rem">
+                        <RadzenButton Icon="chevron_left" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.Small"
+                                      Disabled="@(Position(group) <= 0)" Click="@(() => Step(group, -1))" title="@L["detail.group.previous"]" />
+                        <span class="mono">@L["detail.group.position", (Position(group) + 1).ToString("N0"), group.Occurrences.Count.ToString("N0")]</span>
+                        <RadzenButton Icon="chevron_right" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Size="ButtonSize.Small"
+                                      Disabled="@(Position(group) >= group.Occurrences.Count - 1)" Click="@(() => Step(group, 1))" title="@L["detail.group.next"]" />
+                    </RadzenStack>
+                </RadzenColumn>
                 <RadzenColumn Size="3"><b>@L["detail.group.first"]</b><br /><span class="mono">@group.FirstSeen.ToString("yyyy-MM-dd HH:mm:ss.ffff")</span></RadzenColumn>
                 <RadzenColumn Size="3"><b>@L["detail.group.last"]</b><br /><span class="mono">@group.LastSeen.ToString("yyyy-MM-dd HH:mm:ss.ffff")</span></RadzenColumn>
             </RadzenRow>
@@ -43,7 +52,7 @@
     }
 
     <RadzenText TextStyle="TextStyle.Overline">@L["detail.message"]</RadzenText>
-    <pre class="detail-message">@Entry.PrettyMessage</pre>
+    <pre class="detail-message">@Current.PrettyMessage</pre>
 
     <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" Wrap="FlexWrap.Wrap">
         <AiReviewToggle />
@@ -122,6 +131,28 @@
         return -1;
     }
 
+    /// <summary>The row the dialog shows. It starts as <see cref="Entry"/> and follows the group navigation.</summary>
+    private LogEntry Current => Group is { Count: > 1 } g && g.Occurrences.Count > 0 ? g.Occurrences[Position(g)] : Entry;
+
+    /// <summary>Index into the group of the row shown; starts at the row the dialog was opened on.</summary>
+    private int? _position;
+
+    private int Position(LogEntryGroup group)
+    {
+        _position ??= Math.Max(0, OccurrenceIndex(group));
+        return _position.Value;
+    }
+
+    /// <summary>Moves to the previous or next row of the group. Explanations and related lines belong to the old row, so they are dropped.</summary>
+    private void Step(LogEntryGroup group, int delta)
+    {
+        var next = Math.Clamp(Position(group) + delta, 0, group.Occurrences.Count - 1);
+        if (next == _position) return;
+        _position = next;
+        _related = null;
+        CancelExplain();
+    }
+
     private bool _aiReady;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -142,7 +173,7 @@
     private bool _busy;
 
     private void FindRelated() =>
-        _related = LogCorrelation.Find(Store.Entries, Entry, LogCorrelation.DefaultWindow);
+        _related = LogCorrelation.Find(Store.Entries, Current, LogCorrelation.DefaultWindow);
 
     /// <summary>Previews the request for this entry. Nothing leaves the machine until Send is pressed.</summary>
     private async Task StartExplain()
@@ -158,9 +189,9 @@
 
         // The related lines go into the preview, which the user reads before Send. The list is shown only when asked for.
         IReadOnlyList<CorrelatedEntry> related = Correlate
-            ? LogCorrelation.Find(Store.Entries, Entry, LogCorrelation.DefaultWindow)
+            ? LogCorrelation.Find(Store.Entries, Current, LogCorrelation.DefaultWindow)
             : Array.Empty<CorrelatedEntry>();
-        _preview = AiLogAnalysis.BuildEntryPreview(Entry, related, L.CurrentCode);
+        _preview = AiLogAnalysis.BuildEntryPreview(Current, related, L.CurrentCode);
     }
 
     private async Task SendExplain(string text)
@@ -210,7 +241,7 @@
 
     private async Task CopyMessageOnly()
     {
-        await CopyTextAsync(Entry.PrettyMessage, L["detail.copiedMessage"]);
+        await CopyTextAsync(Current.PrettyMessage, L["detail.copiedMessage"]);
     }
 
     private async Task CopyTextAsync(string text, string successMessage)
@@ -241,20 +272,20 @@
     private string BuildClipboardText()
     {
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine($"Time: {Entry.Time:yyyy-MM-dd HH:mm:ss.ffff}");
-        sb.AppendLine($"Level: {Entry.Level}");
-        sb.AppendLine($"Logger: {Entry.Logger}");
-        sb.AppendLine($"Environment: {Entry.Environment ?? "-"}");
-        sb.AppendLine($"User: {Entry.Username ?? "-"}");
-        sb.AppendLine($"Company: {Entry.Company ?? "-"}");
-        sb.AppendLine($"CID: {Entry.Cid ?? "-"}");
-        sb.AppendLine($"Thread: {Entry.ThreadId}");
-        sb.AppendLine($"File: {Entry.SourceFile}");
+        sb.AppendLine($"Time: {Current.Time:yyyy-MM-dd HH:mm:ss.ffff}");
+        sb.AppendLine($"Level: {Current.Level}");
+        sb.AppendLine($"Logger: {Current.Logger}");
+        sb.AppendLine($"Environment: {Current.Environment ?? "-"}");
+        sb.AppendLine($"User: {Current.Username ?? "-"}");
+        sb.AppendLine($"Company: {Current.Company ?? "-"}");
+        sb.AppendLine($"CID: {Current.Cid ?? "-"}");
+        sb.AppendLine($"Thread: {Current.ThreadId}");
+        sb.AppendLine($"File: {Current.SourceFile}");
         if (Group is { Count: > 1 } g)
             sb.AppendLine($"Group: {g.Count} rows ({GroupingLabel}), first {g.FirstSeen:yyyy-MM-dd HH:mm:ss.ffff}, last {g.LastSeen:yyyy-MM-dd HH:mm:ss.ffff}");
         sb.AppendLine();
         sb.AppendLine("Message:");
-        sb.Append(Entry.PrettyMessage);
+        sb.Append(Current.PrettyMessage);
         return sb.ToString();
     }
 
