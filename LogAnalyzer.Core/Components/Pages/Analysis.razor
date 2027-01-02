@@ -18,11 +18,11 @@
 <LoadPanel />
 
 @* The same rule as Triage: the page waits for the first lines and shows the progress while a load runs. *@
-@if (Store.IsLoading && !Store.IsLoaded)
+@if (Store.IsLoading && !HasData)
 {
     <div class="load-busy-block"><LoadProgress /></div>
 }
-else if (!Store.IsLoaded)
+else if (!HasData)
 {
     <RadzenText class="rz-color-muted">@L["analysis.loadPrompt"]</RadzenText>
 }
@@ -31,6 +31,18 @@ else
     @if (Store.IsLoading)
     {
         <div class="load-busy-block"><LoadProgress /></div>
+    }
+
+    @if (_handoff?.Entries is not null)
+    {
+        <RadzenCard Variant="Variant.Outlined" class="rz-mb-3 rz-p-2">
+            <RadzenText TextStyle="TextStyle.Subtitle2">@L["analysis.source.heading"]: @_handoff.Label</RadzenText>
+            @if (Store.IsLoaded)
+            {
+                <RadzenButton Text="@L["analysis.source.useFile"]" Icon="description" ButtonStyle="ButtonStyle.Light"
+                              Size="ButtonSize.ExtraSmall" Click="UseLoadedFile" />
+            }
+        </RadzenCard>
     }
 
     @* Drag across the bars to pick a time window: the report, the problems and the question then cover only that window. *@
@@ -44,7 +56,7 @@ else
     @* The filters the figures below are computed with, one per line, so nothing is applied silently. *@
     <RadzenCard Variant="Variant.Outlined" class="rz-mb-3 rz-p-2">
         <RadzenText TextStyle="TextStyle.Subtitle2">
-            @L["analysis.filters.heading"] · @L["analysis.filters.result", CurrentScope().Entries.Count.ToString("N0"), Store.Entries.Count.ToString("N0")]
+            @L["analysis.filters.heading"] · @L["analysis.filters.result", CurrentScope().Entries.Count.ToString("N0"), AllCount.ToString("N0")]
         </RadzenText>
         @{ var filters = ActiveFilters(); }
         @if (filters.Count == 0)
@@ -215,6 +227,9 @@ else
         Store.DatasetChanged += OnDatasetChanged;
         // A window picked on the Explorer's chart carries over, so the page opens on the same rows.
         _range = Session.ExplorerRange;
+        // Taken once: a later visit starts from the session filters again.
+        _handoff = Session.PendingAnalysis;
+        Session.PendingAnalysis = null;
         Templates.Changed += OnTemplatesChanged;
         Prompts.Changed += OnSavedChanged;
         RefreshNames();
@@ -314,14 +329,14 @@ else
     /// <summary>Composes the report with the current choices and opens it in the preview, where it can be printed or saved.</summary>
     private async Task PreviewReport()
     {
-        if (!Store.IsLoaded) return;
+        if (!HasData) return;
         var scope = CurrentScope();
         var input = new AnalysisReportInput(
             scope.Entries,
             scope.Stats,
             scope.Problems,
-            Path.GetFileName(Store.LoadedPath ?? ""),
-            Store.LoadWarning is not null,
+            _handoff?.Entries is not null ? _handoff.Label : Path.GetFileName(Store.LoadedPath ?? ""),
+            _handoff?.Entries is null && Store.LoadWarning is not null,
             _chosen.Contains(ReportSections.Answer) ? _answer : null,
             DateTime.Now);
         var document = AnalysisReport.Compose(Current(), input, ReportLabels());
@@ -471,11 +486,48 @@ else
     private IReadOnlyList<LogEntry>? _base;
     private string? _queryNote;
 
+    /// <summary>The request from another page, if any: rows on screen of a watch page, or the Triage environment.</summary>
+    private AnalysisHandoff? _handoff;
+
+    /// <summary>True when there is something to analyse: the loaded file, or rows handed over from a watch page.</summary>
+    private bool HasData => Store.IsLoaded || _handoff?.Entries is not null;
+
+    /// <summary>How many rows the whole source holds, before any filter.</summary>
+    private int AllCount => _handoff?.Entries?.Count ?? Store.Entries.Count;
+
+    /// <summary>Goes back to the loaded file after a watch page's rows were used.</summary>
+    private void UseLoadedFile()
+    {
+        _handoff = null;
+        _base = null;
+        _scope = null;
+        _range = null;
+        StateHasChanged();
+    }
+
     /// <summary>
     /// Every filter that applies to the figures on this page, as label and value. Empty when the whole file is used.
-    /// Shows the Explorer's session filters, the chart window and the levels included in the report.
+    /// Shows the source, the Explorer's session filters (not for rows taken from a watch page), the Triage environment,
+    /// the chart window and the levels included in the report.
     /// </summary>
     private List<(string Label, string Value)> ActiveFilters()
+    {
+        var rows = new List<(string Label, string Value)>();
+        if (_handoff?.Entries is not null)
+            rows.Add((L["analysis.filters.source"], _handoff.Label));
+        else
+            rows.AddRange(ExplorerFilterRows());
+        if (_handoff?.Environment is { } triageEnvironment)
+            rows.Add((L["analysis.filters.triageEnvironment"], triageEnvironment));
+        if (_range is { } window)
+            rows.Add((L["analysis.filters.window"], window.ToString()));
+        if (_levels.Count < ReportLevels.All.Count)
+            rows.Add((L["analysis.filters.reportLevels"], string.Join(", ", ReportLevels.All.Where(_levels.Contains))));
+        return rows;
+    }
+
+    /// <summary>The Explorer's session filters, one row each.</summary>
+    private List<(string Label, string Value)> ExplorerFilterRows()
     {
         var rows = new List<(string Label, string Value)>();
         if (!string.IsNullOrWhiteSpace(Session.ExplorerText))
@@ -499,10 +551,6 @@ else
             rows.Add((L["analysis.filters.logger"], Session.ExplorerLogger!.Trim()));
         if (Session.ExplorerExcludedLoggers.Count > 0)
             rows.Add((L["analysis.filters.excludedLoggers"], string.Join(", ", Session.ExplorerExcludedLoggers)));
-        if (_range is { } window)
-            rows.Add((L["analysis.filters.window"], window.ToString()));
-        if (_levels.Count < ReportLevels.All.Count)
-            rows.Add((L["analysis.filters.reportLevels"], string.Join(", ", ReportLevels.All.Where(_levels.Contains))));
         return rows;
     }
 
@@ -514,20 +562,30 @@ else
     {
         if (_base is not null) return _base;
         _queryNote = null;
-        if (ExplorerFilters.IsEmpty(Session)) return _base = Store.Entries;
+        // Rows handed over from a watch page are the source as they are: the Explorer's filters do not apply to them.
+        if (_handoff?.Entries is { } watched) return _base = watched;
+        if (ExplorerFilters.IsEmpty(Session) && _handoff?.Environment is null) return _base = Store.Entries;
 
         // The same rule as the Explorer: an invalid query is not applied, and the page says so.
         var parsed = LogQueryParser.Parse(Session.ExplorerText);
         if (!parsed.IsValid) _queryNote = L["analysis.explorerQueryInvalid"];
         try
         {
-            return _base = Store.Query(ExplorerFilters.Build(Session, parsed.IsValid ? parsed.Root : null)).ToList();
+            return _base = Store.Query(FilterWithHandoff(parsed.IsValid ? parsed.Root : null)).ToList();
         }
         catch (QueryTooSlowException)
         {
             _queryNote = L["analysis.explorerQueryTooSlow"];
-            return _base = Store.Query(ExplorerFilters.Build(Session, null)).ToList();
+            return _base = Store.Query(FilterWithHandoff(null)).ToList();
         }
+    }
+
+    /// <summary>The Explorer's filter, plus the environment chosen on Triage when there is one.</summary>
+    private LogFilter FilterWithHandoff(QueryNode? query)
+    {
+        var filter = ExplorerFilters.Build(Session, query);
+        if (_handoff?.Environment is { } environment) filter.Environments.Add(environment);
+        return filter;
     }
 
     private Task OnRangeChanged(TimeRange? range)

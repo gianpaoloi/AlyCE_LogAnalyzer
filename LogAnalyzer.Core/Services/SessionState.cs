@@ -139,6 +139,9 @@ public sealed class SessionState
     /// <summary>Time window picked on the volume chart. Null means "the whole span".</summary>
     public TimeRange? ExplorerRange { get; set; }
 
+    /// <summary>A pending request to open Log analysis from another page. The analysis page takes it and clears it.</summary>
+    public AnalysisHandoff? PendingAnalysis { get; set; }
+
     // ---- AI ----
 
     /// <summary>

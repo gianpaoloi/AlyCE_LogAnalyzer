@@ -2,6 +2,7 @@
 @inject Localizer L
 @inject NetworkLogListener Listener
 @inject SessionState State
+@inject NavigationManager Nav
 @inject DialogService DialogService
 @inject IJSRuntime JS
 @inject NotificationService Notifications
@@ -56,6 +57,8 @@
                               ButtonStyle="ButtonStyle.Primary" Disabled="@_starting" />
             }
             <RadzenButton Text="@(L["network.clear"])" Icon="clear_all" Click="Clear" ButtonStyle="ButtonStyle.Light" />
+            <RadzenButton Text="@L["explorer.openAnalysis"]" Icon="query_stats" ButtonStyle="ButtonStyle.Light"
+                          title="@L["explorer.openAnalysis.tooltip"]" Click="OpenLogAnalysis" />
             <RadzenSplitButton Text="@(L["network.download"])" Icon="download" Click="OnDownload" ButtonStyle="ButtonStyle.Success">
                 <ChildContent>
                     <RadzenSplitButtonItem Text="CSV (.csv)" Value="csv" />
@@ -202,6 +205,14 @@
     /// </summary>
     private string SnippetHost =>
         State.NetworkAllInterfaces ? System.Environment.MachineName.ToLowerInvariant() : "127.0.0.1";
+
+    /// <summary>Opens Log analysis on the rows on screen, copied now, so later arrivals do not change what is analysed.</summary>
+    private void OpenLogAnalysis()
+    {
+        var rows = _buffer.Snapshot.ToList();
+        State.PendingAnalysis = new AnalysisHandoff(rows, $"{L["analysis.source.networkWatch"]}: {rows.Count:N0}", null);
+        Nav.NavigateTo("/analysis");
+    }
 
     protected override void OnInitialized()
     {

@@ -4,6 +4,7 @@
 @inject AiSettingsStore AiStore
 @inject AiUsageStore UsageStore
 @inject SessionState Session
+@inject NavigationManager Nav
 @inject DialogService DialogService
 @inject UpdateChecker Updates
 @inherits ObservingComponentBase
@@ -40,6 +41,8 @@ else
                             AllowClear="true" Placeholder="@(L["triage.allEnvironments"])" style="min-width:220px" />
             <RadzenButton Text="@(L["ai.triage.analyse"])" Icon="auto_awesome" ButtonStyle="ButtonStyle.Primary"
                           Size="ButtonSize.Small" Click="OpenAi" Disabled="@(!_aiReady)" />
+            <RadzenButton Text="@L["explorer.openAnalysis"]" Icon="query_stats" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                          title="@L["explorer.openAnalysis.tooltip"]" Click="OpenLogAnalysis" />
         </RadzenStack>
     </RadzenCard>
 
@@ -351,6 +354,13 @@ else
         if (_showError) { levels.Add("ERROR"); levels.Add("FATAL"); }
         if (_showWarn) { levels.Add("WARN"); levels.Add("WARNING"); }
         _groups = Store.Triage(levels, _env);
+    }
+
+    /// <summary>Opens Log analysis on the loaded file, with the environment chosen here added to the Explorer filters.</summary>
+    private void OpenLogAnalysis()
+    {
+        Session.PendingAnalysis = new AnalysisHandoff(null, "", _env);
+        Nav.NavigateTo("/analysis");
     }
 
     private void OnChanged() => RequestRefresh(Recompute);
