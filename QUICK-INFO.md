@@ -148,6 +148,10 @@ Pick a mode in **Group duplicates** above the grid to collapse repeated lines. *
 
 The same errors and warnings, grouped by message signature. Volatile parts of a message (ids, GUIDs, paths, durations) are normalised before grouping. Click a row to see the occurrences behind it.
 
+### Log analysis
+
+The Log analysis page works on the loaded file. **Report** chooses the sections, the log levels (DEBUG, INFO, WARN, ERROR, OTHER) and the limits, saves them as a named template and opens a **preview** of the report. From the preview you can **print** it or download it as HTML (self-contained: no scripts, no external requests, readable offline), TXT, Markdown or PDF. All formats come from the same content, so the preview is what you get. Log text is redacted and escaped, and the header says how many values were masked. **Ask AI** sends a question with the counts, the main loggers and up to ten of the most frequent problems, all masked. With *Review text before sending* on, you see the exact text first. The AI answer can be added to the report by selecting its section. Nothing is kept unless you press **Save prompt**, which lets you give the question a title; up to 50 saved prompts are listed in **Saved prompts**, where choosing one puts it back in the box. Nothing is sent until you press Ask AI.
+
 ### File Live Watch
 
 Follow a log file while it grows, on a local path or a UNC share. Tick **from start** to read the existing contents first. Untick **auto-scroll** to read a line while the tail keeps running; **Show N new lines** catches you up.

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using LogAnalyzer.Services.Analysis;
 using Microsoft.Data.Sqlite;
 
 namespace LogAnalyzer.Services.Storage;
@@ -46,7 +47,8 @@ internal static class DatabaseImport
         string? CustomLanguages,
         string? CustomSkins,
         string? Anonymizer,
-        string? SavedViews);
+        string? SavedViews,
+        string? ReportTemplates);
 
     public static Snapshot Read(SqliteConnection connection) => new(
         AiProviders: ReadAiProviders(connection),
@@ -61,7 +63,8 @@ internal static class DatabaseImport
         CustomSkins: ReadList(connection, "custom_skin",
             "SELECT name FROM custom_skin ORDER BY name"),
         Anonymizer: ReadAnonymizer(connection),
-        SavedViews: ReadSavedViews(connection));
+        SavedViews: ReadSavedViews(connection),
+        ReportTemplates: ReadReportTemplates(connection));
 
     public static DatabaseImportPreview Compare(Snapshot current, Snapshot imported, SqliteConnection importedDb)
     {
@@ -79,6 +82,7 @@ internal static class DatabaseImport
         Add("customSkins", current.CustomSkins, imported.CustomSkins);
         Add("anonymizer", current.Anonymizer, imported.Anonymizer);
         Add("savedViews", current.SavedViews, imported.SavedViews);
+        Add("reportTemplates", current.ReportTemplates, imported.ReportTemplates);
 
         var changedPrompts = DifferingKeys(current.Prompts, imported.Prompts);
         if (changedPrompts.Count > 0)
@@ -276,6 +280,20 @@ internal static class DatabaseImport
         if (views.Count == 0) return null;
         var names = string.Join(", ", views.Take(10).Select(v => v.Name));
         return $"{views.Count}: {names}" + (views.Count > 10 ? ", …" : "");
+    }
+
+    /// <summary>
+    /// Saved report templates as "count: name, name, …" — names only, like the saved views. A template holds no log
+    /// content, but its title is free text, so the preview does not show it.
+    /// </summary>
+    private static string? ReadReportTemplates(SqliteConnection connection)
+    {
+        var json = ReadMeta(connection, ReportTemplateSettings.Key);
+        if (string.IsNullOrEmpty(json)) return null;
+        var templates = ReportTemplateSettings.Parse(json);
+        if (templates.Count == 0) return null;
+        var names = string.Join(", ", templates.Take(10).Select(t => t.Name));
+        return $"{templates.Count}: {names}" + (templates.Count > 10 ? ", …" : "");
     }
 
     private static string? ReadMeta(SqliteConnection connection, string key)

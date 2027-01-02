@@ -82,6 +82,28 @@ fired 153 times is one row instead of 153. Click a row to expand the occurrences
 
 This is usually the fastest way into an unfamiliar log: read fifteen rows instead of fifteen thousand.
 
+### Log analysis — a report, templates and questions
+
+The **Log analysis** page, in the File analysis group, works on the file you have loaded and has three parts.
+
+- **Report.** Choose the sections to include (summary, levels, volume per hour, the most frequent problems,
+  sample warning and error lines, and the last AI answer) and how many problems and sample lines to list.
+  **PREVIEW** opens the report inside the app. From the preview you can **print** it, or download it as **HTML**,
+  **TXT**, **Markdown** or **PDF**; all of them are made from the same content, so the preview is what you get. The
+  HTML file is self-contained: no scripts, no external requests, readable offline. Every
+  string from the log passes through the same redactor used for AI requests, and is escaped for each format. The header
+  says how many values were masked and whether anonymization was incomplete. Redaction is **best-effort**,
+  so review the file before you share it.
+- **Templates.** Save the current sections, title and limits under a name. Templates live in the app
+  database, so they survive restarts and travel with the configuration export and import, whose preview
+  lists them by name only.
+- **Ask AI.** Ask a question about the loaded file. The request carries the entry count, the period, the
+  levels, the main loggers and up to ten of the most frequent warnings and errors, each as one example line.
+  It does not carry the file. Everything is masked, and with *Review text before sending* on you see the exact
+  text first. Nothing is kept automatically. Press **Save prompt**, optionally give it a title, and the question goes into
+  **Saved prompts**: choose one from that list to put it back in the box, or delete it. Only the typed text and the
+  title are kept, never an answer or log lines.
+
 ### File Live Watch — tail a file as it is written
 
 ![File Live Watch actively tailing a log file: a WATCHING badge, 761 lines read, and rows arriving with level badges](docs/screenshots/04-live-watch.png)
@@ -173,6 +195,7 @@ menu on the left.
   target over UDP, into the same grid, filters and export
 - Right-click a file to open it — in the built-in browser, or straight from Windows Explorer's context menu
 - Error and warning triage that groups occurrences by message signature
+- Log analysis page: report preview, print and download as HTML, TXT, Markdown or PDF, with saved templates, and AI questions on the loaded file
 - Export filtered results to CSV or original log format
 - Collapsible load / watch panels and side navigation to maximise screen space — the panels fold themselves
   once a load or a watch is under way

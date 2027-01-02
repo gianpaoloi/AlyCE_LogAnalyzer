@@ -129,5 +129,6 @@
   "config.data.change.customLanguages": { "en": "Custom languages", "it": "Lingue personalizzate", "sq": "Gjuhë të personalizuara" },
   "config.data.change.customSkins": { "en": "Custom skins", "it": "Skin personalizzate", "sq": "Skin të personalizuara" },
   "config.data.change.anonymizer": { "en": "Anonymizer rules (fingerprint)", "it": "Regole di anonimizzazione (impronta)", "sq": "Rregullat e anonimizimit (gjurmë)" },
+  "config.data.change.reportTemplates": { "en": "Log analysis report templates (names only)", "it": "Template dei report di analisi log (solo nomi)", "sq": "Shabllonet e raportit të analizës (vetëm emrat)" },
   "config.data.change.savedViews": { "en": "Saved Explorer views (names only)", "it": "Viste Explorer salvate (solo nomi)", "sq": "Pamje Explorer të ruajtura (vetëm emrat)" }
 }

@@ -18,6 +18,7 @@
   "nav.overview": { "en": "Overview", "it": "Panoramica", "sq": "Përmbledhje" },
   "nav.explorer": { "en": "Explorer", "it": "Esplora", "sq": "Eksploruesi" },
   "nav.triage": { "en": "Triage", "it": "Triage", "sq": "Triazhimi" },
+  "nav.logAnalysis": { "en": "Log analysis", "it": "Analisi log", "sq": "Analiza e log-eve" },
   "nav.liveWatch": { "en": "Live watch", "it": "Monitoraggio live", "sq": "Monitorimi live" },
   "nav.fileLiveWatch": { "en": "File Live Watch", "it": "Monitoraggio live file", "sq": "Monitorimi live i skedarëve" },
   "nav.networkLiveWatch": { "en": "Network Live Watch", "it": "Monitoraggio live di rete", "sq": "Monitorimi live i rrjetit" },

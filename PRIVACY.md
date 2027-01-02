@@ -97,7 +97,13 @@ the AI provider you configured.
   machines requires explicitly enabling all interfaces. Events received this
   way are processed locally like any other log.
 
-Exports you create (CSV, log format) are written where you choose.
+The questions you type in the Log analysis page are kept in the app database on your computer, as *recent
+questions*, up to 50 of them; clear them with the *Clear history* button. Only the text you typed is kept. They
+are sent to the AI provider only when you press Ask AI.
+
+Exports you create (CSV, log format, and the log analysis report as HTML, TXT, Markdown or PDF) are written where
+you choose. The HTML report is self-contained and makes no external requests. Printing goes through your own
+print dialog. Redaction in every report is best-effort, so review the file before sharing it.
 
 ## Your control and removing your data
 

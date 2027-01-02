@@ -204,6 +204,8 @@
     "it": "Chiedi in linguaggio naturale su questi log (IA)",
     "sq": "Pyet në gjuhë të thjeshtë për këta log (AI)"
   },
+  "explorer.openAnalysis": { "en": "Log analysis", "it": "Analisi log", "sq": "Analiza e log-eve" },
+  "explorer.openAnalysis.tooltip": { "en": "Open Log analysis on the rows shown here, with the same filters", "it": "Apri Analisi log sulle righe mostrate qui, con gli stessi filtri", "sq": "Hap Analizën e log-eve me rreshtat e shfaqur këtu, me të njëjtat filtra" },
   "explorer.adv.tooltip": {
     "en": "Advanced message filters: several include and exclude rules, with match case and regular expressions",
     "it": "Filtri avanzati sul messaggio: più regole di inclusione ed esclusione, con maiuscole/minuscole e espressioni regolari",

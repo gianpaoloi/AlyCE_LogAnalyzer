@@ -11,6 +11,11 @@ tag is collected under *Unreleased* until it is moved under a version heading.
 
 ### Added
 
+- **Log analysis page.** A new page under File analysis with three parts: a report builder (sections, log levels and limits) with an in-app
+  preview, which prints or downloads the report as HTML, TXT, Markdown or PDF (HTML has no scripts and no external
+  requests; the text is redacted and escaped in every format, and masked values are declared); report templates saved in the app database and carried by the configuration export and import,
+  whose preview lists them by name only; and an *Ask AI* command that shows the masked request before it is sent,
+  with *Save prompt* to keep a question under a title (up to 50, text only, no answers or log lines) and a *Saved prompts* list to reuse or delete them.
 - **Saved views in Explorer.** In *Search and options*, save the current search, advanced rules, facet
   filters, excluded loggers, visible columns, duplicate grouping and sort under a name; apply, rename or
   delete views without reloading data. Views persist in the app database and travel with the configuration

@@ -82,6 +82,35 @@ Notes:
   services. ❓ Not re-verified on 2026-12-31.
 - **Dozzle**: lightweight viewer for Docker container logs. ❓ Not re-verified on 2026-12-31.
 
+## State of the art: AI and reports (web research 2027-01-02)
+
+Searches were run on 2027-01-02. Most results are vendor pages or vendor-written roundups, so the
+feature claims below are vendor claims unless a source is a paper or a product's own documentation.
+
+- **AI-assisted analysis.** Vendors describe natural-language querying, explanations of groups of logs
+  and root-cause correlation across logs, traces and topology. Oracle's LoganAI explains groups of logs
+  and asks follow-up questions. TechTarget argues that AI log tools must explain why something was
+  flagged, so that staff can check the reasoning, and warns that AI adds processing cost.
+- **Research.** Recent papers combine an LLM with deterministic template mining in the Drain style. The
+  LLM adds semantic understanding; the parser keeps grouping fast and repeatable (LLMLogAnalyzer,
+  LogParser-LLM, HELP). These target system logs, not questions typed by a user.
+- **Reports.** Splunk, Grafana and Graylog offer scheduled reports, mainly as PDF, with CSV and other
+  formats depending on the product. Grafana reporting and Graylog scheduled reports are Enterprise
+  features. The search found no scheduled HTML report export in those products; Splunk can embed
+  scheduled reports in other web pages.
+
+What this means for AlyCE:
+
+- The AI question is shown, redacted, before it is sent, which matches the transparency point the
+  sources make. Centralized platforms, by contrast, need a server or cloud service (see above).
+- A self-contained HTML report with redaction and a declared masking count was not found in the surveyed
+  products. It is a differentiator to verify with users, not a proven market gap.
+- Templates are a standard feature of reporting products. AlyCE's templates are saved by hand; there is
+  no scheduling.
+- Not covered by AlyCE: trace and topology correlation, anomaly detection beyond volume spikes, and
+  scheduled report delivery. The baseline comparison that covered part of "what is new" is deferred
+  (see `incident-analysis-roadmap.md`).
+
 ## Key differences
 
 - AlyCE runs on the desktop and logs stay on the machine. Centralized platforms require a server or a
@@ -103,5 +132,26 @@ Notes:
 - LogViewer (Styort): <https://sourceforge.net/projects/styort-logviewer/>
 - lnav: <https://lnav.org/features>
 - Seq: <https://datalust.co/docs/using-serilog>
+
+## Sources for the 2027-01-02 research
+
+Vendor pages and roundups (claims to verify):
+
+- Better Stack, log analysis tools: <https://betterstack.com/community/comparisons/log-analysis-tools.md>
+- Coralogix, best log analysis tools: <https://coralogix.com/guides/best-log-analysis-tools/>
+- OpenObserve, log visualization tools: <https://dev.to/openobserve/top-log-visualization-tools-in-2026-dashboards-search-ai-assisted-analysis-2g9>
+- Oracle, LoganAI: <https://blogs.oracle.com/observability/troubleshoot-faster-see-more-discover-more-with-loganai>
+
+Independent or product documentation:
+
+- IBM, AI for log analysis: <https://ibm.com/think/topics/ai-for-log-analysis>
+- TechTarget, AI log analysis use cases and practices: <https://www.techtarget.com/news/ai-log-analysis-use-cases-and-best-practices-in-it-ops/876057/>
+- CNCF, reimagining log management with AI: <https://cncf.io/blog/2025/03/24/reimagining-log-management-tools-and-software-the-impact-of-ai-and-genai>
+- Graylog, reporting use cases: <https://go2docs.graylog.org/current/interacting_with_your_log_data/reporting_use_cases.html>
+- Grafana, reporting (version 9.1 documentation): <https://grafana.com/docs/grafana/v9.1/dashboards/create-reports>
+- Splunk, embedded scheduled reports: <https://help.splunk.com/en/splunk-enterprise/create-dashboards-and-reports/reporting-manual/9.3/report-management/embed-scheduled-reports>
+- LLMLogAnalyzer, arXiv 2510.24031: <https://arxiv.org/pdf/2510.24031>
+- LogParser-LLM, arXiv 2408.13727: <https://arxiv.org/html/2408.13727v1>
+- HELP, arXiv 2408.08300: <https://arxiv.org/html/2408.08300v1>
 
 Anything not covered by these sources, and every ❓ above, remains unverified.

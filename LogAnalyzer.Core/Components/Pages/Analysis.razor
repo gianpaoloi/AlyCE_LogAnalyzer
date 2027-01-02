@@ -1,0 +1,618 @@
+@page "/analysis"
+@using LogAnalyzer.Services.Analysis
+@using LogAnalyzer.Models.Query
+@inject LogStore Store
+@inject DialogService DialogService
+@inject AiSettingsStore AiStore
+@inject AiUsageStore UsageStore
+@inject SessionState Session
+@inject ReportTemplateSettings Templates
+@inject SavedPrompts Prompts
+@inherits ObservingComponentBase
+@implements IDisposable
+@inject Localizer L
+
+<PageTitle>@L["analysis.pageTitle"] · AlyCE Log Analyzer</PageTitle>
+
+<RadzenText TextStyle="TextStyle.H4">@L["analysis.title"]</RadzenText>
+<LoadPanel />
+
+@* The same rule as Triage: the page waits for the first lines and shows the progress while a load runs. *@
+@if (Store.IsLoading && !Store.IsLoaded)
+{
+    <div class="load-busy-block"><LoadProgress /></div>
+}
+else if (!Store.IsLoaded)
+{
+    <RadzenText class="rz-color-muted">@L["analysis.loadPrompt"]</RadzenText>
+}
+else
+{
+    @if (Store.IsLoading)
+    {
+        <div class="load-busy-block"><LoadProgress /></div>
+    }
+
+    @* Drag across the bars to pick a time window: the report, the problems and the question then cover only that window. *@
+    <div class="rz-mb-3">
+        <LogVolumeChart Entries="@BaseEntries()" @bind-Collapsed="_volumeCollapsed"
+                        Range="@_range" RangeChanged="OnRangeChanged"
+                        ActiveLevels="@(_levels.Count < ReportLevels.All.Count ? _levels : null)" LevelToggled="OnChartLevelToggled"
+                        Title="@L["analysis.volume.title"]" />
+    </div>
+
+    @* The filters the figures below are computed with, one per line, so nothing is applied silently. *@
+    <RadzenCard Variant="Variant.Outlined" class="rz-mb-3 rz-p-2">
+        <RadzenText TextStyle="TextStyle.Subtitle2">
+            @L["analysis.filters.heading"] · @L["analysis.filters.result", CurrentScope().Entries.Count.ToString("N0"), Store.Entries.Count.ToString("N0")]
+        </RadzenText>
+        @{ var filters = ActiveFilters(); }
+        @if (filters.Count == 0)
+        {
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["analysis.filters.none"]</RadzenText>
+        }
+        @foreach (var (label, value) in filters)
+        {
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0"><b>@label:</b> @value</RadzenText>
+        }
+        @if (_queryNote is not null)
+        {
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-danger rz-mt-1">@_queryNote</RadzenText>
+        }
+    </RadzenCard>
+
+    <RadzenCard Variant="Variant.Outlined" class="rz-mb-3">
+        <RadzenText TextStyle="TextStyle.Subtitle1">@L["analysis.report.heading"]</RadzenText>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap" class="rz-mt-2">
+            <RadzenLabel Text="@L["analysis.report.template"]" Component="rpt-template" />
+            <RadzenDropDown @bind-Value="_selected" @bind-Value:after="OnSelectTemplate" Name="rpt-template"
+                            Data="@_templateNames" TValue="string" Style="min-width:220px" />
+            <RadzenLabel Text="@L["analysis.report.templateName"]" Component="rpt-name" />
+            <RadzenTextBox @bind-Value="_templateName" Name="rpt-name" Style="width:200px" />
+            <RadzenButton Text="@L["analysis.report.save"]" Icon="save" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="SaveTemplate" />
+            <RadzenButton Text="@L["analysis.report.delete"]" Icon="delete" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                          Click="DeleteTemplate" Disabled="@(!IsSavedSelected)" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap" class="rz-mt-2">
+            <RadzenLabel Text="@L["analysis.report.reportTitle"]" Component="rpt-title" />
+            <RadzenTextBox @bind-Value="_reportTitle" Name="rpt-title" Style="width:320px" />
+            <RadzenLabel Text="@L["analysis.report.maxProblems"]" Component="rpt-problems" />
+            <RadzenNumeric TValue="int" @bind-Value="_maxProblems" Min="0" Max="@Limit" Name="rpt-problems" Style="width:110px" />
+            <RadzenLabel Text="@L["analysis.report.maxSamples"]" Component="rpt-samples" />
+            <RadzenNumeric TValue="int" @bind-Value="_maxSamples" Min="0" Max="@Limit" Name="rpt-samples" Style="width:110px" />
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem" Wrap="FlexWrap.Wrap" class="rz-mt-2">
+            <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">@L["analysis.report.levels"]:</RadzenText>
+            @foreach (var level in ReportLevels.All)
+            {
+                <RadzenCheckBox TValue="bool" Value="@_levels.Contains(level)" ValueChanged="@(v => SetLevel(level, v))" Name="@("lvl-" + level)" />
+                <RadzenLabel Text="@level" Component="@("lvl-" + level)" />
+            }
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem" Wrap="FlexWrap.Wrap" class="rz-mt-2">
+            <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">@L["analysis.report.sections"]:</RadzenText>
+            @foreach (var code in ReportSections.All)
+            {
+                <RadzenCheckBox TValue="bool" Value="@_chosen.Contains(code)" ValueChanged="@(v => SetSection(code, v))" Name="@("sec-" + code)" />
+                <RadzenLabel Text="@L["analysis.report.section." + code]" Component="@("sec-" + code)" />
+            }
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap" class="rz-mt-3">
+            <RadzenButton Text="@L["analysis.report.preview"]" Icon="visibility" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="PreviewReport" />
+            @if (_message is not null)
+            {
+                <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">@_message</RadzenText>
+            }
+            @if (_masked is { } masked)
+            {
+                <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted">@L["analysis.report.masked", masked.ToString("N0")]</RadzenText>
+            }
+        </RadzenStack>
+        @if (_chosen.Contains(ReportSections.Answer) && _answer is null)
+        {
+            <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mt-2">@L["analysis.report.answerHint"]</RadzenText>
+        }
+    </RadzenCard>
+
+    <RadzenCard Variant="Variant.Outlined" class="rz-mb-3">
+        <RadzenText TextStyle="TextStyle.Subtitle1">@L["analysis.ai.heading"]</RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-color-muted rz-mt-1">@L["analysis.ai.hint"]</RadzenText>
+        <RadzenStack Gap="0.5rem" class="rz-mt-2">
+            <RadzenTextArea @bind-Value="_question" Name="analysis-question" Rows="3" Immediate="true" MaxLength="@AiFeatures.MaxQuestionChars"
+                            Placeholder="@L["analysis.ai.placeholder"]" style="width:100%" />
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+                <AiReviewToggle />
+                <RadzenButton Text="@L["analysis.ai.button"]" Icon="auto_awesome" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                              Click="StartAnalysis" Disabled="@(!_aiReady || string.IsNullOrWhiteSpace(_question))" />
+                <RadzenButton Text="@L["analysis.saved.save"]" Icon="bookmark_add" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                              Click="OpenSave" Disabled="@(string.IsNullOrWhiteSpace(_question))" />
+                @if (_answer is not null)
+                {
+                    <RadzenButton Text="@L["analysis.ai.clear"]" Icon="clear" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="ClearAnswer" />
+                }
+            </RadzenStack>
+            @* A question is kept only when the user asks for it. The title is optional; a blank one uses the start of the text. *@
+            @if (_saving)
+            {
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+                    <RadzenLabel Text="@L["analysis.saved.title"]" Component="saved-title" />
+                    <RadzenTextBox @bind-Value="_saveTitle" Name="saved-title" Placeholder="@SavedPrompts.SuggestTitle(_question)"
+                                   MaxLength="@SavedPrompts.MaxTitleChars" Style="width:320px" />
+                    <RadzenButton Text="@L["analysis.saved.confirm"]" Icon="bookmark_add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="ConfirmSave" />
+                    <RadzenButton Text="@L["analysis.saved.cancel"]" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="CancelSave" />
+                </RadzenStack>
+                @if (_saveError is not null)
+                {
+                    <RadzenText TextStyle="TextStyle.Caption" class="rz-color-danger">@_saveError</RadzenText>
+                }
+            }
+            @if (!_aiReady)
+            {
+                <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">@L["ai.notConfigured"]</RadzenText>
+            }
+        </RadzenStack>
+
+        @* The saved questions. Choosing one puts its text in the box; nothing is sent until Ask AI. *@
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap" class="rz-mt-3">
+            <RadzenLabel Text="@L["analysis.saved.select"]" Component="saved-prompts" />
+            <RadzenDropDown TValue="string" @bind-Value="_savedId" @bind-Value:after="OnSelectSaved" Name="saved-prompts"
+                            Data="@Prompts.Current" TextProperty="Title" ValueProperty="Id" AllowClear="true"
+                            Disabled="@(Prompts.Current.Count == 0)"
+                            Placeholder="@(Prompts.Current.Count == 0 ? L["analysis.saved.empty"] : L["analysis.saved.placeholder"])"
+                            Style="min-width:300px" />
+            <RadzenButton Icon="delete" title="@L["analysis.saved.remove"]" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                          Click="DeleteSelectedSaved" Disabled="@(_savedId is null)" />
+        </RadzenStack>
+
+        @if (_askLarge)
+        {
+            <AiContextConfirm Message="@L["analysis.ai.large", CurrentScope().Stats.TotalEntries.ToString("N0")]"
+                              OnProceed="@(() => ProceedAnalysis())" OnCancel="@(() => CancelAnalysisAsk())" />
+        }
+        @if (_analysis is not null)
+        {
+            <AiExplainPanel Settings="@_analysis.Settings" Preview="@_analysis.Preview" Result="@_analysis.Result" Response="@_analysis.Response"
+                            Error="@_analysis.Error" Busy="@_analysis.Busy"
+                            OnSend="@(text => SendAnalysis(text))" OnCancel="@(() => CloseAnalysis())" />
+        }
+    </RadzenCard>
+}
+
+@code {
+    /// <summary>The levels that count as problems: the same set the Triage page and the overview use.</summary>
+    private static readonly string[] ProblemLevels = ["ERROR", "FATAL", "WARN", "WARNING"];
+
+    private const int Limit = ReportTemplateSettings.MaxLimit;
+
+    private string _selected = ReportTemplate.Standard.Name;
+    private string _templateName = "";
+    private string _reportTitle = "";
+    private HashSet<string> _chosen = new(ReportSections.All, StringComparer.Ordinal);
+    private int _maxProblems = ReportTemplate.DefaultMaxProblems;
+    private int _maxSamples = ReportTemplate.DefaultMaxSamples;
+    private HashSet<string> _levels = new(ReportLevels.All, StringComparer.Ordinal);
+    private string? _message;
+    private int? _masked;
+
+    private string _question = "";
+    private TimeRange? _range;
+    private bool _volumeCollapsed;
+    private bool _saving;
+    private string _saveTitle = "";
+    private string? _saveError;
+    private string? _savedId;
+    private bool _aiReady;
+    private bool _askLarge;
+    private AiPanelState? _analysis;
+    private string? _answer;
+
+    private IReadOnlyList<string> _templateNames = Array.Empty<string>();
+
+    private bool IsSavedSelected => Templates.Saved.Any(t => string.Equals(t.Name, _selected, StringComparison.OrdinalIgnoreCase));
+
+    protected override void OnInitialized()
+    {
+        Store.DatasetChanged += OnDatasetChanged;
+        // A window picked on the Explorer's chart carries over, so the page opens on the same rows.
+        _range = Session.ExplorerRange;
+        Templates.Changed += OnTemplatesChanged;
+        Prompts.Changed += OnSavedChanged;
+        RefreshNames();
+        Apply(Templates.Available.First());
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Browser storage is reachable only once the component is interactive.
+        if (!firstRender) return;
+        _aiReady = await AiStore.HasUsableProviderAsync();
+        StateHasChanged();
+    }
+
+    // ---- templates
+
+    private void RefreshNames() => _templateNames = Templates.Available.Select(t => t.Name).ToList();
+
+    /// <summary>Puts a template into the controls, so the user sees and can change what it includes.</summary>
+    private void Apply(ReportTemplate template)
+    {
+        _selected = template.Name;
+        _templateName = template.Name;
+        _reportTitle = template.Title;
+        _chosen = template.Sections.ToHashSet(StringComparer.Ordinal);
+        _levels = ReportLevels.Normalize(template.Levels).ToHashSet(StringComparer.Ordinal);
+        _maxProblems = template.MaxProblems;
+        _maxSamples = template.MaxSamples;
+    }
+
+    private void OnSelectTemplate()
+    {
+        if (Templates.Available.FirstOrDefault(t => string.Equals(t.Name, _selected, StringComparison.Ordinal)) is { } template)
+            Apply(template);
+        _message = null;
+    }
+
+    private void SetSection(string code, bool included)
+    {
+        if (included) _chosen.Add(code);
+        else _chosen.Remove(code);
+    }
+
+    /// <summary>At least one level stays selected: a report with no level would be empty by mistake.</summary>
+    private void SetLevel(string level, bool included)
+    {
+        if (included)
+        {
+            _levels.Add(level);
+            _message = null;
+            return;
+        }
+        if (_levels.Count == 1)
+        {
+            _message = L["analysis.report.levelsRequired"];
+            return;
+        }
+        _levels.Remove(level);
+    }
+
+    /// <summary>What the controls currently describe, as a template.</summary>
+    private ReportTemplate Current() => new()
+    {
+        Name = _templateName.Trim(),
+        Title = _reportTitle.Trim(),
+        Sections = ReportSections.All.Where(s => _chosen.Contains(s)).ToList(),
+        Levels = ReportLevels.All.Where(l => _levels.Contains(l)).ToList(),
+        MaxProblems = _maxProblems,
+        MaxSamples = _maxSamples,
+    };
+
+    private void SaveTemplate()
+    {
+        var name = _templateName.Trim();
+        if (name.Length == 0)
+        {
+            _message = L["analysis.report.nameRequired"];
+            return;
+        }
+        Templates.Save(Current());
+        _selected = name;
+        _message = L["analysis.report.saved"];
+    }
+
+    private void DeleteTemplate()
+    {
+        if (!IsSavedSelected) return;
+        Templates.Delete(_selected);
+        Apply(Templates.Available.First());
+        _message = L["analysis.report.deleted"];
+    }
+
+    private void OnTemplatesChanged() => RequestRefresh(RefreshNames);
+
+    // ---- report
+
+    /// <summary>Composes the report with the current choices and opens it in the preview, where it can be printed or saved.</summary>
+    private async Task PreviewReport()
+    {
+        if (!Store.IsLoaded) return;
+        var scope = CurrentScope();
+        var input = new AnalysisReportInput(
+            scope.Entries,
+            scope.Stats,
+            scope.Problems,
+            Path.GetFileName(Store.LoadedPath ?? ""),
+            Store.LoadWarning is not null,
+            _chosen.Contains(ReportSections.Answer) ? _answer : null,
+            DateTime.Now);
+        var document = AnalysisReport.Compose(Current(), input, ReportLabels());
+        _masked = document.MaskedValues;
+
+        await DialogService.OpenAsync<ReportPreviewDialog>(
+            L["analysis.preview.title"],
+            new Dictionary<string, object?>
+            {
+                { "Document", document },
+                { "FileStem", $"alyce-log-report-{DateTime.Now:yyyyMMdd-HHmm}" },
+            },
+            new DialogOptions { Width = "min(1000px, 95vw)", Height = "85vh", Resizable = true, Draggable = true });
+    }
+
+    /// <summary>The words of the report file, in the language the app is showing.</summary>
+    private AnalysisReportLabels ReportLabels() => new(
+        Lang: L.CurrentCode,
+        Title: L["analysis.html.title"],
+        LevelsIncluded: L["analysis.html.levelsIncluded"],
+        Generated: L["analysis.html.generated"],
+        Source: L["analysis.html.source"],
+        Masked: L["analysis.html.masked"],
+        Incomplete: L["analysis.html.incomplete"],
+        Summary: L["analysis.html.summary"],
+        Entries: L["analysis.html.entries"],
+        Files: L["analysis.html.files"],
+        Environments: L["analysis.html.environments"],
+        Loggers: L["analysis.html.loggers"],
+        Errors: L["analysis.html.errors"],
+        Warnings: L["analysis.html.warnings"],
+        Period: L["analysis.html.period"],
+        Levels: L["analysis.html.levels"],
+        Level: L["analysis.html.level"],
+        Count: L["analysis.html.count"],
+        Timeline: L["analysis.html.timeline"],
+        TimelineNote: L["analysis.html.timelineNote"],
+        Hour: L["analysis.html.hour"],
+        DebugInfo: L["analysis.html.debugInfo"],
+        Warn: L["analysis.html.warn"],
+        Error: L["analysis.html.error"],
+        Problems: L["analysis.html.problems"],
+        First: L["analysis.html.first"],
+        Last: L["analysis.html.last"],
+        Message: L["analysis.html.message"],
+        Samples: L["analysis.html.samples"],
+        SamplesNote: L["analysis.html.samplesNote"],
+        Answer: L["analysis.html.answer"],
+        AnswerNote: L["analysis.html.answerNote"],
+        Footer: L["analysis.html.footer"],
+        None: L["analysis.html.none"]);
+
+    // ---- AI
+
+    /// <summary>Previews the question. Nothing leaves the machine until Send is pressed, unless AI review is off.</summary>
+    private async Task StartAnalysis()
+    {
+        // A large file gets a confirmation first; the preview is built only after the user agrees.
+        if (AiFeatures.IsLargeContext(CurrentScope().Stats.TotalEntries))
+        {
+            _askLarge = true;
+            _analysis = null;
+            return;
+        }
+        await PrepareAnalysis();
+        if (!Session.AiReview && _analysis?.Preview is { } preview) await SendAnalysis(preview.User);
+    }
+
+    private async Task ProceedAnalysis()
+    {
+        _askLarge = false;
+        await PrepareAnalysis();
+        if (!Session.AiReview && _analysis?.Preview is { } preview) await SendAnalysis(preview.User);
+        StateHasChanged();
+    }
+
+    private void CancelAnalysisAsk() => _askLarge = false;
+
+    private async Task PrepareAnalysis()
+    {
+        var settings = (await AiStore.GetActiveAsync())?.Settings;
+        var question = _question.Trim();
+        _analysis = AiPanelState.Prepare(settings, L["ai.notConfigured"], () =>
+        {
+            var scope = CurrentScope();
+            return AiFeatures.BuildAnalysisPreview(question, scope.Stats, scope.Problems, L.CurrentCode);
+        });
+    }
+
+    private async Task SendAnalysis(string text)
+    {
+        if (_analysis is null) return;
+        var sending = _analysis.SendAsync(UsageStore, text);
+        StateHasChanged();
+        var result = await sending;
+        if (result is not null) _answer = result;
+        StateHasChanged();
+    }
+
+    private void CloseAnalysis() => _analysis = null;
+
+    private void ClearAnswer()
+    {
+        _answer = null;
+        _analysis = null;
+    }
+
+    // ---- dataset
+
+    private void OnDatasetChanged() => RequestRefresh(() =>
+    {
+        // An answer or a preview describes the file that was loaded when it was asked.
+        _answer = null;
+        _analysis = null;
+        _askLarge = false;
+        _masked = null;
+        _range = null;
+        _scope = null;
+        _base = null;
+    });
+
+    // ---- time window
+
+    /// <summary>
+    /// The entries the page works on: the whole file, or only the time window picked on the volume chart. The
+    /// statistics, the problems, the report and the question all come from here, so they agree with each other.
+    /// </summary>
+    private sealed record Scope(IReadOnlyList<LogEntry> Entries, LogStats Stats, IReadOnlyList<MessageGroup> Problems);
+
+    private Scope? _scope;
+
+    private Scope CurrentScope()
+    {
+        if (_scope is not null) return _scope;
+        var baseEntries = BaseEntries();
+        IReadOnlyList<LogEntry> entries = baseEntries;
+        LogStats stats = ReferenceEquals(baseEntries, Store.Entries) ? Store.Stats! : Store.StatsFor(baseEntries);
+        if (_range is { } window)
+        {
+            // Entries without a timestamp are not in any bucket, so a window leaves them out.
+            entries = baseEntries.Where(e => e.Time >= window.From && e.Time <= window.To).ToList();
+            stats = Store.StatsFor(entries);
+        }
+        return _scope = new Scope(entries, stats, Store.TriageOf(entries, ProblemLevels, null));
+    }
+
+    private IReadOnlyList<LogEntry>? _base;
+    private string? _queryNote;
+
+    /// <summary>
+    /// Every filter that applies to the figures on this page, as label and value. Empty when the whole file is used.
+    /// Shows the Explorer's session filters, the chart window and the levels included in the report.
+    /// </summary>
+    private List<(string Label, string Value)> ActiveFilters()
+    {
+        var rows = new List<(string Label, string Value)>();
+        if (!string.IsNullOrWhiteSpace(Session.ExplorerText))
+            rows.Add((L["analysis.filters.query"], Session.ExplorerText!.Trim()));
+        if (Session.ExplorerLevels.Any())
+            rows.Add((L["analysis.filters.levels"], string.Join(", ", Session.ExplorerLevels)));
+        if (Session.ExplorerEnvironments.Any())
+            rows.Add((L["analysis.filters.environments"], string.Join(", ", Session.ExplorerEnvironments)));
+        if (Session.ExplorerCompanies.Any())
+            rows.Add((L["analysis.filters.companies"], string.Join(", ", Session.ExplorerCompanies)));
+        if (!string.IsNullOrWhiteSpace(Session.ExplorerMessage))
+            rows.Add((L["analysis.filters.message"], Session.ExplorerMessage!.Trim()));
+        foreach (var rule in Session.ExplorerMessageRules)
+        {
+            var mode = rule.Mode == MessageFilterMode.Include ? L["analysis.filters.include"] : L["analysis.filters.exclude"];
+            var flags = (rule.CaseSensitive ? " · " + L["analysis.filters.caseSensitive"] : "")
+                      + (rule.UseRegex ? " · " + L["analysis.filters.regex"] : "");
+            rows.Add((mode, rule.Text + flags));
+        }
+        if (!string.IsNullOrWhiteSpace(Session.ExplorerLogger))
+            rows.Add((L["analysis.filters.logger"], Session.ExplorerLogger!.Trim()));
+        if (Session.ExplorerExcludedLoggers.Count > 0)
+            rows.Add((L["analysis.filters.excludedLoggers"], string.Join(", ", Session.ExplorerExcludedLoggers)));
+        if (_range is { } window)
+            rows.Add((L["analysis.filters.window"], window.ToString()));
+        if (_levels.Count < ReportLevels.All.Count)
+            rows.Add((L["analysis.filters.reportLevels"], string.Join(", ", ReportLevels.All.Where(_levels.Contains))));
+        return rows;
+    }
+
+    /// <summary>
+    /// The rows the Explorer shows before its time window: every loaded row when the Explorer has no filter, otherwise
+    /// the same query result the Explorer computes. Read from the session, so the filters carry over unchanged.
+    /// </summary>
+    private IReadOnlyList<LogEntry> BaseEntries()
+    {
+        if (_base is not null) return _base;
+        _queryNote = null;
+        if (ExplorerFilters.IsEmpty(Session)) return _base = Store.Entries;
+
+        // The same rule as the Explorer: an invalid query is not applied, and the page says so.
+        var parsed = LogQueryParser.Parse(Session.ExplorerText);
+        if (!parsed.IsValid) _queryNote = L["analysis.explorerQueryInvalid"];
+        try
+        {
+            return _base = Store.Query(ExplorerFilters.Build(Session, parsed.IsValid ? parsed.Root : null)).ToList();
+        }
+        catch (QueryTooSlowException)
+        {
+            _queryNote = L["analysis.explorerQueryTooSlow"];
+            return _base = Store.Query(ExplorerFilters.Build(Session, null)).ToList();
+        }
+    }
+
+    private Task OnRangeChanged(TimeRange? range)
+    {
+        _range = range;
+        _scope = null;
+        // An answer or a preview describes the entries it was asked about.
+        _answer = null;
+        _analysis = null;
+        _askLarge = false;
+        _masked = null;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The legend drives the levels included in the report: a click turns one level in or out.</summary>
+    private Task OnChartLevelToggled(string key)
+    {
+        if (_levels.Contains(key))
+        {
+            if (_levels.Count == 1)
+            {
+                _message = L["analysis.report.levelsRequired"];
+                StateHasChanged();
+                return Task.CompletedTask;
+            }
+            _levels.Remove(key);
+        }
+        else
+        {
+            _levels.Add(key);
+        }
+        _message = null;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    // ---- saved questions
+
+    private void OpenSave()
+    {
+        _saving = true;
+        _saveTitle = "";
+        _saveError = null;
+    }
+
+    private void CancelSave()
+    {
+        _saving = false;
+        _saveError = null;
+    }
+
+    private void ConfirmSave()
+    {
+        var result = Prompts.Save(_question, _saveTitle);
+        if (result.Status == SaveStatus.Full)
+        {
+            _saveError = L["analysis.saved.full"];
+            return;
+        }
+        if (result.Prompt is null) return;
+        _saving = false;
+        _saveError = null;
+        _savedId = result.Prompt.Id;
+    }
+
+    private void OnSelectSaved()
+    {
+        var chosen = Prompts.Current.FirstOrDefault(p => p.Id == _savedId);
+        if (chosen is not null) _question = chosen.Text;
+    }
+
+    private void DeleteSelectedSaved()
+    {
+        if (_savedId is null) return;
+        Prompts.Remove(_savedId);
+        _savedId = null;
+    }
+
+    private void OnSavedChanged() => RequestRefresh();
+
+    public void Dispose()
+    {
+        Store.DatasetChanged -= OnDatasetChanged;
+        Templates.Changed -= OnTemplatesChanged;
+        Prompts.Changed -= OnSavedChanged;
+    }
+}

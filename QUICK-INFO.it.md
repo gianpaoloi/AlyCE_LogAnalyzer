@@ -148,6 +148,10 @@ Scegli una modalità in **Raggruppa duplicati** sopra la griglia per collassare 
 
 Gli stessi errori e avvisi, raggruppati per firma del messaggio. Le parti variabili di un messaggio (id, GUID, percorsi, durate) vengono normalizzate prima del raggruppamento. Clicca su una riga per vedere le occorrenze che la compongono.
 
+### Analisi log
+
+La pagina Analisi log lavora sul file caricato. **Report** sceglie le sezioni, i livelli di log (DEBUG, INFO, WARN, ERROR, OTHER) e i limiti, li salva con un nome come template e apre l'**anteprima** del report. Dall'anteprima puoi **stampare** il report o scaricarlo in HTML (autonomo: nessuno script, nessuna richiesta esterna, leggibile offline), TXT, Markdown o PDF. Tutti i formati derivano dallo stesso contenuto, quindi l'anteprima è ciò che ottieni. Il testo del log è redatto e con escape HTML, e l'intestazione dichiara quanti valori sono stati mascherati. **Chiedi all'AI** invia una domanda con i conteggi, i logger principali e fino a dieci dei problemi più frequenti, tutti mascherati. Con *Rivedi il testo prima dell'invio* attivo vedi prima il testo esatto. La risposta AI si aggiunge al report selezionandone la sezione. Nulla viene conservato senza il tuo consenso: premi **Salva prompt**, eventualmente dai un titolo, e la domanda finisce in **Prompt salvati** (fino a 50). Sceglierne una dall'elenco la rimette nella casella. Non viene inviato nulla finché non premi Chiedi all'AI.
+
 ### File Live Watch
 
 Segue un file di log mentre cresce, su un percorso locale o su una condivisione UNC. Seleziona **from start** per leggere prima il contenuto esistente. Deseleziona **auto-scroll** per leggere una riga mentre il tail continua; **Show N new lines** ti riporta alle ultime.

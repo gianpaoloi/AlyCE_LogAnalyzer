@@ -7,6 +7,7 @@
 @inject PreferencesSettings Prefs
 @inject SavedViewsSettings Views
 @inject IJSRuntime JS
+@inject NavigationManager Nav
 @inherits ObservingComponentBase
 @implements IDisposable
 @inject Localizer L
@@ -240,10 +241,13 @@ else
             {
                 <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted rz-mt-1">@L["explorer.partialResults"]</RadzenText>
             }
-            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.8rem" Wrap="FlexWrap.Wrap" class="rz-mb-2">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.8rem" Wrap="FlexWrap.Wrap" class="rz-mb-2"
+                         Style="justify-content:space-between;width:100%">
                 <RadzenText TextStyle="TextStyle.Body2">@(Grouping
                     ? L["explorer.entriesGrouped", _filtered.Count.ToString("N0"), _groups.Count.ToString("N0")]
                     : L["explorer.entries", _filtered.Count.ToString("N0")])</RadzenText>
+                <RadzenButton Text="@L["explorer.openAnalysis"]" Icon="query_stats" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                              title="@L["explorer.openAnalysis.tooltip"]" Click="OpenLogAnalysis" />
             </RadzenStack>
 
             <RadzenDataGrid @ref="_grid" Data="@_displayRows" TItem="LogEntry" AllowPaging="true" PageSize="@State.ExplorerPageSize"
@@ -618,20 +622,10 @@ else
 
     private string? _queryError;
 
-    private LogFilter BuildFilter(QueryNode? query)
-    {
-        var f = new LogFilter { Query = query, Logger = State.ExplorerLogger };
-        f.ExcludedLoggers.AddRange(State.ExplorerExcludedLoggers);
-        foreach (var l in State.ExplorerLevels) f.Levels.Add(l);
-        foreach (var ev in State.ExplorerEnvironments) f.Environments.Add(ev);
-        foreach (var co in State.ExplorerCompanies) f.Companies.Add(co);
+    private LogFilter BuildFilter(QueryNode? query) => ExplorerFilters.Build(State, query);
 
-        // The Message box is a plain, case-insensitive include; the Advanced rules narrow it further.
-        if (!string.IsNullOrWhiteSpace(State.ExplorerMessage))
-            f.MessageRules.Add(new MessageRule { Text = State.ExplorerMessage });
-        f.MessageRules.AddRange(State.ExplorerMessageRules);
-        return f;
-    }
+    /// <summary>Opens the Log analysis page on the rows this page shows: the session filters travel with it.</summary>
+    private void OpenLogAnalysis() => Nav.NavigateTo("/analysis");
 
     // ---- Advanced message filters ----
 
