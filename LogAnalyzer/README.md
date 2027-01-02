@@ -1,7 +1,7 @@
 ﻿# AlyCE Log Analyzer
 
 A Blazor Server app (UI built with the free **[Radzen.Blazor](https://blazor.radzen.com)** component
-library, **material-dark** theme) for analyzing TeamSystem AlyCE JSON-lines log files (`all_*.log`).
+library, **material-dark** theme) for analyzing AlyCE-format JSON-lines log files. AlyCE Log Analyzer is a personal project by Gianpaoloi, not a TeamSystem product and not affiliated with or endorsed by TeamSystem; the log files it reads may come from TeamSystem AlyCE (`all_*.log`).
 Each line is one JSON object: `time, level, threadid, environment, username, company, cid, message, logger`.
 
 ## Run

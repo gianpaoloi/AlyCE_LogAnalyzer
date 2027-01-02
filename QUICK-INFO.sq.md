@@ -2,6 +2,8 @@
 
 Lexo, filtro dhe ndjek logjet e strukturuara të aplikacioneve në Windows, Linux dhe macOS. Kjo faqe përfshihet edhe në ZIP-in portabël të Windows si `README.txt`.
 
+AlyCE Log Analyzer është një projekt personal i Gianpaolo (gianpaoloi), nuk është produkt i TeamSystem dhe nuk është i lidhur apo i miratuar nga TeamSystem.
+
 ## Instalimi
 
 Çdo version publikohet në [faqen Releases](https://github.com/gianpaoloi/AlyCE_LogAnalyzer/releases) të depove. Në Windows zgjidh Setup, winget ose ZIP-in portabël; në Linux dhe macOS përdor arkivin `.tar.gz` (seksioni 4).
@@ -24,7 +26,7 @@ Për ta çinstaluar, përdor hyrjen **Uninstall AlyCE Log Analyzer** në menynë
 ### 2. winget (ende jo e disponueshme)
 
 ```
-winget install TeamSystem.AlyCELogAnalyzer
+winget install gianpaoloi.AlyCELogAnalyzer
 ```
 
 Kjo komandë funksionon vetëm pasi paketa të pranohet në depon e komunitetit winget. Deri atëherë përdor shkarkimin Setup më sipër.
@@ -474,7 +476,7 @@ Versioni që po përdor shfaqet në fund të shiritit anësor të navigimit. Kli
 Për probleme ose kërkesa veçorish, kontakto autorin:
 
 **Autori:** Gianpaolo Iannetta
-**Email:** g.iannetta[at]teamsystem.com
+**Raportime:** https://github.com/gianpaoloi/AlyCE_LogAnalyzer/issues
 
 **LinkedIn:** [https://www.linkedin.com/in/gianpaoloiannetta/](https://www.linkedin.com/in/gianpaoloiannetta/)
 

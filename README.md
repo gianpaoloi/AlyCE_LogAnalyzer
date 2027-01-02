@@ -3,11 +3,13 @@
 **Read, filter and tail structured application logs on Windows, Linux and macOS.** Point it at a folder of `.log` files —
 or a ZIP straight off a server — and it parses them into something you can search, chart, group by error
 and watch live. It is a desktop app rather than a service: the logs stay on the machine, except for the
-text you explicitly send to an AI provider from the Triage page (the AI link in the top bar, off by default).
+text you explicitly send to an AI provider you configured (AI assistance is off by default; see [Privacy](#privacy)).
 
 On Windows it is a desktop app built with .NET MAUI + Blazor Hybrid; on Linux and macOS it runs
 as the self-hosted web build in your browser (see [Linux and macOS](#linux-and-macos)).
 Self-contained on every platform: no .NET runtime to install.
+
+AlyCE Log Analyzer is a personal project by Gianpaolo (gianpaoloi). It is not a TeamSystem product and is not affiliated with or endorsed by TeamSystem; it analyzes AlyCE-format logs produced by other software.
 A companion command-line tool, `ala`, anonymizes logs without opening the UI (see [Command line](#command-line-anonymize-logs-without-the-ui)).
 
 ![The Overview page: entry counts, error and warning totals, time span, and log volume stacked by level](docs/screenshots/01-overview.png)
@@ -26,6 +28,7 @@ A companion command-line tool, `ala`, anonymizes logs without opening the UI (se
 - [Build from source](#build-from-source)
 - [Versioning](#versioning) — how a git tag becomes a release · [setting the version](#setting-the-version)
 - [Publishing a new release](#publishing-a-new-release)
+- [Privacy](#privacy) — what stays local, what can leave the machine, and the [privacy policy](PRIVACY.md)
 - [Projects](#projects)
 
 ---
@@ -232,7 +235,7 @@ WebView2 are required — see [Linux and macOS](#linux-and-macos).
 ### Install via winget (pending submission)
 
 ```
-winget install TeamSystem.AlyCELogAnalyzer
+winget install gianpaoloi.AlyCELogAnalyzer
 ```
 
 > **Note:** this works only once the manifests have been submitted to the winget community repository
@@ -889,7 +892,7 @@ binary and not just the file names.
 ### 4. Publish to winget
 
 Winget is the one channel the tag cannot reach: the package
-(`TeamSystem.AlyCELogAnalyzer`, installable with `winget install TeamSystem.AlyCELogAnalyzer`) lives as
+(`gianpaoloi.AlyCELogAnalyzer`, installable with `winget install gianpaoloi.AlyCELogAnalyzer`) lives as
 three YAML manifests in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs), and every
 version needs a pull request there. The manifests in this repo under
 [`winget/manifests/`](winget/manifests/) are the source of truth for that submission.
@@ -922,7 +925,7 @@ refuses when another pull request for this package is still open there — a pen
 must merge before the next version is submitted, or it would go up as a second "New package" — and
 re-running for a version whose submission PR is already open just reports that PR. Otherwise it forks
 that repository under your account if needed (syncing the fork with upstream first), copies the three manifests to
-`manifests/t/TeamSystem/AlyCELogAnalyzer/1.2.3/` on a branch, and titles the PR `New package:` or
+`manifests/g/gianpaoloi/AlyCELogAnalyzer/1.2.3/` on a branch, and titles the PR `New package:` or
 `Update:` depending on whether the package already exists upstream. It refuses to submit a version that
 is already there or manifests that still contain placeholders. With `-NoSubmit`, nothing leaves this
 repository.
@@ -955,6 +958,19 @@ git tag -d v1.2.3                 # and the local one
 To rehearse the whole thing, tag `v0.0.1-test` — it matches the trigger and, because the version
 carries a `-`, publishes as a **prerelease** rather than as the latest release. Delete the tag and
 the release afterwards.
+
+---
+
+## Privacy
+
+AlyCE is not a hosted service: there is no account, no AlyCE server, and no telemetry, analytics or
+advertising identifiers. Logs are processed locally; preferences, saved views, presets, AI answer
+history and remembered sign-ins are stored on your machine, with credentials protected by the
+operating-system credential store where available. Network connections happen only for features you
+use: Grafana import, AI assistance you explicitly send to a provider you configured, the GitHub update
+check (disableable), feedback you confirm as a GitHub issue, and Network Live Watch listening for UDP
+events. The full, dated policy — including the credential fallback, AI history retention and how to
+remove your local data — is in [PRIVACY.md](PRIVACY.md).
 
 ---
 
