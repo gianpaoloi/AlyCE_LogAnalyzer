@@ -1,6 +1,6 @@
 # Priority changes plan
 
-Status: incident phases 7 and 8 implemented and merged; Phase 2 saved searches and views implemented and merged (PR #68); Phase 1 parallel parsing implemented and combined with the docs reorganization on branch `feature/parsing-e-docs` for a single PR; other phases still plan only. Base: `main` after deduplication
+Status: incident phases 7 and 8 were implemented and merged, then removed from the app; they are deferred and tracked in `docs/incident-analysis-roadmap.md`. Phase 2 saved searches and views implemented and merged (PR #68); Phase 1 parallel parsing implemented and combined with the docs reorganization on branch `feature/parsing-e-docs` for a single PR; other phases still plan only. Base: `main` after deduplication
 Phase 2 merged (PR #64). Source analysis:
 `docs/archive/performance-and-feature-analysis-2026-12.md` on branch
 `docs/analisi-prestazioni-features`, plus the comparison matrix
@@ -199,7 +199,9 @@ names rejected; anonymizer behaviour unchanged and declared.
 Acceptance: `.gz`, `.tar.gz` and, if the dependency is approved, `.7z`
 logs load with the same guardrail messages as ZIP.
 
-## Phase 7 — Anonymized HTML incident report
+## Phase 7 — Anonymized HTML incident report (deferred)
+
+Removed from the app; see `docs/incident-analysis-roadmap.md`. The text below is kept as the original design.
 
 Design: export a self-contained HTML file — no external requests, inline
 CSS only — containing dataset summary, triage signatures with counts,
@@ -221,7 +223,9 @@ bytes; incomplete anonymization is declared in the report header.
 Acceptance: generate a report from a real incident log, share it, recipient
 opens it offline and sees triage, groups and masked rows only.
 
-## Phase 8 — Baseline signature comparison
+## Phase 8 — Baseline signature comparison (deferred)
+
+Removed from the app; see `docs/incident-analysis-roadmap.md`. The text below is kept as the original design.
 
 Design: load a baseline dataset and a current dataset, compare triage
 signature sets: new signatures, vanished signatures, and count deltas for

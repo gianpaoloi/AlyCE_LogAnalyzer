@@ -88,50 +88,5 @@
     "en": "Envs",
     "it": "Amb.",
     "sq": "Mjed."
-  },
-  "incident.title": {
-    "en": "Incident analysis",
-    "it": "Analisi incidente",
-    "sq": "Analiza e incidentit"
-  },
-  "incident.setBaseline": {
-    "en": "SET BASELINE",
-    "it": "IMPOSTA BASELINE",
-    "sq": "VENDOS BAZËN"
-  },
-  "incident.clearBaseline": {
-    "en": "CLEAR BASELINE",
-    "it": "RIMUOVI BASELINE",
-    "sq": "HIQ BAZËN"
-  },
-  "incident.baselineInfo": {
-    "en": "Baseline: {0} ({1} entries)",
-    "it": "Baseline: {0} ({1} righe)",
-    "sq": "Baza: {0} ({1} rreshta)"
-  },
-  "incident.downloadReport": {
-    "en": "HTML REPORT",
-    "it": "REPORT HTML",
-    "sq": "RAPORT HTML"
-  },
-  "incident.hint": {
-    "en": "Capture the current load as baseline, load another dataset, then compare new and vanished signatures. The HTML report is anonymized and works offline.",
-    "it": "Registra il caricamento attuale come baseline, carica un altro dataset e confronta firme nuove e scomparse. Il report HTML è anonimizzato e funziona offline.",
-    "sq": "Regjistro ngarkimin aktual si bazë, ngarko një dataset tjetër dhe krahaso nënshkrimet e reja dhe të zhdukura. Raporti HTML është anonim dhe punon offline."
-  },
-  "incident.comparisonSummary": {
-    "en": "{0} new, {1} vanished, {2} changed volume",
-    "it": "{0} nuove, {1} scomparse, {2} con volume cambiato",
-    "sq": "{0} të reja, {1} të zhdukura, {2} me volum të ndryshuar"
-  },
-  "incident.new": {
-    "en": "New signatures",
-    "it": "Firme nuove",
-    "sq": "Nënshkrime të reja"
-  },
-  "incident.vanished": {
-    "en": "Vanished signatures",
-    "it": "Firme scomparse",
-    "sq": "Nënshkrime të zhdukura"
   }
 }
