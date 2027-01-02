@@ -1611,14 +1611,15 @@ public sealed class LogStore
     /// <summary>Read-only view over the next <c>length</c> bytes of a seeked stream: one parse range.</summary>
     private sealed class BoundedReadStream(Stream inner, long total) : Stream
     {
+        private readonly long _total = total;
         private long _remaining = total;
         public override bool CanRead => true;
         public override bool CanSeek => false;
         public override bool CanWrite => false;
-        public override long Length => total;
+        public override long Length => _total;
         public override long Position
         {
-            get => total - _remaining;
+            get => _total - _remaining;
             set => throw new NotSupportedException();
         }
         public override int Read(byte[] buffer, int offset, int count)
