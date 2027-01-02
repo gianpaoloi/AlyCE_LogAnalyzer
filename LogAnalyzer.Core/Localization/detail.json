@@ -11,6 +11,8 @@
   "detail.group.count": { "en": "Rows in group", "it": "Righe nel gruppo", "sq": "Rreshta në grup" },
   "detail.group.occurrence": { "en": "This row", "it": "Questa riga", "sq": "Ky rresht" },
   "detail.group.position": { "en": "{0} of {1}", "it": "{0} di {1}", "sq": "{0} nga {1}" },
+  "detail.group.previous": { "en": "Previous row in the group", "it": "Riga precedente del gruppo", "sq": "Rreshti i mëparshëm i grupit" },
+  "detail.group.next": { "en": "Next row in the group", "it": "Riga successiva del gruppo", "sq": "Rreshti tjetër i grupit" },
   "detail.group.first": { "en": "First seen", "it": "Prima apparizione", "sq": "Shfaqur i pari" },
   "detail.group.last": { "en": "Last seen", "it": "Ultima apparizione", "sq": "Shfaqur i fundit" },
   "detail.group.note": { "en": "Merged with other rows by {0}. The fields and message above are this row's own.", "it": "Unita ad altre righe per {0}. Campi e messaggio sopra sono quelli di questa riga.", "sq": "Bashkuar me rreshta të tjerë sipas {0}. Fushat dhe mesazhi më sipër janë të këtij rreshti." },

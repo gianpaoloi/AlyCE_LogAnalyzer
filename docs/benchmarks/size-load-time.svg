@@ -1,52 +1,52 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" font-family="Segoe UI, Arial, sans-serif" font-size="12">
 <rect width="760" height="420" fill="#ffffff"/>
 <text x="380" y="26" text-anchor="middle" font-size="16" font-weight="600" fill="#222">Load time by file size</text>
+<text x="16" y="195" transform="rotate(-90 16 195)" text-anchor="middle" fill="#555">seconds</text>
+<text x="407" y="384" text-anchor="middle" fill="#555">file size</text>
 <line x1="78" y1="334" x2="736" y2="334" stroke="#e3e3e3"/>
 <text x="70" y="338" text-anchor="end" fill="#555">0</text>
 <line x1="78" y1="278.4" x2="736" y2="278.4" stroke="#e3e3e3"/>
-<text x="70" y="282.4" text-anchor="end" fill="#555">2</text>
+<text x="70" y="282.4" text-anchor="end" fill="#555">1</text>
 <line x1="78" y1="222.8" x2="736" y2="222.8" stroke="#e3e3e3"/>
-<text x="70" y="226.8" text-anchor="end" fill="#555">4</text>
+<text x="70" y="226.8" text-anchor="end" fill="#555">2</text>
 <line x1="78" y1="167.2" x2="736" y2="167.2" stroke="#e3e3e3"/>
-<text x="70" y="171.2" text-anchor="end" fill="#555">6</text>
+<text x="70" y="171.2" text-anchor="end" fill="#555">3</text>
 <line x1="78" y1="111.6" x2="736" y2="111.6" stroke="#e3e3e3"/>
-<text x="70" y="115.6" text-anchor="end" fill="#555">8</text>
+<text x="70" y="115.6" text-anchor="end" fill="#555">4</text>
 <line x1="78" y1="56" x2="736" y2="56" stroke="#e3e3e3"/>
-<text x="70" y="60" text-anchor="end" fill="#555">10</text>
-<text x="16" y="195" transform="rotate(-90 16 195)" text-anchor="middle" fill="#555">seconds</text>
-<text x="407" y="384" text-anchor="middle" fill="#555">file size</text>
+<text x="70" y="60" text-anchor="end" fill="#555">5</text>
 <text x="132.83" y="352" text-anchor="middle" fill="#555">1 MB</text>
 <text x="242.5" y="352" text-anchor="middle" fill="#555">10 MB</text>
 <text x="352.17" y="352" text-anchor="middle" fill="#555">50 MB</text>
 <text x="461.83" y="352" text-anchor="middle" fill="#555">100 MB</text>
 <text x="571.5" y="352" text-anchor="middle" fill="#555">250 MB</text>
 <text x="681.17" y="352" text-anchor="middle" fill="#555">500 MB</text>
-<polyline fill="none" stroke="#4c8bf5" stroke-width="2.5" points="132.83,333.3 242.5,329.14 352.17,321.95 461.83,312.55 571.5,277.17 681.17,207.54"/>
-<circle cx="132.83" cy="333.3" r="4" fill="#4c8bf5"/>
-<text x="132.83" y="351.3" text-anchor="middle" font-size="11" fill="#4c8bf5">0.03</text>
-<circle cx="242.5" cy="329.14" r="4" fill="#4c8bf5"/>
-<text x="242.5" y="347.14" text-anchor="middle" font-size="11" fill="#4c8bf5">0.17</text>
-<circle cx="352.17" cy="321.95" r="4" fill="#4c8bf5"/>
-<text x="352.17" y="339.95" text-anchor="middle" font-size="11" fill="#4c8bf5">0.43</text>
-<circle cx="461.83" cy="312.55" r="4" fill="#4c8bf5"/>
-<text x="461.83" y="330.55" text-anchor="middle" font-size="11" fill="#4c8bf5">0.77</text>
-<circle cx="571.5" cy="277.17" r="4" fill="#4c8bf5"/>
-<text x="571.5" y="295.17" text-anchor="middle" font-size="11" fill="#4c8bf5">2.04</text>
-<circle cx="681.17" cy="207.54" r="4" fill="#4c8bf5"/>
-<text x="681.17" y="225.54" text-anchor="middle" font-size="11" fill="#4c8bf5">4.55</text>
-<polyline fill="none" stroke="#f5883b" stroke-width="2.5" points="132.83,332.69 242.5,327.48 352.17,317.99 461.83,299.54 571.5,248.41 681.17,109.79"/>
-<circle cx="132.83" cy="332.69" r="4" fill="#f5883b"/>
-<text x="132.83" y="323.69" text-anchor="middle" font-size="11" fill="#f5883b">0.05</text>
-<circle cx="242.5" cy="327.48" r="4" fill="#f5883b"/>
-<text x="242.5" y="318.48" text-anchor="middle" font-size="11" fill="#f5883b">0.23</text>
-<circle cx="352.17" cy="317.99" r="4" fill="#f5883b"/>
-<text x="352.17" y="308.99" text-anchor="middle" font-size="11" fill="#f5883b">0.58</text>
-<circle cx="461.83" cy="299.54" r="4" fill="#f5883b"/>
-<text x="461.83" y="290.54" text-anchor="middle" font-size="11" fill="#f5883b">1.24</text>
-<circle cx="571.5" cy="248.41" r="4" fill="#f5883b"/>
-<text x="571.5" y="239.41" text-anchor="middle" font-size="11" fill="#f5883b">3.08</text>
-<circle cx="681.17" cy="109.79" r="4" fill="#f5883b"/>
-<text x="681.17" y="100.79" text-anchor="middle" font-size="11" fill="#f5883b">8.07</text>
+<polyline fill="none" stroke="#4c8bf5" stroke-width="2.5" points="132.83,332.22 242.5,324.58 352.17,311.21 461.83,294.17 571.5,268.16 681.17,163.65"/>
+<circle cx="132.83" cy="332.22" r="4" fill="#4c8bf5"/>
+<text x="132.83" y="350.22" text-anchor="middle" font-size="11" fill="#4c8bf5">0.03</text>
+<circle cx="242.5" cy="324.58" r="4" fill="#4c8bf5"/>
+<text x="242.5" y="342.58" text-anchor="middle" font-size="11" fill="#4c8bf5">0.17</text>
+<circle cx="352.17" cy="311.21" r="4" fill="#4c8bf5"/>
+<text x="352.17" y="329.21" text-anchor="middle" font-size="11" fill="#4c8bf5">0.41</text>
+<circle cx="461.83" cy="294.17" r="4" fill="#4c8bf5"/>
+<text x="461.83" y="312.17" text-anchor="middle" font-size="11" fill="#4c8bf5">0.72</text>
+<circle cx="571.5" cy="268.16" r="4" fill="#4c8bf5"/>
+<text x="571.5" y="286.16" text-anchor="middle" font-size="11" fill="#4c8bf5">1.18</text>
+<circle cx="681.17" cy="163.65" r="4" fill="#4c8bf5"/>
+<text x="681.17" y="154.65" text-anchor="middle" font-size="11" fill="#4c8bf5">3.06</text>
+<polyline fill="none" stroke="#f5883b" stroke-width="2.5" points="132.83,330.95 242.5,320.52 352.17,301.93 461.83,293.73 571.5,239.6 681.17,186.96"/>
+<circle cx="132.83" cy="330.95" r="4" fill="#f5883b"/>
+<text x="132.83" y="321.95" text-anchor="middle" font-size="11" fill="#f5883b">0.05</text>
+<circle cx="242.5" cy="320.52" r="4" fill="#f5883b"/>
+<text x="242.5" y="311.52" text-anchor="middle" font-size="11" fill="#f5883b">0.24</text>
+<circle cx="352.17" cy="301.93" r="4" fill="#f5883b"/>
+<text x="352.17" y="292.93" text-anchor="middle" font-size="11" fill="#f5883b">0.58</text>
+<circle cx="461.83" cy="293.73" r="4" fill="#f5883b"/>
+<text x="461.83" y="284.73" text-anchor="middle" font-size="11" fill="#f5883b">0.72</text>
+<circle cx="571.5" cy="239.6" r="4" fill="#f5883b"/>
+<text x="571.5" y="230.6" text-anchor="middle" font-size="11" fill="#f5883b">1.7</text>
+<circle cx="681.17" cy="186.96" r="4" fill="#f5883b"/>
+<text x="681.17" y="204.96" text-anchor="middle" font-size="11" fill="#f5883b">2.64</text>
 <rect x="78" y="400" width="12" height="12" fill="#4c8bf5"/><text x="96" y="410" fill="#333">Anonymize off</text>
 <rect x="209" y="400" width="12" height="12" fill="#f5883b"/><text x="227" y="410" fill="#333">Anonymize on</text>
 </svg>

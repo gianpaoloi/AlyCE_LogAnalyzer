@@ -4,35 +4,43 @@ How load time and memory grow with the size of the log, and what the anonymizer 
 [BenchmarkDotNet](https://benchmarkdotnet.org/) project `LogAnalyzer.Benchmarks` on synthetic JSON-lines logs (about
 250 bytes per line, a realistic mix of plain messages, IPs, e-mails, hosts, user names and long exceptions).
 For the anonymizer-specific breakdown (per message kind, parser) see [anonymizer-benchmarks.md](anonymizer-benchmarks.md).
-For the before/after measurement of parallel single-file parsing against its base, same host and corpus, see
+For the before/after measurement of parallel single-file parsing against its base, same machine and corpus, see
 [parallel-parsing-benchmarks-2026-12.md](parallel-parsing-benchmarks-2026-12.md).
+For duplicate grouping with/without grouping, by rows, duplicate share, key, sort and warm/cold signatures, see
+[deduplication-benchmarks-2026-12.md](deduplication-benchmarks-2026-12.md).
 
 > Timings depend on the machine and are noisy on big files: read the ratios and the allocations rather than the absolute
 > seconds. Allocated memory is *temporary* allocation during the operation (GC pressure), not the memory kept afterwards.
 
 ## Execution environment
 
-| Item | Historical tables in this document | Re-run on 2026-12-31 (parallel parsing) |
-|---|---|---|
-| Date | Not recorded | 2026-12-31 |
-| Host | Not recorded in this document (the anonymizer breakdown records a laptop, Intel Core Ultra 7 265U; it is not assumed to be the same run) | Shared KVM virtual machine |
-| CPU | Not recorded | AMD EPYC 9D25 (host model), 4 logical CPUs visible, **1.5-CPU quota**, 1 thread per core |
-| RAM | Not recorded | About 7.8 GiB |
-| OS / kernel | Not recorded | Ubuntu 24.04.5 LTS, Linux 7.0.0-58-generic, x86_64 |
-| SDK / runtime | .NET 10 (exact SDK/runtime not recorded) | .NET SDK 10.0.405, runtime 10.0.16, X64 RyuJIT x86-64-v4 |
-| Build | Release | Release |
-| Benchmark harness | BenchmarkDotNet (version and job not recorded) | BenchmarkDotNet 0.15.8, Monitoring, 1 warmup + 3 iterations, median; plus an interleaved end-to-end harness, median of 5 |
-| GC | Not recorded for the historical run | Non-concurrent workstation GC, as configured in `LogAnalyzer.Benchmarks` |
-| Corpus | Synthetic JSON-lines, about 250 bytes/line | `LogGenerator.EnsureFileMb`, seed 42, about 250 bytes/line, 1–500 MB, generated once and reused by both sides |
+All tables below were measured on 2027-01-02 on the same machine, in one session, with the corpus regenerated that day.
 
-Unknown means exactly that: it was not written down when the historical numbers were produced, so it is not
-reconstructed here. Absolute seconds are therefore comparable only within one column, never across columns.
-The full 2026-12-31 environment, corpus caveats and method are in
-[parallel-parsing-benchmarks-2026-12.md](parallel-parsing-benchmarks-2026-12.md#environment-and-corpus).
+| Item | Value |
+|---|---|
+| Date | 2027-01-02 |
+| Host | Lenovo 21SSS40S00 laptop (physical machine, not a VM) |
+| CPU | Intel Core Ultra 7 265U, 12 physical / 14 logical cores, 2.10 GHz base |
+| RAM | 32 GB installed (about 30.9 GiB visible) |
+| OS | Windows 11 Enterprise, build 10.0.26200 (25H2) |
+| SDK / runtime | .NET SDK 10.0.405, runtime 10.0.16, win-x64, X64 RyuJIT x86-64-v3 |
+| Build | Release |
+| Harness | BenchmarkDotNet 0.15.8, Monitoring, 1 warmup + 3 iterations, median, MemoryDiagnoser |
+| GC | Non-concurrent workstation GC, as configured in `LogAnalyzer.Benchmarks` |
+| Power | Plugged in (on AC, charge 99 % at the start of the suite). BenchmarkDotNet switches the power plan to High performance during a run and restores Balanced afterwards |
+| Code | Commit `fe827a0`, the UI navigation changes included; the measured code paths (`LogStore`, parsing, grouping, anonymizer) are unchanged since `4bc594d` |
+| Corpus | `LogGenerator`, seed 42, about 250 bytes/line, regenerated on 2027-01-02 in `%TEMP%\alyce-bench` and reused by every run of the day |
+
+The historical tables from before 2027-01-02 were not recorded in detail (see the git history of this file);
+they are replaced by this run and are not mixed into it. Absolute seconds are comparable only within one
+run on one machine, never across machines or across days.
 
 ## Load by file size
 
 `LogStore.LoadFromPathsAsync` on a single file, anonymizer off and on (example rules plus about 100 user names).
+Load values are the mean of a dedicated BenchmarkDotNet run of `FileSizeLoadBenchmarks` on this branch. The full
+suite has its own run of the same benchmark, and the comparison with the base commit is in the parallel-parsing
+document; the three runs differ from each other by up to a factor of two in some rows, so read the trend.
 
 ![Load time by file size](benchmarks/size-load-time.svg)
 
@@ -42,17 +50,43 @@ The full 2026-12-31 environment, corpus caveats and method are in
 
 | File size | Time off (s) | Time on (s) | MB/s off | MB/s on | Allocated off (MB) | Allocated on (MB) |
 |---:|---:|---:|---:|---:|---:|---:|
-| 1 MB | 0.03 | 0.05 | 40 | 21 | 3 | 4 |
-| 10 MB | 0.17 | 0.23 | 57 | 43 | 25 | 32 |
-| 50 MB | 0.43 | 0.58 | 115 | 87 | 132 | 170 |
-| 100 MB | 0.77 | 1.24 | 130 | 81 | 265 | 341 |
-| 250 MB | 2.04 | 3.08 | 122 | 81 | 661 | 851 |
-| 500 MB | 4.55 | 8.07 | 110 | 62 | 1322 | 1701 |
-Reading: load time and allocations grow linearly with the file size (about 2.6 MB of allocation per MB of log). Throughput settles at roughly 110–130 MB/s without the anonymizer and 60–90 MB/s with it, so the anonymizer costs about +30–75% time and +30% allocations on large files. The 1–10 MB points are dominated by fixed start-up cost, and the largest sizes are noisy (compare the ratios, not single points).
+| 1 MB | 0.03 | 0.05 | 31 | 18 | 3 | 4 |
+| 10 MB | 0.17 | 0.24 | 59 | 41 | 25 | 32 |
+| 50 MB | 0.41 | 0.58 | 122 | 87 | 132 | 171 |
+| 100 MB | 0.72 | 0.72 | 140 | 138 | 270 | 348 |
+| 250 MB | 1.18 | 1.70 | 211 | 147 | 675 | 916 |
+| 500 MB | 3.06 | 2.64 | 163 | 189 | 1386 | 1736 |
+
+How to read the columns:
+
+- **File size** — size of the synthetic JSON-lines log loaded in that row.
+- **Off / on** — the same load measured twice: **off** with the anonymizer disabled, **on** with
+  it enabled (example rules plus about 100 user names masking IPs, e-mails, hosts and names while
+  parsing). Comparing the two sides of a row shows what anonymization costs.
+- **Time off / Time on (s)** — wall-clock seconds for the whole load: reading, parsing and
+  building the in-memory snapshot (lower is better).
+- **MB/s off / MB/s on** — load throughput, file size divided by load time (higher is better). It
+  is the same measurement as the time columns expressed as a rate, which makes different file
+  sizes and machines easier to compare.
+- **Allocated off / Allocated on (MB)** — total managed memory allocated *temporarily* during the
+  load, as reported by BenchmarkDotNet: a measure of garbage-collector pressure, **not** the RAM
+  the app keeps afterwards and not the size of the loaded snapshot. Most of it is short-lived
+  parsing garbage that the GC reclaims; the resident memory after loading is much smaller and is
+  bounded by the load guardrail. Lower is better, and the on/off gap is the anonymizer's extra
+  allocation.
+
+Reading: allocations grow linearly with the file size (about 2.7 MB allocated per MB of log without the anonymizer,
+about +25–36 % with it). Time is noisy at the single-point level: in this run the anonymized load is slower than or
+equal to the plain one in the 1–250 MB rows and faster at 500 MB (2.64 s against 3.06 s), which is not a stable pattern, so read
+the allocations and the trend over the rows rather than single times. The same benchmark measured in the other runs
+of the day differs by up to a factor of two in some rows, which is why the comparison document uses a range. Throughput at 250–500 MB settles at roughly 200 MB/s without the
+anonymizer and 140–155 MB/s with it on this machine, about 1.3× to 2× the throughput of the earlier
+historical tables; those historical numbers are not comparable with this run.
 
 ## Operations on a loaded log
 
-Time (s) / allocated (MB) for each operation once the log is already in memory.
+Time (s) / allocated (MB) for each operation once the log is already in memory. Operations come from the first
+`FileSizeOperationBenchmarks` run of the day on this branch.
 
 ![Operations by file size: time](benchmarks/size-ops-time.svg)
 
@@ -60,18 +94,24 @@ Time (s) / allocated (MB) for each operation once the log is already in memory.
 
 | Operation | 1 MB | 10 MB | 50 MB | 100 MB | 250 MB | 500 MB |
 |---|---:|---:|---:|---:|---:|---:|
-| Query (level + text, parallel) | 0.00 / 0 | 0.00 / 1 | 0.01 / 6 | 0.02 / 12 | 0.04 / 32 | 0.04 / 64 |
-| Triage (signature grouping) | 0.00 / 1 | 0.01 / 7 | 0.02 / 36 | 0.05 / 72 | 0.15 / 180 | 0.25 / 359 |
-| Export CSV | 0.01 / 3 | 0.04 / 25 | 0.15 / 107 | 0.20 / 214 | 0.47 / 726 | 1.33 / 1452 |
-| Export JSON lines | 0.01 / 3 | 0.08 / 45 | 0.15 / 193 | 0.29 / 387 | 0.67 / 836 | 1.47 / 1672 |
+| Query (level + text, parallel) | 0.00 / 0 | 0.01 / 1 | 0.01 / 6 | 0.02 / 12 | 0.05 / 32 | 0.04 / 64 |
+| Triage (signature grouping) | 0.00 / 1 | 0.01 / 7 | 0.03 / 36 | 0.07 / 72 | 0.17 / 180 | 0.32 / 359 |
+| Export CSV | 0.01 / 3 | 0.04 / 25 | 0.13 / 107 | 0.21 / 214 | 0.57 / 726 | 1.35 / 1452 |
+| Export JSON lines | 0.01 / 3 | 0.08 / 45 | 0.15 / 193 | 0.37 / 387 | 0.76 / 836 | 1.61 / 1672 |
 
-Reading: filtering and triage stay well under half a second even at 500 MB; loading and exporting are the expensive
-operations. Exports build the whole file in memory, so they allocate about 3× the log size.
+Reading: filtering stays well under a tenth of a second even at 500 MB (query 0.04 s) and triage stays under
+0.35 s. Loading and exporting are the expensive operations. Exports build the whole file in memory, so they allocate
+about 3× the log size. Per MB, the export times differ between rows by more than a factor of 1.5 in this run; compare the trend, not adjacent rows.
 
 ## Load by number of lines
 
 Same measurement by line count (10k – 1M lines, anonymizer off/on): see the charts and table in
 [anonymizer-benchmarks.md](anonymizer-benchmarks.md#load-time-and-memory-by-log-size).
+
+## Duplicate grouping and parallel parsing
+
+- Duplicate grouping (warm and cold, by rows and duplicate share): [deduplication-benchmarks-2026-12.md](deduplication-benchmarks-2026-12.md).
+- Before/after for parallel single-file parsing against its base commit: [parallel-parsing-benchmarks-2026-12.md](parallel-parsing-benchmarks-2026-12.md).
 
 ## Run the benchmarks locally
 
@@ -136,20 +176,21 @@ outside the timed iterations.
 
 ```powershell
 # Original load-by-file-size benchmark: 1-500 MB, anonymizer off/on
-# (historically about 6 minutes for all FileSize benchmarks on the original machine)
+# (about 2 minutes for the load runs on the 2027-01-02 laptop run, plugged in)
 dotnet run -c Release --project LogAnalyzer.Benchmarks -- --filter "*FileSizeLoadBenchmarks*"
 
 # Load plus query/triage/export operations by file size
 dotnet run -c Release --project LogAnalyzer.Benchmarks -- --filter "*FileSize*"
 
-# Everything, including line-count, anonymizer and parser benchmarks
-# (historically about 25 minutes; your machine may differ a lot)
+# Everything, including line-count, anonymizer, parser and duplicate-grouping benchmarks
+# (about 31 minutes for the full 162-benchmark run on the 2027-01-02 laptop, plugged in; your machine may differ a lot)
 dotnet run -c Release --project LogAnalyzer.Benchmarks -- --filter "*"
 ```
 
 BenchmarkDotNet writes Markdown, HTML and JSON reports under `BenchmarkDotNet.Artifacts/results/`
 (git-ignored). Copy or rename that folder after each run you want to keep, especially before running
-another branch in the same checkout.
+another branch in the same checkout. Each new run overwrites the reports of the same benchmark class,
+so keep the previous folder if you compare two runs of one branch.
 
 Only regenerate the published charts when that is the goal; this command rewrites files under
 `docs/benchmarks/`, so inspect `git diff` afterwards:
@@ -171,6 +212,8 @@ If you deliberately want a fresh corpus, delete only that `alyce-bench` temp fol
 again before measuring either side. A regenerated corpus has the same shape but is not byte-identical
 to an older one (session ids use `Guid.NewGuid()`), so never compare absolute times across different
 corpus generations or different machines; compare deltas measured back to back on the same files.
+Check that every file of the set has the same date before a comparison: a partly deleted folder keeps the
+old files and mixes two generations.
 
 ### 5. Compare `main` with a branch on the same machine
 
@@ -208,7 +251,7 @@ plug in a laptop, and keep power/thermal conditions as constant as you can.
   The benchmark project intentionally uses non-concurrent workstation GC; do not change GC settings
   on only one side of a comparison.
 - Record the machine with the numbers: CPU model, logical CPUs **and any container/VM CPU quota**,
-  RAM, OS, storage, .NET SDK/runtime from `dotnet --info`, and both commit SHAs. A quota such as
+  RAM, OS, storage, power state, .NET SDK/runtime from `dotnet --info`, and both commit SHAs. A quota such as
   1.5 CPUs on a host showing 4 logical CPUs caps parallel gains and must be named, because the
   program starts workers from `Environment.ProcessorCount`.
 - Absolute seconds travel badly between machines. The portable claim is the before/after delta on

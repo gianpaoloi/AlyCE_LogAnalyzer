@@ -250,7 +250,54 @@ else
                             AllowSorting="true" IsLoading="@(_resultsPending || _groupingBusy)"
                             Density="Density.Compact" PagerHorizontalAlign="HorizontalAlign.Center"
                             RowSelect="OpenDetail" AllowColumnResize="true"
-                            PageSizeOptions="@(new[]{25,50,100,200})" ShowPagingSummary="true">
+                            SelectionMode="DataGridSelectionMode.Single" Value="@GridSelection"
+                            PageSizeOptions="@(new[]{25,50,100,200})" ShowPagingSummary="true"
+                            ExpandMode="DataGridExpandMode.Single" ShowExpandColumn="Grouping" RowExpand="OnRowExpand">
+                <Template Context="e">
+                    @* The occurrences of the row's group, shown under the row (Radzen's expander opens and closes it). *@
+                    @if (GroupOf(e) is { } expanded)
+                    {
+                        <RadzenCard Variant="Variant.Outlined" class="rz-m-2">
+                            <RadzenStack Gap="0.3rem">
+                                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                                    <strong>@L["explorer.groupOccurrences", expanded.Count.ToString("N0")]</strong>
+                                    <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">
+                                        @L["explorer.groupRange", expanded.FirstSeen.ToString("yyyy-MM-dd HH:mm:ss"), expanded.LastSeen.ToString("yyyy-MM-dd HH:mm:ss")]
+                                    </RadzenText>
+                                    <RadzenButton Icon="chevron_left" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
+                                                  title="@(L["detail.group.previous"])" Disabled="@(CursorIndex(expanded) == 0)"
+                                                  Click="@(() => StepOccurrence(expanded, -1))" />
+                                    @if (CursorIndex(expanded) is var at and >= 0)
+                                    {
+                                        <RadzenText TextStyle="TextStyle.Caption">@L["detail.group.position", (at + 1).ToString("N0"), expanded.Occurrences.Count.ToString("N0")]</RadzenText>
+                                    }
+                                    <RadzenButton Icon="chevron_right" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
+                                                  title="@(L["detail.group.next"])" Disabled="@(CursorIndex(expanded) == expanded.Occurrences.Count - 1)"
+                                                  Click="@(() => StepOccurrence(expanded, 1))" />
+                                </RadzenStack>
+                                @{ var pages = Math.Max(1, (expanded.Count + OccurrencesPerPage - 1) / OccurrencesPerPage); }
+                                @foreach (var occurrence in expanded.Occurrences.Skip(_occurrencePage * OccurrencesPerPage).Take(OccurrencesPerPage))
+                                {
+                                    <div class="mono" style="cursor:pointer;@(ReferenceEquals(occurrence, _selectedEntry) ? "font-weight:bold;" : "")" @onclick="@(() => OpenDetail(occurrence))">
+                                        @occurrence.Time.ToString("MM-dd HH:mm:ss.fff") · @occurrence.Level · @occurrence.Environment · @occurrence.Company · @occurrence.ShortMessage
+                                    </div>
+                                }
+                                @if (pages > 1)
+                                {
+                                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                                        <RadzenButton Icon="chevron_left" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
+                                                      title="@(L["explorer.groupPrev"])" Disabled="@(_occurrencePage == 0)"
+                                                      Click="@(() => _occurrencePage--)" />
+                                        <RadzenText TextStyle="TextStyle.Caption">@L["explorer.groupPage", _occurrencePage + 1, pages]</RadzenText>
+                                        <RadzenButton Icon="chevron_right" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
+                                                      title="@(L["explorer.groupNext"])" Disabled="@(_occurrencePage >= pages - 1)"
+                                                      Click="@(() => _occurrencePage++)" />
+                                    </RadzenStack>
+                                }
+                            </RadzenStack>
+                        </RadzenCard>
+                    }
+                </Template>
                 <Columns>
                     @* Every filter lives in its column header, so they all sit on one line; Radzen's own
                        filter row put Time and Message on a second one. The time filter is the same window
@@ -332,10 +379,6 @@ else
                                     {
                                         <RadzenBadge BadgeStyle="BadgeStyle.Primary" Text="@L["explorer.groupSelected"]" style="flex:none;" />
                                     }
-                                    <RadzenButton Icon="@(ReferenceEquals(_expandedGroup, group) ? "expand_less" : "expand_more")"
-                                                  Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" style="flex:none;"
-                                                  title="@(L["explorer.groupExpand"])"
-                                                  Click="@(() => ToggleGroup(group))" @onclick:stopPropagation="true" />
                                 }
                                 <span title="@e.Message" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@e.ShortMessage</span>
                                 @if (e.HasStackTrace)
@@ -347,40 +390,6 @@ else
                     </RadzenDataGridColumn>
                 </Columns>
             </RadzenDataGrid>
-            @if (_expandedGroup is { } expanded)
-            {
-                <RadzenCard Variant="Variant.Outlined" class="rz-mt-2">
-                    <RadzenStack Gap="0.3rem">
-                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
-                            <strong>@L["explorer.groupOccurrences", expanded.Count.ToString("N0")]</strong>
-                            <RadzenText TextStyle="TextStyle.Caption" class="rz-color-muted">
-                                @L["explorer.groupRange", expanded.FirstSeen.ToString("yyyy-MM-dd HH:mm:ss"), expanded.LastSeen.ToString("yyyy-MM-dd HH:mm:ss")]
-                            </RadzenText>
-                            <RadzenButton Icon="close" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
-                                          title="@(L["explorer.groupCollapse"])" Click="@(() => _expandedGroup = null)" />
-                        </RadzenStack>
-                        @{ var pages = Math.Max(1, (expanded.Count + OccurrencesPerPage - 1) / OccurrencesPerPage); }
-                        @foreach (var occurrence in expanded.Occurrences.Skip(_occurrencePage * OccurrencesPerPage).Take(OccurrencesPerPage))
-                        {
-                            <div class="mono" style="cursor:pointer;@(ReferenceEquals(occurrence, _selectedEntry) ? "font-weight:bold;" : "")" @onclick="@(() => OpenDetail(occurrence))">
-                                @occurrence.Time.ToString("MM-dd HH:mm:ss.fff") · @occurrence.Level · @occurrence.Environment · @occurrence.Company · @occurrence.ShortMessage
-                            </div>
-                        }
-                        @if (pages > 1)
-                        {
-                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
-                                <RadzenButton Icon="chevron_left" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
-                                              title="@(L["explorer.groupPrev"])" Disabled="@(_occurrencePage == 0)"
-                                              Click="@(() => _occurrencePage--)" />
-                                <RadzenText TextStyle="TextStyle.Caption">@L["explorer.groupPage", _occurrencePage + 1, pages]</RadzenText>
-                                <RadzenButton Icon="chevron_right" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
-                                              title="@(L["explorer.groupNext"])" Disabled="@(_occurrencePage >= pages - 1)"
-                                              Click="@(() => _occurrencePage++)" />
-                            </RadzenStack>
-                        }
-                    </RadzenStack>
-                </RadzenCard>
-            }
         </div>
         @if (State.ExplorerShowLoggers)
         {
@@ -424,7 +433,6 @@ else
     /// <summary>Rows the grid binds to: group representatives while grouping, otherwise <see cref="_filtered"/>.
     /// Kept as a field so the grid gets the same list instance across renders.</summary>
     private List<LogEntry> _displayRows = new();
-    private LogEntryGroup? _expandedGroup;
     private int _occurrencePage;
     /// <summary>Last row opened, and the group it belongs to while grouping; that group row stays marked.</summary>
     private LogEntry? _selectedEntry;
@@ -470,10 +478,48 @@ else
         Prefs.Save(current with { ExplorerGrouping = _groupingCode, ExplorerGroupSort = _groupSort });
     }
 
-    private void ToggleGroup(LogEntryGroup group)
+    /// <summary>Opening another group's list starts it on its first page; stepping inside the selected group keeps its page.</summary>
+    private void OnRowExpand(LogEntry e)
     {
-        _expandedGroup = ReferenceEquals(_expandedGroup, group) ? null : group;
-        _occurrencePage = 0;
+        if (!ReferenceEquals(_selectedGroup, GroupOf(e))) _occurrencePage = 0;
+    }
+
+    /// <summary>
+    /// The grid row that carries the selection. A grouped selection highlights the group's row in the grid
+    /// (the representative it shows), so moving inside the group list also moves the grid highlight.
+    /// </summary>
+    private IList<LogEntry> GridSelection =>
+        _selectedGroup is { } g ? new List<LogEntry> { g.Representative }
+        : _selectedEntry is { } e ? new List<LogEntry> { e }
+        : new List<LogEntry>();
+
+    /// <summary>Index of the selected row inside this group, or -1 when the selection is another row or group.</summary>
+    private int CursorIndex(LogEntryGroup group)
+    {
+        if (_selectedEntry is null || !ReferenceEquals(_selectedGroup, group)) return -1;
+        for (var i = 0; i < group.Occurrences.Count; i++)
+            if (ReferenceEquals(group.Occurrences[i], _selectedEntry)) return i;
+        return -1;
+    }
+
+    /// <summary>
+    /// Moves the selection to the previous or next occurrence of the group (the first one when nothing
+    /// of the group is selected), opens the group list on its page and highlights the row. The detail
+    /// dialog is not opened: that is the row click, as before.
+    /// </summary>
+    private void StepOccurrence(LogEntryGroup group, int delta)
+    {
+        if (group.Occurrences.Count == 0) return;
+        var index = CursorIndex(group);
+        var next = index < 0 ? 0 : Math.Clamp(index + delta, 0, group.Occurrences.Count - 1);
+        var occurrence = group.Occurrences[next];
+        _selectedTime = occurrence.Time;
+        _selectedLogger = occurrence.Logger;
+        _selectedEntry = occurrence;
+        _selectedGroup = group;
+        _occurrencePage = next / OccurrencesPerPage;
+        // Open the group's row in the grid, so its list is visible under it; a row that is already open stays open.
+        if (_grid is { } grid && !grid.IsRowExpanded(group.Representative)) grid.ExpandRow(group.Representative);
     }
 
     /// <summary>One finished grouping pass: built off the UI thread, then applied on it.</summary>
@@ -501,7 +547,6 @@ else
     private async Task RecomputeGroupsAsync()
     {
         var seq = ++_groupSeq;
-        _expandedGroup = null;
         _occurrencePage = 0;
         var key = DuplicateGrouper.KeyForCode(_groupingCode);
         var rows = _filtered;
